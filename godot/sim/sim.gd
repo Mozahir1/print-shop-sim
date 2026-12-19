@@ -13,10 +13,11 @@ extends RefCounted
 ##
 ## Time is game minutes since open. Entities are Dictionaries so a day saves as plain JSON.
 
-const STATIONS := ["counter", "computer", "printer", "finishing", "shipping", "shelf", "self_serve"]
+const STATIONS := ["counter", "computer", "printer", "finishing", "shipping", "shelf", "self_serve", "press", "shredder", "photo"]
 const STATION_LABEL := {
 	"counter": "Counter", "computer": "Computer", "printer": "Printer", "finishing": "Finishing",
-	"shipping": "Shipping", "shelf": "Pickup shelf", "self_serve": "Self-serve",
+	"shipping": "Shipping", "shelf": "Pickup shelf", "self_serve": "Self-serve", "press": "Heat press",
+	"shredder": "Shredder", "photo": "Photo corner",
 }
 ## One-step jobs that can be done in the middle of another job (it's set aside and you carry on after).
 const CHORES := [
@@ -28,6 +29,7 @@ const WORKFLOW_LABEL := {
 	"collect_finish": "Collect and finish", "pickup": "Order pickup", "ship": "Ship a package",
 	"dropoff": "Take a drop-off", "release_package": "Release a package", "self_serve": "Send to self-serve",
 	"self_serve_help": "Self-serve help", "complaint": "Complaint", "chore": "A quick job",
+	"passport": "Passport photos", "shredding": "Shredding",
 }
 
 var day_seed := 0
@@ -100,7 +102,8 @@ func setup(seed_value: int, opts: Dictionary) -> void:
 		"turned_away": 0, "lost_sales": 0, "lost_sales_cents": 0, "balked": 0, "rush_orders": 0, "late_orders": 0,
 		"refunds_cents": 0, "surveys": 0, "bad_surveys": 0, "business_won": 0, "business_lost": 0,
 		"orders_taken": 0, "web_orders": 0, "sheets": 0, "shipments": 0, "dropoffs": 0, "package_pickups": 0,
-		"jams": 0, "idle_minutes": 0.0,
+		"jams": 0, "idle_minutes": 0.0, "tips": 0, "great_jobs": 0, "sloppy_jobs": 0, "passports": 0,
+		"shredded_lb": 0,
 	}
 	manager = {
 		"heat": opts.get("heat", 0), "heat_by": {"complaints": 0, "ignoring": 0, "lost_sales": 0, "overtime": 0},
@@ -308,6 +311,8 @@ func spawn_customer(kind: String, opts: Dictionary = {}) -> Dictionary:
 	if kind == "complaint":
 		c.about = opts.get("about", "damaged_box")
 		c.mood = -1
+	if kind == "shredding":
+		c.weight = opts.get("weight", r.randint(Cfg.SHREDDING.weight_lb[0], Cfg.SHREDDING.weight_lb[1]))
 	if kind == "ship":
 		c.weight = opts.get("weight", r.randint(Cfg.SHIPPING.weight_lb[0], Cfg.SHIPPING.weight_lb[1]))
 		c.service = opts.get("service", Rng.weighted(r.next(), Cfg.SHIPPING.service_weights))
@@ -377,7 +382,7 @@ func create_job(c: Dictionary, channel: String, rush: bool, due_day: int, due_at
 		"status": "unread" if channel == "web" else "new", "sheets_printed": 0.0, "ordered_at": time,
 		"due_day": due_day, "due_at": due_at, "late": false, "pickup_at": due_at, "attempt": 0,
 		"smudged": false, "smudge": "none", "skipped": false, "closed_at": null,
-		"machine": Orders.machine_for(spec),
+		"machine": Orders.machine_for(spec), "quality": [],
 	}
 	jobs.append(j)
 	c.job_id = j.id
@@ -443,6 +448,7 @@ func request_lines(c: Dictionary) -> Array:
 	var vars := {
 		"copies": spec.get("copies", 0), "item": spec.get("item", ""), "originals": spec.get("originals", 0),
 		"needBy": Lines.clock(c.need_by) if c.need_by != null else "", "name": c.name, "ref": ref,
+		"weight": c.weight,
 	}
 	var fields: Array = []
 	if scene == "missing_order":
@@ -461,7 +467,7 @@ func request_lines(c: Dictionary) -> Array:
 func _dialogue_key(c: Dictionary, f: String) -> String:
 	var spec: Dictionary = c.spec if c.spec != null else {}
 	match f:
-		"quantity", "prints":
+		"quantity", "prints", "shirts":
 			return "one" if spec.get("copies", 0) == 1 else "any"
 		"pages":
 			return "one" if spec.get("originals", 0) == 1 else "many"
@@ -630,7 +636,7 @@ func handling_minutes(spec: Dictionary) -> float:
 func minutes_to_ready(j: Dictionary) -> float:
 	var wide: bool = j.machine == "wide"
 	var take := dur("trim") + dur("roll") if wide else dur("collect")
-	var finish := (0.0 if wide else float(Orders.finish_minutes(j.spec))) + dur("bag")
+	var finish := (0.0 if wide and j.spec.finishing != "grommets" else float(Orders.finish_minutes(j.spec))) + dur("bag")
 	match j.status:
 		"unread", "new":
 			return handling_minutes(j.spec) + print_minutes(j.spec)
@@ -723,6 +729,12 @@ func quote_for(c: Dictionary) -> Dictionary:
 	elif c.kind == "ship":
 		q.ship = Orders.ship_quote(c.weight, c.service)
 		q.value_cents = q.ship.store
+		q.worth = q.value_cents >= Cfg.WORTH_MIN_CENTS
+	elif c.kind == "passport_photos":
+		q.value_cents = Cfg.PASSPORT_CENTS
+		q.worth = true
+	elif c.kind == "shredding":
+		q.value_cents = c.weight * Cfg.SHRED_PER_LB
 		q.worth = q.value_cents >= Cfg.WORTH_MIN_CENTS
 	elif c.kind == "order_pickup":
 		var j: Variant = job(c.job_id)
@@ -1434,6 +1446,8 @@ func left_undone() -> Array:
 	for p in packages:
 		if p.status in ["labeled", "scanned"] and p.paid:
 			out.append("Package #%d isn't in the bin" % p.id)
+		if p.kind == "shred" and p.status == "paid":
+			out.append("%s's shredding isn't done" % p.to)
 	return out
 
 
@@ -1516,6 +1530,8 @@ func active_count() -> int:
 	for p in packages:
 		if p.status in ["labeled", "scanned"] and p.paid:
 			n += 1
+		if p.kind == "shred" and p.status == "paid":
+			n += 1
 	return n
 
 
@@ -1597,7 +1613,11 @@ func current_step() -> Dictionary:
 				if j.smudge == "found":
 					return _step("reprint", {"alts": ["use_anyway"], "hint": "It's smudged. Reprint or use anyway"})
 				if j.machine == "wide":
+					if j.spec.finishing == "grommets" and not w.done.has("grommets"):
+						return _step("grommets")
 					return _step("roll") if not w.done.has("roll") else _step("bag")
+				if j.spec.finishing == "press":
+					return _step("press", {"hint": "Press %s" % Lines.plural(j.spec.copies, "shirt")})
 				if j.spec.finishing != "none":
 					return _step("finish", {"alts": ["skip_finish"], "hint": Orders.FINISHING_LABEL[j.spec.finishing]})
 				return _step("bag")
@@ -1651,6 +1671,22 @@ func current_step() -> Dictionary:
 			return _step("help_self_serve")
 		"complaint":
 			return {} if w.done.has("make_good") else _step("make_good", {"hint": "Make it right"})
+		"passport":
+			if c == null or c.state == "gone":
+				return {}
+			if not w.done.has("take_photo"):
+				return _step("take_photo")
+			if not w.done.has("cut_photos"):
+				return _step("cut_photos")
+			return _ring_up_step()
+		"shredding":
+			if p == null:
+				return {}
+			if p.status == "new":
+				return _ring_up_step()
+			if p.status == "paid":
+				return _step("shred", {"hint": "Shred %s's box (%d lb)" % [p.to, p.weight]})
+			return {}
 	return {}
 
 
@@ -1670,6 +1706,8 @@ func amount_due() -> int:
 	var j: Variant = job(workflow.get("job_id", -1))
 	if workflow.kind == "pickup" and j != null:
 		return 0 if j.prepaid else j.price
+	if workflow.kind == "passport":
+		return Cfg.PASSPORT_CENTS
 	var p: Variant = pkg(workflow.get("package_id", -1))
 	if p != null:
 		return p.charge
@@ -1727,6 +1765,9 @@ func suggested() -> Dictionary:
 	for p in packages:
 		if p.status in ["labeled", "scanned"] and p.paid:
 			return {"station": "shipping", "text": "Put package #%d in the bin" % p.id, "action": {"type": "bin", "package_id": p.id}}
+	for p in packages:
+		if p.kind == "shred" and p.status == "paid":
+			return {"station": "shredder", "text": "Shred %s's box" % p.to, "action": {"type": "shred", "package_id": p.id}}
 	if copier.status == "broken" and not copier.sign:
 		return {"station": "self_serve", "text": "Fix the self-serve copier", "action": {"type": "fix_copier"}}
 	if card_reader == "down":
@@ -1810,6 +1851,10 @@ func offers(station: String) -> Array:
 			for p in packages:
 				if p.status in ["labeled", "scanned"] and p.paid and (workflow == null or workflow.get("package_id", -1) != p.id):
 					out.append({"label": "Put package #%d in the bin" % p.id, "req": {"type": "bin", "package_id": p.id}})
+		"shredder":
+			for p in packages:
+				if p.kind == "shred" and p.status == "paid" and (workflow == null or workflow.get("package_id", -1) != p.id):
+					out.append({"label": "Shred %s's box (%d lb)" % [p.to, p.weight], "req": {"type": "shred", "package_id": p.id}})
 		"self_serve":
 			if copier.status == "broken" and (workflow == null or workflow.kind != "self_serve_help"):
 				out.append({"label": "Fix the copier", "req": {"type": "fix_copier"}})
@@ -1882,6 +1927,9 @@ func can_start(req: Dictionary) -> String:
 		"open_message":
 			var m: Variant = msg(req.get("message_id", -1))
 			return "" if m != null else "No such message."
+		"shred":
+			var p: Variant = pkg(req.get("package_id", -1))
+			return "" if p != null and p.kind == "shred" and p.status == "paid" else "Nothing to shred."
 	return "That isn't something to do right now."
 
 
@@ -1948,9 +1996,13 @@ func duration_for(req: Dictionary) -> float:
 			if c != null and c.trait != null:
 				m += Cfg.TRAITS.extra_talk[c.trait]
 			return m
-		"finish":
+		"finish", "grommets", "press":
 			var j: Variant = job(req.get("job_id", -1))
 			return float(Orders.finish_minutes(j.spec)) if j != null else 1.0
+		"shred":
+			var p: Variant = pkg(req.get("package_id", -1))
+			var lb: float = p.weight if p != null else 8.0
+			return roundf(lb / Cfg.SHREDDING.lb_per_minute) + int(req.get("jams", 0)) * Cfg.SHREDDING.jam_minutes
 	return dur(type)
 
 
@@ -2005,6 +2057,8 @@ func _open_workflow_for(req: Dictionary) -> void:
 		"enter_order", "send_job":
 			var j: Dictionary = job(req.job_id)
 			workflow = {"kind": "take_order", "job_id": j.id, "customer_id": j.customer_id, "done": [], "started_at": time}
+		"shred":
+			workflow = {"kind": "shredding", "package_id": req.package_id, "done": [], "started_at": time}
 		"open_message":
 			var m: Dictionary = msg(req.message_id)
 			if m.kind == "web_order" and job(m.job_id) != null and job(m.job_id).status == "unread":
@@ -2084,9 +2138,29 @@ func _apply(t: Dictionary) -> void:
 		"trim":
 			if j != null:
 				j.status = "collected"
+				_add_quality(j, t)
 		"roll":
 			if j != null:
 				j.status = "finished"
+				_add_quality(j, t)
+		"grommets":
+			if j != null:
+				_add_quality(j, t)
+		"press":
+			if j != null:
+				j.status = "finished"
+				_add_quality(j, t)
+				record_choice("do", "finish", j.customer_id)
+		"take_photo", "cut_photos":
+			if workflow != null and t.has("quality"):
+				var qs: Array = workflow.get("q", [])
+				qs.append(clampf(float(t.quality), 0, 1))
+				workflow["q"] = qs
+		"shred":
+			if p != null:
+				p.status = "shredded"
+				stats.shredded_lb += p.weight
+				log_line("Shredded %s's box." % p.to)
 		"reprint":
 			if j != null:
 				j.smudged = false
@@ -2103,6 +2177,7 @@ func _apply(t: Dictionary) -> void:
 		"finish":
 			if j != null:
 				j.status = "finished"
+				_add_quality(j, t)
 				record_choice("do", "finish", j.customer_id)
 		"skip_finish":
 			if j != null:
@@ -2182,6 +2257,11 @@ func _apply(t: Dictionary) -> void:
 		"tape":
 			if p != null:
 				p.status = "packed"
+				if t.has("quality"):
+					p["q"] = clampf(float(t.quality), 0, 1)
+					if p.q < Cfg.QUALITY.tape_fail_below:
+						p.taped = true
+						emit("judged", {"good": false, "text": "That tape won't hold"})
 		"weigh":
 			if p != null:
 				p.status = "weighed"
@@ -2225,10 +2305,19 @@ func _ring_up(t: Dictionary, c: Variant, j: Variant, p: Variant) -> void:
 		drawer_off += absi(int(t.change) - (cash_given(due) - due))
 	if workflow.kind == "pickup":
 		_hand_over(c, j, null)
+	elif workflow.kind == "passport":
+		revenue += Cfg.PASSPORT_CENTS
+		stats.passports += 1
+		_judge(c, _avg(workflow.get("q", [])), Cfg.PASSPORT_CENTS)
+		leave(c, "served")
 	elif p != null:
 		p.paid = true
 		revenue += p.price
-		stats.shipments += 1
+		if p.kind == "shred":
+			p.status = "paid"
+		else:
+			stats.shipments += 1
+			_judge(c, p.get("q", -1.0), p.price)
 		leave(c, "served")
 
 
@@ -2270,6 +2359,7 @@ func _hand_over(c: Variant, j: Variant, p: Variant) -> void:
 	revenue += j.price
 	if j.kind == "business":
 		stats.business_won += 1
+	_judge(c, job_quality(j), j.price, j.id)
 	if j.smudge == "accepted":
 		c.mood += Cfg.MOOD.bad_work
 		on_smudged_handed_over(c)
@@ -2277,6 +2367,52 @@ func _hand_over(c: Variant, j: Variant, p: Variant) -> void:
 		c.mood += Cfg.MOOD.bad_work
 		customer_say(c, "not_finished", {"finishing": j.spec.finishing})
 	leave(c, "served")
+
+
+static func _avg(qs: Array) -> float:
+	if qs.is_empty():
+		return -1.0
+	var total := 0.0
+	for q in qs:
+		total += q
+	return total / qs.size()
+
+
+func _add_quality(j: Dictionary, t: Dictionary) -> void:
+	if not t.has("quality"):
+		return
+	var qs: Array = j.get("quality", [])
+	qs.append(clampf(float(t.quality), 0, 1))
+	j["quality"] = qs
+
+
+## How well the hands-on work on an order went (0..1), or -1 if nobody measured it.
+func job_quality(j: Dictionary) -> float:
+	return _avg(j.get("quality", []))
+
+
+## The customer sees the work: great work gets a tip, sloppy work gets a sour face (and maybe a complaint).
+func _judge(c: Dictionary, q: float, price: int, job_id := -1) -> void:
+	if q < 0:
+		return
+	if q < Cfg.QUALITY.sloppy_below:
+		c.mood += Cfg.QUALITY.sloppy_mood
+		stats.sloppy_jobs += 1
+		customer_say(c, "sloppy")
+		var vars := {"name": c.name}
+		if job_id != -1:
+			vars["job"] = job_id
+		record_failure("sloppy_work", vars, c.id, job_id)
+		emit("judged", {"good": false, "text": "Sloppy work"})
+	elif q >= Cfg.QUALITY.tip_at:
+		var tip := maxi(Cfg.QUALITY.tip_min, roundi(price * Cfg.QUALITY.tip_rate))
+		revenue += tip
+		stats.tips += tip
+		stats.great_jobs += 1
+		c.mood += Cfg.QUALITY.great_mood
+		customer_say(c, "impressed")
+		log_line("%s tipped %s." % [c.name, Lines.money(tip)])
+		emit("judged", {"good": true, "text": "Tip! %s" % Lines.money(tip), "tip": tip})
 
 
 func _hand_off() -> void:
@@ -2347,6 +2483,13 @@ func _answer(c: Dictionary, action: String, auto: bool) -> void:
 			workflow = {"kind": "self_serve_help", "customer_id": c.id, "done": [], "started_at": time}
 		"complaint":
 			workflow = {"kind": "complaint", "customer_id": c.id, "done": [], "started_at": time}
+		"passport_photos":
+			workflow = {"kind": "passport", "customer_id": c.id, "done": [], "started_at": time, "q": []}
+		"shredding":
+			c.package_id = new_id()
+			var cents: int = c.weight * Cfg.SHRED_PER_LB
+			packages.append({"id": c.package_id, "customer_id": c.id, "kind": "shred", "to": c.name, "weight": c.weight, "service": null, "box": null, "price": cents, "charge": cents, "status": "new", "taped": false, "paid": false, "label": null})
+			workflow = {"kind": "shredding", "customer_id": c.id, "package_id": c.package_id, "done": [], "started_at": time}
 		"order_pickup":
 			var j: Variant = job(c.job_id)
 			if j == null or j.status == "canceled":

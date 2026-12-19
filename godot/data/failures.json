@@ -193,6 +193,19 @@
       "kind": "crew_mistake",
       "job": "yes",
       "text": "{name}'s mistake on order #{job} never got fixed."
+    },
+    {
+      "speaker": "system",
+      "moment": "failure",
+      "kind": "sloppy_work",
+      "job": "yes",
+      "text": "{name} wasn't happy with how order #{job} came out."
+    },
+    {
+      "speaker": "system",
+      "moment": "failure",
+      "kind": "sloppy_work",
+      "text": "{name} wasn't happy with the work."
     }
   ]
 }

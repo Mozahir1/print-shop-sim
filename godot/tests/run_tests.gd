@@ -81,6 +81,48 @@ func run_tests() -> void:
 	s2.start_task({"type": "respond", "choice": "ignore"})
 	s2.tick(2)
 	check(s2.manager.heat > before, "ignoring adds heat")
+	# great hands-on work gets a tip; sloppy work gets a sour face
+	for q in [1.0, 0.1]:
+		var sp := Sim.create(21, {})
+		sp.director.enabled = false
+		sp.listen = false
+		var pc := sp.spawn_customer("passport_photos")
+		pc.pays = "card"
+		sp.next_please()
+		var guard := 0
+		while sp.workflow != null and guard < 50:
+			guard += 1
+			var st := sp.current_step()
+			if st.is_empty():
+				break
+			var rq := sp._req_for(st)
+			rq.choice = "take"
+			rq.quality = q
+			sp.start_task(rq)
+			sp.tick(3)
+		if q == 1.0:
+			check(sp.stats.tips > 0 and sp.revenue > Cfg.PASSPORT_CENTS, "perfect passport photos earn a tip")
+		else:
+			check(sp.stats.sloppy_jobs == 1 and sp.stats.tips == 0, "sloppy passport photos earn a sour face")
+	# shredding: pay, they leave, then it's yours to shred
+	var ss := Sim.create(23, {})
+	ss.director.enabled = false
+	ss.listen = false
+	var shc := ss.spawn_customer("shredding")
+	ss.next_please()
+	ss.start_task({"type": "talk"})
+	ss.tick(1.1)
+	ss.start_task({"type": "respond", "choice": "take"})
+	ss.tick(2)
+	ss.start_task(ss._req_for(ss.current_step()))
+	ss.tick(3)
+	check(shc.state == "gone" and ss.current_step().get("type", "") == "shred", "shredding: paid, then shred it")
+	var before_shred: float = ss.time
+	ss.start_task({"type": "shred", "jams": 2})
+	ss.tick(30)
+	check(ss.pkg(shc.package_id).status == "shredded", "shredded")
+	# new print kinds route to the right machines
+	check(Orders.machine_for({"media": "banner"}) == "wide" and Orders.machine_for({"media": "transfer"}) == "printer", "banners on the wide-format, transfers on the printer")
 	# a run of days carries over
 	var g := Game.create(5)
 	for d in 3:

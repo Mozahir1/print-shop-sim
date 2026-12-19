@@ -26,6 +26,20 @@ self-serve and its help; complaints; web orders through the inbox; all five kind
 walkouts, lateness, heat, complaints, surveys, delayed flags; closing, going home, the report, write-ups, endings,
 saves. Hands-on parts: the order form, keypad (card total, cash change), pick the bag, hold, tap, box picking.
 
+**v2 (2026-12-19): mini-games and new orders.** Every physical step is a mini-game in `view/minigames/` (base
+`mini_game.gd`): `DragSeq` (load paper, clear a jam, collect, bag + name label, weigh, scan, bin, pack the box),
+`CutLine` (cutter, trimming a large print, tape gun, passport photo trimmer: stay on the line), `TimingBar`
+(staple, laminate, grommets, whack the copier: tap in the green, gold is perfect), `HoldRelease` (heat press: let go
+in the green or it peels or scorches; also the card reader and router resets), `RollUp` (too fast creases it),
+`Shutter` (passport photo: face in the oval, eyes open, up to two retakes), `Shredder` (feed bundles, overheating
+jams it and costs time), `CashDrawer` (count out change from bills and coins). Results come back as
+`req.quality` (0..1), plus `change` or `jams`. The sim keeps each order's qualities and judges them at hand-over
+(`Sim._judge`, tuning in `Cfg.QUALITY`): 0.9+ tips 15% (at least $1), under 0.45 is "sloppy_work". A tape job under
+0.35 counts as taped shut (the box comes back damaged). New orders: **passport_photos** (photo corner, trim, ring
+up), **banner** (vinyl on the wide-format: trim, grommets, roll), **tshirt** (heat transfer on the printer, then the
+heat press), **shredding** (pay first, they leave, you shred it). New stations: heat press, shredder, photo corner.
+The bots play with keyed hands (quality 0.55 to 1.0).
+
 **Not ported yet:** coworkers (agent, schedule, hooks, requests, their register), MC monologue beyond a few lines,
 traits beyond patience and dialogue, the dev drawer's spawn/trigger tools, the human-pace bot, sound, art. Bot balance
 is close to the TS numbers (smart about 11 served a day, ignore fired on day 3) except **turn_away isn't fired in 15
@@ -38,8 +52,11 @@ days** (TS: about day 12); worth a look when tuning.
 - **The MC is apathetic and never changes.** Choices change actions, not attitude. Manners are never graded.
 - **Consequences are visible moments:** hidden manager heat, write-ups (3 = fired), delayed consequences, every
   failure shown when it happens. Perfect play earns hollow rewards (the joke).
-- **Hands-on work, never a skill test.** Big jobs cost time, not difficulty. Nothing can be failed by being slow
-  with your hands.
+- **Hands-on work with skill and stakes (changed by the owner 2026-12-19; was "never a skill test").** Each physical
+  step is a small mini-game (drag the cutter along the line, time the stapler, let go of the heat press in the
+  green). How well you do sets the job's quality: great work earns a tip and a happy customer, sloppy work an unhappy
+  one (and maybe a complaint). Skill never blocks a job: a bad result still finishes it. Harder orders (banners,
+  T-shirts, passport photos) pay more and risk more, so there's a reason to take them on or turn them away.
 - **The player is never lost:** the next thing glows and says what to do in a few words.
 - **Human playability is the bar.** Bots finishing days proves balance, not that a person can play it.
 
@@ -62,8 +79,8 @@ days** (TS: about day 12); worth a look when tuning.
 |---|---|
 | `sim/` | Plain GDScript (`RefCounted`, no nodes): `config.gd` (all tuning, `Cfg`), `rng.gd` (mulberry32 + keyed rolls, bit-identical to the TS), `lines.gd` (tagged lines from `data/*.json`), `orders.gd` (prices, quotes, words), `sim.gd` (one day: customers, director, patience, quotes, heat, machines, truck, bad luck, workflows, the task API, notes), `game.gd` (days, carry-over, report, saves), `bot.gd` |
 | `data/` | The TS `data/*.json`, copied as-is |
-| `view/` | `main.gd` (controller: clock pacing, top bar, sticky notes rail, dialogue box, day screens, input), `world.gd` (the top-down shop drawn with shapes, walking on an `AStarGrid2D`, customers, the glow + arrow), `station_panel.gd` (each station's panel and every hands-on widget) |
-| `tests/` | `run_tests.gd` (sim tests + `--batch N` balance run), `ui_smoke.gd` (drives a whole day through the real scene), `shots.gd` (saves screenshots to `playtest/godot-v1/`, needs a window) |
+| `view/` | `main.gd` (controller: clock pacing, top bar, sticky notes rail, toasts, dialogue box, day screens, input), `world.gd` (the top-down shop drawn with shapes, walking on an `AStarGrid2D`, customers, machine animations, the truck, floating tip text, the glow + arrow), `station_panel.gd` (each station's panel; `_game_for()` picks the mini-game for a step), `minigames/` (one script per mini-game) |
+| `tests/` | `run_tests.gd` (sim tests + `--batch N` balance run), `minigames_test.gd` (plays each mini-game well and badly), `ui_smoke.gd` (drives a whole day through the real scene), `shots.gd` (saves screenshots to `playtest/godot-v2/`, needs a window) |
 
 Entities are Dictionaries so a day saves as plain JSON. The only ways to act are `Sim.next_please()`,
 `can_start(req)`, `start_task(req)` and `go_home()`, for the player, the bots and the tests alike; the view only
@@ -188,8 +205,12 @@ feel: `station.ts` (pick up / place / hold / tap / pick components, glow + arrow
 
 - Play: `$G --path .` (or open `godot/project.godot` in the editor and press F5)
 - Tests: `$G --headless --script res://tests/run_tests.gd` · batch: add `-- --batch 20`
+- Mini-game test: `$G --headless --script res://tests/minigames_test.gd`
+- Panel test (mini-games played through the real panel, frame by frame): `$G --headless --script res://tests/panel_test.gd`.
+  Needed because the panel rebuilds itself when the sim changes: a mini-game must survive until it reports back
+  (`StationPanel._signature` holds still while `game.sent` is false). Calling `main.act()` directly skips this.
 - UI smoke test: `$G --headless --script res://tests/ui_smoke.gd`
-- Screenshots: `$G --path . --script res://tests/shots.gd` (writes `playtest/godot-v1/`)
+- Screenshots: `$G --path . --script res://tests/shots.gd` (writes `playtest/godot-v2/`)
 - After adding a `class_name` script, run `$G --headless --import` once so headless runs can see it.
 - Export: presets for macOS and Windows are in `export_presets.cfg` (writes to `builds/`); install the 4.8 export
   templates from the editor first (Editor > Manage Export Templates).
@@ -211,3 +232,5 @@ feel: `station.ts` (pick up / place / hold / tap / pick components, glow + arrow
 - 2026-12: direction changed to a pure game in an engine; backend dropped; docs rewritten as this handoff.
 - 2026-12-19: Godot 4.8 prototype (top-down, walkable shop) in `godot/`; TS client, server and old specs moved to
   `legacy/` to be deleted later. Screenshots in `playtest/godot-v1/`.
+- 2026-12-19 (v2): skill-based mini-games for every physical step, quality, tips and sloppy work; new orders
+  (passport photos, banners, T-shirts, shredding) and stations. Screenshots in `playtest/godot-v2/`.

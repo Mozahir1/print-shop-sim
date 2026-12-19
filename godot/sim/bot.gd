@@ -4,6 +4,8 @@ extends RefCounted
 ## Styles: smart (self-serves simple jobs, rushes when it helps, turns away the impossible, does things properly),
 ## do_everything (says yes to everything), turn_away (says no and cuts corners), ignore.
 
+const QUALITY_STEPS := ["finish", "trim", "roll", "grommets", "press", "tape", "take_photo", "cut_photos"]
+
 var style := "smart"
 
 
@@ -43,8 +45,12 @@ func _one(s: Sim) -> bool:
 			req.type = "skip_finish"
 		elif step.type == "pack" and style == "turn_away":
 			req.type = "tape_shut"
-		elif step.type == "fetch_bag" or step.type == "find_package":
-			pass
+		if step.type in QUALITY_STEPS:
+			# How a person's hands do: keyed, so the same day plays the same way.
+			var span: Array = Cfg.QUALITY.bot
+			req.quality = span[0] + Rng.keyed([s.day_seed, "hands", step.type, s.time]) * (span[1] - span[0])
+		if step.type == "shred":
+			req.jams = 1 if Rng.keyed([s.day_seed, "jam", s.time]) < 0.3 else 0
 		return s.start_task(req) == ""
 	if s.time >= s.close_at and s.line().is_empty() and s.talking() == null:
 		var undone := s.left_undone()

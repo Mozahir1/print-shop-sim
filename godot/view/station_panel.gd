@@ -15,6 +15,8 @@ var body: VBoxContainer
 var holding: Dictionary = {}  # {bar, req, t}
 var turn_away_armed := false
 var reading: Variant = null  # a message open on the computer
+var game: MiniGame = null  # the hands-on job being played, if any
+var pending: Variant = null  # a chore or job picked from this station's buttons, being played before it starts
 
 
 func _ready() -> void:
@@ -33,6 +35,7 @@ func open(st: String) -> void:
 	station = st
 	sig = ""
 	reading = null
+	pending = null
 	turn_away_armed = false
 	visible = true
 	_rebuild()
@@ -42,6 +45,8 @@ func close() -> void:
 	visible = false
 	station = ""
 	holding = {}
+	pending = null
+	game = null
 
 
 func _process(dt: float) -> void:
@@ -67,9 +72,12 @@ func _process(dt: float) -> void:
 
 
 func _signature(s: Sim) -> String:
-	var parts := [station, s.task.type if s.task != null else "", reading != null]
+	var parts := [station, s.task.type if s.task != null else "", reading != null, pending]
 	var step := s.current_step()
 	parts.append(step.get("type", ""))
+	# While a hands-on job is being played, only a change of step rebuilds (so it isn't reset under your hands).
+	if game != null and is_instance_valid(game) and not game.sent:
+		return str(parts)
 	parts.append(str(s.workflow.get("customer_id", -1)) + "/" + str(s.workflow.get("job_id", -1)) if s.workflow != null else "")
 	for o in s.offers(station):
 		parts.append(o.label + str(o.get("why", "")))
@@ -159,7 +167,12 @@ func _spin(lo: int, hi: int, value: int) -> SpinBox:
 
 func _rebuild() -> void:
 	var s: Sim = main.sim
+	game = null
+	_build(s)
 	sig = _signature(s)
+
+
+func _build(s: Sim) -> void:
 	holding = {}
 	for ch in get_children():
 		ch.queue_free()
@@ -183,6 +196,16 @@ func _rebuild() -> void:
 		progress.custom_minimum_size = Vector2(0, 26)
 		progress.show_percentage = false
 		body.add_child(progress)
+		return
+	game = null
+	if pending != null:
+		var preq: Dictionary = pending
+		body.add_child(_label(s.step_def(preq.type).get("hint", preq.type), 20, Color("#ffffff")))
+		_play(s, preq)
+		var cancel := func():
+			pending = null
+			sig = ""
+		body.add_child(_button("Never mind", cancel, "plain"))
 		return
 	var step := s.current_step()
 	var here: bool = not step.is_empty() and step.station == station
@@ -210,7 +233,8 @@ func _rebuild() -> void:
 		if here:
 			body.add_child(HSeparator.new())
 		for o in others:
-			var b := _act_button(o.label, o.req, "dont" if o.get("dont", false) else "do")
+			var oreq: Dictionary = o.req
+			var b := _button(o.label, func(): _start_or_play(oreq), "dont" if o.get("dont", false) else "do")
 			if o.has("why"):
 				b.disabled = true
 				b.tooltip_text = o.why
@@ -293,6 +317,9 @@ func _status(s: Sim) -> String:
 func _build_step(s: Sim, step: Dictionary) -> void:
 	var req := s._req_for(step)
 	body.add_child(_label(step.hint, 20, Color("#ffffff")))
+	if step.type != "pack" and _play(s, req):
+		_alts(s, step, req)
+		return
 	match step.type:
 		"talk":
 			body.add_child(_button("Hear them out", func(): main.open_dialogue(), "do"))
@@ -327,6 +354,10 @@ func _build_step(s: Sim, step: Dictionary) -> void:
 			body.add_child(_act_button("Put it on the scale", req))
 		_:
 			body.add_child(_act_button(step.hint, req))
+	_alts(s, step, req)
+
+
+func _alts(s: Sim, step: Dictionary, req: Dictionary) -> void:
 	for alt in step.alts:
 		var r := req.duplicate()
 		r.type = alt
@@ -583,12 +614,7 @@ func _register(s: Sim, req: Dictionary, step: Dictionary) -> void:
 			r.amount = cents_of(text)
 			main.act(r))
 	else:
-		var given := Sim.cash_given(due)
-		body.add_child(_label("They hand you %s. Count out the change:" % Lines.money(given), 17))
-		_keypad(func(text):
-			var r := req.duplicate()
-			r.change = cents_of(text)
-			main.act(r))
+		_play(s, req)
 
 
 func _label_form(s: Sim, req: Dictionary) -> void:
@@ -628,20 +654,24 @@ func _pack(s: Sim, req: Dictionary) -> void:
 			if i < need:
 				note.text = "It doesn't fit. Try a bigger one."
 				return
-			note.text = "Now tap in the packing paper."
+			note.text = ""
 			for ch in paper_row.get_children():
 				ch.queue_free()
 			var r := req.duplicate()
 			r.box = box
-			var left := [3]
-			for k in 3:
-				var b := _button("Packing paper", func(): pass, "do")
-				b.pressed.connect(func():
-					b.disabled = true
-					left[0] -= 1
-					if left[0] == 0:
-						main.act(r))
-				paper_row.add_child(_grow(b))
+			var g := DragSeq.new({
+				"scenery": [{"look": "box", "rect": Rect2(330, 110, 220, 150), "label": "%s box" % box.capitalize()}],
+				"items": [
+					{"look": "bag", "at": Vector2(130, 190), "size": Vector2(90, 70), "to": Rect2(350, 130, 180, 110), "say": "Put their stuff in the box", "target": "Box"},
+					{"look": "crumpled", "at": Vector2(80, 90), "size": Vector2(46, 46), "to": Rect2(340, 120, 200, 130), "say": "Stuff in packing paper (1 of 3)", "target": "Box"},
+					{"look": "crumpled", "at": Vector2(150, 80), "size": Vector2(46, 46), "to": Rect2(340, 120, 200, 130), "say": "Stuff in packing paper (2 of 3)", "target": "Box"},
+					{"look": "crumpled", "at": Vector2(220, 90), "size": Vector2(46, 46), "to": Rect2(340, 120, 200, 130), "say": "Stuff in packing paper (3 of 3)", "target": "Box"},
+				],
+			})
+			g.finished.connect(func(_res): main.act(r))
+			game = g
+			sig = _signature(main.sim)
+			paper_row.add_child(g)
 		row.add_child(_grow(_button(box.capitalize() + " box", pick_box, "plain")))
 	body.add_child(row)
 	body.add_child(note)
@@ -676,3 +706,126 @@ func _inbox(s: Sim) -> void:
 			body.add_child(_button(text, open_it, "plain"))
 	if shown == 0:
 		body.add_child(_label("Nothing in the inbox.", 16, Color("#90a4ae")))
+
+
+# ---------------------------------------------------------------------------------------------------
+# hands-on mini-games
+# ---------------------------------------------------------------------------------------------------
+
+## A button on the station: if the job has a hands-on part, play it here first; otherwise just do it.
+func _start_or_play(req: Dictionary) -> void:
+	var s: Sim = main.sim
+	if s.can_start(req) != "":
+		main.act(req)  # (shows why not)
+		return
+	if _game_for(s, req) != null:
+		pending = req
+		sig = ""
+	else:
+		main.act(req)
+
+
+## Adds the mini-game for this step, if it has one. Returns whether it did.
+func _play(s: Sim, req: Dictionary) -> bool:
+	var g := _game_for(s, req)
+	if g == null:
+		return false
+	game = g
+	g.finished.connect(func(r: Dictionary):
+		var rq := req.duplicate()
+		for k in r:
+			if k != "quality" or g.skill:
+				rq[k] = r[k]
+		pending = null
+		main.act(rq))
+	body.add_child(g)
+	return true
+
+
+func _game_for(s: Sim, req: Dictionary) -> MiniGame:
+	var j: Variant = s.job(req.get("job_id", -1))
+	var p: Variant = s.pkg(req.get("package_id", -1))
+	var c: Variant = s.cust(req.get("customer_id", -1))
+	var table := {"look": "table", "rect": Rect2(30, 160, 200, 100), "label": "Table"}
+	match req.type:
+		"clear_jam":
+			return DragSeq.new({
+				"scenery": [{"look": "machine", "rect": Rect2(150, 60, 280, 160), "label": "Printer (door open)"}, {"look": "bin", "rect": Rect2(470, 170, 100, 100), "label": "Recycling"}],
+				"items": [
+					{"look": "crumpled", "at": Vector2(220, 140), "size": Vector2(54, 54), "to": Rect2(470, 160, 100, 110), "say": "Pull out the jammed sheets (1 of 3)", "target": "Recycling"},
+					{"look": "crumpled", "at": Vector2(300, 115), "size": Vector2(54, 54), "to": Rect2(470, 160, 100, 110), "say": "Pull out the jammed sheets (2 of 3)", "target": "Recycling"},
+					{"look": "crumpled", "at": Vector2(370, 160), "size": Vector2(54, 54), "to": Rect2(470, 160, 100, 110), "say": "Pull out the jammed sheets (3 of 3)", "target": "Recycling"},
+				]})
+		"load_paper":
+			return DragSeq.new({
+				"scenery": [{"look": "table", "rect": Rect2(30, 170, 170, 90), "label": "Paper shelf"}, {"look": "machine", "rect": Rect2(320, 50, 250, 120), "label": "Printer"}, {"look": "slot", "rect": Rect2(350, 180, 190, 60), "label": ""}],
+				"items": [{"look": "ream", "at": Vector2(115, 150), "size": Vector2(120, 64), "to": Rect2(350, 175, 190, 70), "say": "Drag a ream into the tray", "target": "Paper tray"}]})
+		"collect":
+			var cards: bool = j != null and j.machine == "cards"
+			return DragSeq.new({
+				"scenery": [{"look": "machine", "rect": Rect2(30, 60, 250, 130), "label": "Card machine" if cards else "Printer output"}, {"look": "table", "rect": Rect2(370, 150, 200, 110), "label": "Your table"}],
+				"items": [{"look": "box" if cards else "stack", "at": Vector2(155, 150), "size": Vector2(120, 80), "to": Rect2(370, 140, 200, 120), "say": "Grab the %s (#%d)" % ["box of cards" if cards else "stack", req.get("job_id", 0)], "target": "Your table"}]})
+		"bag":
+			var who: String = s.cust(j.customer_id).name if j != null and s.cust(j.customer_id) != null else ""
+			var wide: bool = j != null and j.machine == "wide"
+			return DragSeq.new({
+				"scenery": [table, {"look": "bag", "rect": Rect2(380, 100, 150, 160), "label": "Bag"}],
+				"items": [
+					{"look": "stack" if not wide else "box", "at": Vector2(130, 190), "size": Vector2(110, 70) if not wide else Vector2(150, 40), "to": Rect2(380, 100, 150, 160), "say": "Put it in the bag", "target": "Bag"},
+					{"look": "label", "at": Vector2(130, 90), "size": Vector2(130, 30), "label": "%s #%d" % [who, req.get("job_id", 0)], "to": Rect2(390, 150, 130, 60), "say": "Stick their name on it", "target": "Bag"},
+				]})
+		"weigh":
+			return DragSeq.new({
+				"scenery": [table, {"look": "scale", "rect": Rect2(360, 200, 200, 50), "label": "Scale"}],
+				"items": [{"look": "box", "at": Vector2(130, 170), "size": Vector2(110, 80), "to": Rect2(370, 110, 180, 130), "say": "Put it on the scale", "target": "Scale"}],
+				"reading": str(p.weight if p != null else 1)})
+		"scan_dropoff":
+			return DragSeq.new({
+				"scenery": [{"look": "box", "rect": Rect2(300, 110, 240, 150), "label": "Their package"}, {"look": "barcode", "rect": Rect2(350, 150, 140, 60), "label": ""}],
+				"items": [{"look": "scanner", "at": Vector2(110, 120), "size": Vector2(80, 56), "to": Rect2(340, 130, 170, 90), "say": "Scan the barcode", "target": "Barcode"}]})
+		"bin":
+			return DragSeq.new({
+				"scenery": [table, {"look": "bin", "rect": Rect2(400, 120, 160, 140), "label": "Outbound bin"}],
+				"items": [{"look": "box", "at": Vector2(130, 170), "size": Vector2(110, 80), "to": Rect2(400, 110, 160, 150), "say": "Into the outbound bin", "target": "Bin"}]})
+		"help_self_serve":
+			return DragSeq.new({
+				"scenery": [{"look": "copier", "rect": Rect2(320, 80, 250, 170), "label": "Self-serve copier"}],
+				"items": [{"look": "stack", "at": Vector2(120, 180), "size": Vector2(110, 70), "to": Rect2(350, 90, 190, 70), "say": "Set their originals in the feeder", "target": "Feeder"}]})
+		"finish":
+			if j == null:
+				return null
+			match j.spec.finishing:
+				"staple":
+					return TimingBar.new({"style": "staple", "hits": clampi(2 + j.spec.copies / 25, 2, 5), "zone": 0.22, "speed": 0.9})
+				"cut":
+					return CutLine.new({"mode": "cut", "cuts": 2, "label": str(j.spec.item).to_upper()})
+				"laminate":
+					return TimingBar.new({"style": "laminate", "hits": clampi(j.sheets, 2, 4), "zone": 0.16, "speed": 1.1})
+			return null
+		"trim":
+			return CutLine.new({"mode": "trim", "cuts": 2})
+		"roll":
+			return RollUp.new()
+		"grommets":
+			return TimingBar.new({"style": "grommet", "hits": 4, "zone": 0.13, "speed": 1.35})
+		"press":
+			return HoldRelease.new({"style": "press", "presses": mini(j.spec.copies, 3) if j != null else 1})
+		"take_photo":
+			return Shutter.new()
+		"cut_photos":
+			return CutLine.new({"mode": "photo", "cuts": 2, "tolerance": 16.0})
+		"shred":
+			return Shredder.new({"bundles": clampi((p.weight if p != null else 8) / 2, 3, 10)})
+		"tape":
+			return CutLine.new({"mode": "tape", "cuts": 1, "tolerance": 20.0})
+		"fix_copier":
+			return TimingBar.new({"style": "whack", "hits": 3, "zone": 0.25, "speed": 1.0})
+		"fix_card_reader":
+			return HoldRelease.new({"style": "reset", "no_over": true, "zone": [0.6, 1.0], "thing": "Card reader", "say": "Hold the reset button until it's in the green"})
+		"restart_router":
+			return HoldRelease.new({"style": "reset", "no_over": true, "zone": [0.6, 1.0], "thing": "Router", "say": "Hold the power button until it's in the green"})
+		"ring_up", "manual_ring_up":
+			if c != null and c.pays == "cash":
+				var due := s.amount_due()
+				return CashDrawer.new({"due": due, "given": Sim.cash_given(due)})
+	return null

@@ -28,6 +28,19 @@
       "prints",
       "color",
       "timing"
+    ],
+    "banner": [
+      "prints",
+      "color",
+      "timing"
+    ],
+    "tshirt": [
+      "shirts",
+      "color",
+      "timing"
+    ],
+    "shredding": [
+      "pounds"
     ]
   },
   "lines": {
@@ -157,6 +170,22 @@
       "any": [
         "It's under {name}. It's {ref}.",
         "Name's {name}, {ref}."
+      ]
+    },
+    "shirts": {
+      "one": [
+        "Just the one shirt.",
+        "Only one shirt."
+      ],
+      "any": [
+        "{copies} shirts, please.",
+        "I need {copies} of them."
+      ]
+    },
+    "pounds": {
+      "any": [
+        "It's about {weight} pounds.",
+        "Maybe {weight} pounds of paper."
       ]
     }
   }

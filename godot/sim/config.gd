@@ -26,12 +26,13 @@ const MIX := {
 	"quick_copies": 5, "large_job": 3, "poster": 2, "ship": 3, "dropoff": 2, "order_pickup": 0,
 	"package_pickup": 2, "self_serve_help": 2, "complaint": 0, "business": 0, "web_order": 2,
 	"business_cards": 2, "large_format": 2,
+	"banner": 1, "tshirt": 2, "passport_photos": 2, "shredding": 2,
 }
 
 const WORK_COST := {
 	"quick_copies": 10, "large_job": 22, "poster": 18, "ship": 14, "dropoff": 3, "order_pickup": 0,
 	"package_pickup": 4, "self_serve_help": 5, "complaint": 0, "business": 30, "business_cards": 8,
-	"large_format": 20, "web_order": 12,
+	"large_format": 20, "web_order": 12, "banner": 24, "tshirt": 16, "passport_photos": 8, "shredding": 8,
 }
 
 const EASE_IN := {"event_chance": [0.0, 0.35, 0.5], "smudge": [0.0, 0.05, 0.08]}
@@ -53,7 +54,7 @@ const ANSWER_WITHIN := 8
 const GIVE_UP := {
 	"quick_copies": 25, "large_job": 35, "poster": 30, "ship": 25, "dropoff": 20, "order_pickup": 30,
 	"package_pickup": 25, "self_serve_help": 25, "complaint": 25, "business_cards": 30, "large_format": 30,
-	"business": 25,
+	"business": 25, "banner": 30, "tshirt": 30, "passport_photos": 20, "shredding": 25,
 }
 const BUSY_PATIENCE := 0.5
 const BUSY_PATIENCE_BUSINESS := 0.75
@@ -72,6 +73,8 @@ const TIMING := {
 	"large_job": {"wait": 0.35, "back": 0.45, "tomorrow": 0.2, "wait_in": [45, 90], "back_in": [90, 240]},
 	"poster": {"wait": 0.6, "back": 0.4, "tomorrow": 0.0, "wait_in": [30, 60], "back_in": [60, 180]},
 	"business": {"wait": 0.0, "back": 0.4, "tomorrow": 0.6, "wait_in": [0, 0], "back_in": [240, 420]},
+	"banner": {"wait": 0.0, "back": 0.6, "tomorrow": 0.4, "wait_in": [0, 0], "back_in": [120, 300]},
+	"tshirt": {"wait": 0.3, "back": 0.5, "tomorrow": 0.2, "wait_in": [45, 80], "back_in": [90, 240]},
 }
 
 const REACTIONS := {
@@ -98,6 +101,8 @@ const FINISH := {
 	"staple": {"base": 1.0, "per_copy": 0.05, "per_sheet": 0.0},
 	"cut": {"base": 3.0, "per_copy": 0.0, "per_sheet": 1.0 / 150.0},
 	"laminate": {"base": 2.0, "per_copy": 0.0, "per_sheet": 1.5},
+	"grommets": {"base": 2.0, "per_copy": 2.0, "per_sheet": 0.0},
+	"press": {"base": 1.0, "per_copy": 1.5, "per_sheet": 0.0},
 }
 
 const BUSINESS := {"per_day": {"0": 2, "1": 6, "2": 2}, "window": [0.08, 0.8], "lost_heat": 10}
@@ -135,6 +140,8 @@ const PRINT_REQUESTS := {
 	"business": {"item": "brochure", "originals": [4, 12], "copies": [100, 400], "copies_step": 1, "color_chance": 0.85, "media": {"letter": 3, "cardstock": 3, "tabloid": 2}, "duplex_chance": 0.6, "finishing": {"cut": 3, "staple": 3}},
 	"quick_copies": {"item": "document", "originals": [1, 6], "copies": [2, 15], "copies_step": 1, "color_chance": 0.2, "media": {"letter": 9, "legal": 1}, "duplex_chance": 0.3, "finishing": {"none": 7, "staple": 3}},
 	"large_job": {"item": "handout", "originals": [2, 6], "copies": [15, 40], "copies_step": 1, "color_chance": 0.3, "media": {"letter": 6, "cardstock": 2, "tabloid": 2}, "duplex_chance": 0.5, "finishing": {"none": 3, "staple": 4, "cut": 3}},
+	"banner": {"item": "banner", "originals": [1, 1], "copies": [1, 2], "copies_step": 1, "color_chance": 0.95, "media": {"banner": 1}, "duplex_chance": 0.0, "finishing": {"grommets": 1}},
+	"tshirt": {"item": "T-shirt", "originals": [1, 1], "copies": [1, 6], "copies_step": 1, "color_chance": 0.8, "media": {"transfer": 1}, "duplex_chance": 0.0, "finishing": {"press": 1}},
 	"poster": {"item": "poster", "originals": [1, 1], "copies": [1, 4], "copies_step": 1, "color_chance": 0.9, "media": {"tabloid": 1}, "duplex_chance": 0.0, "finishing": {"laminate": 1}},
 }
 
@@ -145,6 +152,18 @@ const PRICE_PER_SIDE := {"bw": {"letter": 15, "legal": 18, "tabloid": 30}, "colo
 const CARDSTOCK_UPCHARGE := 20
 const BUSINESS_CARDS := {"per_250": {"bw": 1500, "color": 2500}, "double_sided_per_250": 800, "box_of": 250}
 const LARGE_FORMAT_EACH := {"bw": 2500, "color": 4500}
+const BANNER_EACH := {"bw": 4500, "color": 6500}  # a 3x6 ft vinyl banner, grommets included
+const TSHIRT_EACH := {"bw": 1800, "color": 2500}  # shirt, transfer and pressing
+const PASSPORT_CENTS := 1699  # two photos
+const SHRED_PER_LB := 150
+const SHREDDING := {"weight_lb": [4, 20], "lb_per_minute": 4.0, "jam_minutes": 3.0}
+
+## How well hands-on work went (0..1, from the mini-games). Skill never blocks a job: it decides how it turns out.
+## Great work gets a tip and a happy customer; sloppy work gets an unhappy one (and maybe a complaint).
+const QUALITY := {
+	"tip_at": 0.9, "tip_rate": 0.15, "tip_min": 100, "sloppy_below": 0.45, "sloppy_mood": -1, "great_mood": 1,
+	"photo_bad_below": 0.5, "tape_fail_below": 0.35, "bot": [0.55, 1.0],
+}
 const FINISHING_PRICE := {"staple": 0, "cut_per_250_sheets": 150, "laminate_sheet": 200}
 
-const PRINT_KINDS := ["quick_copies", "large_job", "poster", "business", "business_cards", "large_format"]
+const PRINT_KINDS := ["quick_copies", "large_job", "poster", "business", "business_cards", "large_format", "banner", "tshirt"]

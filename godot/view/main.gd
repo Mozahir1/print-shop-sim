@@ -59,8 +59,8 @@ func _ready() -> void:
 	_build_top_bar()
 	_build_rail()
 	toasts = VBoxContainer.new()
-	toasts.position = Vector2(450, 458)
-	toasts.custom_minimum_size = Vector2(370, 0)
+	toasts.position = Vector2(RAIL_X + 8, 548)
+	toasts.custom_minimum_size = Vector2(284, 0)
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(toasts)
 	panel = StationPanel.new()
@@ -444,9 +444,9 @@ func toast(text: String, color := Color("#ffffff")) -> void:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", _box(Color(0.05, 0.07, 0.09, 0.88), 6))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := _label(text, 15, color)
+	var l := _label(text, 14, color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(350, 0)
+	l.custom_minimum_size = Vector2(266, 0)
 	p.add_child(l)
 	toasts.add_child(p)
 	while toasts.get_child_count() > 3:
@@ -525,6 +525,11 @@ func _drain_events() -> void:
 				toast("\"%s\"" % e.text, Color("#cfd8dc"))
 			"task_done":
 				_after_task(e.type)
+			"judged":
+				var good: bool = e.good
+				world.float_text(world.player - Vector2(0, 36), e.text, Color("#ffd54f") if good else Color("#ef5350"))
+				if not good:
+					toast(e.text, Color("#ff8a80"))
 	sim.events.clear()
 
 
@@ -562,7 +567,7 @@ func _update_hud() -> void:
 	var th: Variant = sim.thought
 	lbl_thought.text = ("You think: \"%s\"" % th.text) if th != null and sim.time - th.at < Cfg.THOUGHTS.shown_for else ""
 	var tail: Array = []
-	for i in range(maxi(0, sim.log_lines.size() - 6), sim.log_lines.size()):
+	for i in range(maxi(0, sim.log_lines.size() - 3), sim.log_lines.size()):
 		var l: Dictionary = sim.log_lines[i]
 		tail.append("%s  %s" % [Lines.clock(l.time), l.text])
 	lbl_log.text = "\n".join(tail)

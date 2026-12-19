@@ -29,8 +29,9 @@ is described (first person, tabs between stations), the Godot version is top-dow
 - **Consequences are visible moments.** Hidden manager heat, write-ups (3 = fired), delayed consequences that come
   back days later, and every failure shown when it happens (the customer comes back, an email, a report line).
   Perfect play only earns hollow rewards. That's the joke.
-- **Hands-on work, never skill tests.** You physically load paper, staple, tape, weigh, label, bag, and ring up.
-  Nothing tests speed or precision; big jobs cost time, not difficulty.
+- **Hands-on work, with skill and stakes** (changed 2026-12-19). You physically load paper, staple, cut, tape,
+  weigh, label, bag, and ring up, each a small mini-game. Doing it well earns tips; botching it gets an unhappy
+  customer. A bad result never blocks the job. The harder orders pay more and risk more.
 - **You're never lost.** What to do next always glows and says so in a few words.
 - **Satire comes through characters:** coworkers, customer moods, the manager's memos, corporate.
 
@@ -444,6 +445,30 @@ first, does everything properly), **do_everything** (says yes to everything, fir
 **random**.
 
 ---
+
+## 17b. Mini-games and the new orders (Godot v2)
+
+| Step | Mini-game | What good looks like |
+|---|---|---|
+| Cut, trim a large print, trim passport photos | Drag the cutter along the dashed line | Stay on the line |
+| Tape a box | Drag the tape gun along the seam | Stay on the line (under 35% and the box comes back damaged) |
+| Staple, laminate, set grommets, whack the copier | A marker sweeps a bar; tap or press Space | Green is good, gold is perfect; it speeds up |
+| Heat press | Hold to heat, let go | In the green. Too soon peels, too long scorches |
+| Roll a large print | Drag the roll across it | Slowly, or it creases |
+| Passport photo | They sway and blink; snap the shutter | Face in the oval, eyes open (two retakes) |
+| Shredding | Drag bundles into the slot | Pace it: an overheated motor jams, which costs minutes |
+| Cash change | Tap bills and coins out of the drawer | The right change (a wrong count shows at close) |
+| Load paper, clear a jam, collect, bag, weigh, scan, bin, pack | Drag things where they go | Not graded |
+
+An order's quality is the average of its graded steps. At hand-over, 90% or better earns a 15% tip (at least $1)
+and a happier customer; under 45% is sloppy work (an unhappier customer, a line in the report, maybe a complaint).
+
+| New request | Price | Steps |
+|---|---|---|
+| Passport photos | $16.99 | Photo corner (shutter), trim the photos, ring up |
+| Vinyl banner (3x6 ft, 1-2) | $45 B&W / $65 color each | Order form, wide-format, trim, grommets, roll, bag |
+| Custom T-shirts (1-6) | $18 / $25 each | Order form (heat transfer), printer, heat press, bag |
+| Shredding (4-20 lb) | $1.50 a lb | Ring up, they leave, shred it (about 4 lb a minute, +3 min a jam) |
 
 ## 18. Not built yet (ideas)
 

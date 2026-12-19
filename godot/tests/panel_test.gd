@@ -1,0 +1,104 @@
+extends SceneTree
+## Plays mini-games through the real station panel, frame by frame, and checks that finishing one moves the job
+## on (instead of the panel rebuilding it from scratch). Run: godot --headless --script res://tests/panel_test.gd
+
+var main: Node
+var failed := 0
+var passed := 0
+
+
+func _initialize() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	_run.call_deferred()
+
+
+func check(ok: bool, name: String) -> void:
+	if ok:
+		passed += 1
+	else:
+		failed += 1
+		print("FAIL: ", name)
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+## Waits (in real frames) for the step to move on from `type`. Returns whether it did.
+func moved_on(s: Sim, type: String) -> bool:
+	for i in 600:
+		await process_frame
+		if s.task != null:
+			s.tick(1.0)
+		if s.current_step().get("type", "") != type:
+			return true
+	return false
+
+
+func _run() -> void:
+	await frames(2)
+	main._new_game()
+	main._clear_overlay()
+	main.screen = "play"
+	var s: Sim = main.sim
+	s.director.enabled = false
+	s.spawn_customer("passport_photos")
+	s.next_please()
+	s.start_task({"type": "talk"})
+	s.tick(1.1)
+	s.start_task({"type": "respond", "choice": "take"})
+	s.tick(2)
+	check(s.current_step().get("type", "") == "take_photo", "passport: on to the photo")
+	# Take the photo and keep it, through the panel.
+	main.open_panel("photo")
+	await frames(3)
+	var g: MiniGame = main.panel.game
+	check(g is Shutter, "the photo corner shows the shutter")
+	g.shot = null
+	g.t = 0.5
+	g.on_press(Vector2.ZERO)
+	await frames(3)
+	check(main.panel.game == g, "the panel keeps the same game after a shot")
+	g.on_press(g.keep_btn.get_center())
+	check(await moved_on(s, "take_photo"), "keeping the photo moves on (no endless retakes)")
+	# Each kind of game, through the panel: finish it and the job moves on.
+	for step_type in ["cut_photos"]:
+		main.open_panel(s.current_step().station)
+		await frames(3)
+		var g2: MiniGame = main.panel.game
+		check(g2 != null, "%s has a game" % step_type)
+		if g2 != null:
+			g2.complete(1.0)
+			check(await moved_on(s, step_type), "%s moves on once finished" % step_type)
+	# Finish with that customer (ring them up), so the next part starts with free hands.
+	var guard := 0
+	while s.workflow != null and guard < 20:
+		guard += 1
+		var st := s.current_step()
+		if st.is_empty():
+			break
+		s.start_task(s._req_for(st))
+		s.tick(5)
+	check(s.workflow == null, "passport customer done")
+	# A chore from a station's own button: clear a jam.
+	s.printer.status = "jammed"
+	main.close_panel()
+	main.open_panel("printer")
+	await frames(2)
+	main.panel._start_or_play({"type": "clear_jam"})
+	await frames(3)
+	var g3: MiniGame = main.panel.game
+	check(g3 is DragSeq, "clearing a jam from the printer's button plays the game")
+	if g3 != null:
+		g3.complete(1.0)
+		for i in 200:
+			await process_frame
+			if s.task != null:
+				s.tick(10.0)
+			if s.printer.status != "jammed":
+				break
+	check(s.printer.status != "jammed", "the jam gets cleared")
+	print("\npanel: %d passed, %d failed" % [passed, failed])
+	quit(1 if failed > 0 else 0)

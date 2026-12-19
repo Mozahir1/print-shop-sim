@@ -614,6 +614,56 @@
       "doing": "fixing your coworker's mistake",
       "block": "tap",
       "hint": "Fix it"
+    },
+    "grommets": {
+      "station": "finishing",
+      "held": "hammer",
+      "pose": "work",
+      "duration": 0,
+      "thought": "Four corners. Don't miss.",
+      "doing": "setting grommets",
+      "block": "timing",
+      "hint": "Set the grommets"
+    },
+    "press": {
+      "station": "press",
+      "held": "shirt",
+      "pose": "work",
+      "duration": 0,
+      "thought": "Not too long. Not too short.",
+      "doing": "heat pressing shirts",
+      "block": "timing",
+      "hint": "Press the shirts"
+    },
+    "take_photo": {
+      "station": "photo",
+      "held": "camera",
+      "pose": "work",
+      "duration": 2,
+      "thought": "Hold still.",
+      "doing": "taking passport photos",
+      "block": "timing",
+      "hint": "Take their photo"
+    },
+    "cut_photos": {
+      "station": "finishing",
+      "held": "paper",
+      "pose": "work",
+      "duration": 2,
+      "thought": "Two by two inches.",
+      "doing": "cutting passport photos",
+      "block": "drag",
+      "hint": "Cut the photos to size"
+    },
+    "shred": {
+      "station": "shredder",
+      "held": "paper",
+      "pose": "work",
+      "duration": 0,
+      "thought": "Feed it. Don't choke it.",
+      "doing": "shredding documents",
+      "block": "drag",
+      "hint": "Shred it"
     }
   },
   "notes": {
@@ -798,6 +848,25 @@
       "label": "Fixing a coworker's mistake",
       "steps": [
         "fix_mistake"
+      ]
+    },
+    "passport": {
+      "label": "Passport photos",
+      "steps": [
+        "talk",
+        "respond",
+        "take_photo",
+        "cut_photos",
+        "ring_up"
+      ]
+    },
+    "shredding": {
+      "label": "Shredding",
+      "steps": [
+        "talk",
+        "respond",
+        "ring_up",
+        "shred"
       ]
     }
   }

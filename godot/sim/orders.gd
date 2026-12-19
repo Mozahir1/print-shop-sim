@@ -4,8 +4,8 @@ extends RefCounted
 ## (Port of client/src/sim/orders.ts.) A spec is a Dictionary:
 ## {item, originals, copies, color: "bw"|"color", media, duplex: bool, finishing}
 
-const MEDIA := ["letter", "legal", "tabloid", "cardstock", "business_card", "large_format"]
-const FINISHINGS := ["none", "staple", "cut", "laminate"]
+const MEDIA := ["letter", "legal", "tabloid", "cardstock", "business_card", "large_format", "banner", "transfer"]
+const FINISHINGS := ["none", "staple", "cut", "laminate", "grommets", "press"]
 const ENTRY_FIELDS := ["copies", "color", "media", "duplex", "finishing"]
 const BOXES := ["small", "medium", "large"]
 const SERVICES := ["ground", "two_day", "overnight"]
@@ -13,12 +13,13 @@ const SERVICES := ["ground", "two_day", "overnight"]
 const MEDIA_LABEL := {
 	"letter": "Letter 8.5x11", "legal": "Legal 8.5x14", "tabloid": "Tabloid 11x17",
 	"cardstock": "Cardstock 8.5x11", "business_card": "Business cards", "large_format": "Large format 24x36",
+	"banner": "Vinyl banner 3x6 ft", "transfer": "Heat transfer (T-shirt)",
 }
 const PAPER := {
 	"letter": "letter", "legal": "legal", "tabloid": "11x17", "cardstock": "cardstock",
-	"business_card": "business cards", "large_format": "24x36",
+	"business_card": "business cards", "large_format": "24x36", "banner": "vinyl", "transfer": "transfer",
 }
-const FINISHING_LABEL := {"none": "No finishing", "staple": "Staple", "cut": "Cut", "laminate": "Laminate"}
+const FINISHING_LABEL := {"none": "No finishing", "staple": "Staple", "cut": "Cut", "laminate": "Laminate", "grommets": "Grommets", "press": "Heat press"}
 const SERVICE_LABEL := {"ground": "Ground", "two_day": "2-day", "overnight": "Overnight"}
 const MACHINE_LABEL := {"printer": "the printer", "cards": "the card machine", "wide": "the wide-format printer"}
 
@@ -44,7 +45,7 @@ static func side_size(media: String) -> String:
 static func machine_for(spec: Dictionary) -> String:
 	if spec.media == "business_card":
 		return "cards"
-	if spec.media == "large_format":
+	if spec.media == "large_format" or spec.media == "banner":
 		return "wide"
 	return "printer"
 
@@ -55,6 +56,10 @@ static func price_cents(spec: Dictionary) -> int:
 		return boxes * (Cfg.BUSINESS_CARDS.per_250[spec.color] + (Cfg.BUSINESS_CARDS.double_sided_per_250 if spec.duplex else 0))
 	if spec.media == "large_format":
 		return Cfg.LARGE_FORMAT_EACH[spec.color] * int(spec.copies)
+	if spec.media == "banner":
+		return Cfg.BANNER_EACH[spec.color] * int(spec.copies)
+	if spec.media == "transfer":
+		return Cfg.TSHIRT_EACH[spec.color] * int(spec.copies)
 	var sheets := total_sheets(spec)
 	var cents: int = Cfg.PRICE_PER_SIDE[spec.color][side_size(spec.media)] * impressions(spec)
 	if spec.media == "cardstock":
@@ -101,14 +106,16 @@ static func self_serve_blocker(spec: Dictionary) -> String:
 	match spec.media:
 		"business_card":
 			return "Business cards are made on the card machine, behind the counter."
-		"large_format":
+		"large_format", "banner":
 			return "That's a job for the wide-format printer, behind the counter."
+		"transfer":
+			return "T-shirts go on the heat press, behind the counter."
 		"cardstock":
 			return "Self-serve only has plain paper."
 	if spec.finishing == "cut":
 		return "It needs to be cut, which is done behind the counter."
-	if spec.finishing == "laminate":
-		return "It needs to be laminated, which is done behind the counter."
+	if spec.finishing != "none" and spec.finishing != "staple":
+		return "It needs finishing behind the counter."
 	return ""
 
 
@@ -146,6 +153,10 @@ static func describe_quantity(spec: Dictionary) -> String:
 		return Lines.plural(spec.copies, "business card")
 	if spec.media == "large_format":
 		return Lines.plural(spec.copies, "large print")
+	if spec.media == "banner":
+		return Lines.plural(spec.copies, "vinyl banner")
+	if spec.media == "transfer":
+		return Lines.plural(spec.copies, "custom T-shirt")
 	return "%s of a %d-page %s" % [Lines.plural(spec.copies, "copy", "copies"), spec.originals, spec.item]
 
 

@@ -266,6 +266,60 @@
       "moment": "trait",
       "trait": "chatty",
       "text": "Hello! Love the store. Have you worked here long?"
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
+      "request": "banner",
+      "text": "I need a banner for our grand opening. Can you do vinyl?"
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
+      "request": "tshirt",
+      "text": "Can you put this on some T-shirts? It's for a family reunion."
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
+      "request": "passport_photos",
+      "text": "I need passport photos. My appointment's this week."
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
+      "request": "shredding",
+      "text": "I've got a box of old paperwork. Can you shred it?"
+    },
+    {
+      "speaker": "customer",
+      "moment": "sloppy",
+      "text": "Huh. That's... not great."
+    },
+    {
+      "speaker": "customer",
+      "moment": "sloppy",
+      "text": "Is it supposed to look like that?"
+    },
+    {
+      "speaker": "customer",
+      "moment": "sloppy",
+      "text": "I'll take it. I guess."
+    },
+    {
+      "speaker": "customer",
+      "moment": "impressed",
+      "text": "Wow, that's really nice. Keep the change."
+    },
+    {
+      "speaker": "customer",
+      "moment": "impressed",
+      "text": "That came out great. Here, for you."
+    },
+    {
+      "speaker": "customer",
+      "moment": "impressed",
+      "text": "Perfect. You're good at this."
     }
   ]
 }

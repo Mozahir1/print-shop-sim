@@ -1,8 +1,8 @@
 extends SceneTree
-## Plays a day in a real window and saves screenshots of the key screens to ../playtest/godot-v1/.
-## Run (not headless): godot --path . --script res://tests/shots.gd
+## Plays a scripted day in a real window and saves screenshots to ../playtest/godot-v2/: the shop, a customer
+## talking, and each hands-on mini-game caught mid-action. Run (not headless): godot --path . --script res://tests/shots.gd
 
-const WANT := ["respond", "enter_order", "finish", "ring_up", "pack", "label", "fetch_bag", "collect"]
+const KINDS := ["passport_photos", "tshirt", "banner", "shredding", "ship", "large_job", "poster", "quick_copies"]
 
 var main: Node
 var frames := 0
@@ -11,10 +11,12 @@ var pending := ""
 var pending_at := 0
 var hold_until := 0
 var out_dir := ""
+var next_kind := 0
+var tipped := false
 
 
 func _initialize() -> void:
-	out_dir = ProjectSettings.globalize_path("res://").path_join("../playtest/godot-v1")
+	out_dir = ProjectSettings.globalize_path("res://").path_join("../playtest/godot-v2")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -27,13 +29,12 @@ func shoot(name: String, wait := 6) -> void:
 
 func _process(_dt: float) -> bool:
 	frames += 1
-	if frames > 30000:
+	if frames > 40000:
 		quit(1)
 		return true
 	if pending != "":
 		if frames >= pending_at:
-			var img := root.get_viewport().get_texture().get_image()
-			img.save_png(out_dir.path_join(pending + ".png"))
+			root.get_viewport().get_texture().get_image().save_png(out_dir.path_join(pending + ".png"))
 			print("shot ", pending)
 			done[pending] = true
 			pending = ""
@@ -42,42 +43,49 @@ func _process(_dt: float) -> bool:
 				return true
 		return false
 	if frames == 5:
-		shoot("01_title")
-		return false
-	if frames == 15:
 		main._new_game()
-		shoot("02_day_start")
+		main.game.day = 4  # past the ease-in, so the day has some bad luck
+		main._start_day()
+		main.sim.director.enabled = false
 		return false
-	if frames == 25:
+	if frames == 12:
 		main._clear_overlay()
 		main.screen = "play"
 		main.speed_i = 2
-	if frames < 26:
-		return false
-	if frames < hold_until:
+	if frames < 13 or frames < hold_until:
 		return false
 	var s: Sim = main.sim
+	for e in s.events:
+		if e.kind == "judged" and e.good and not tipped:
+			tipped = true
+			main.close_panel()
+			hold_until = frames + 20
+			shoot("08_tip", 18)
+	if pending != "":
+		return false
 	if main.screen == "report":
-		main.paused = true
 		shoot("99_report", 10)
 		return false
 	if s.time > s.close_at + 20 and not s.over:
 		main.act({"type": "go_home"})
 		return false
+	# Bring in tonight's cast, one at a time.
+	if s.workflow == null and s.line().is_empty() and s.talking() == null and next_kind < KINDS.size() and s.time < s.close_at - 60:
+		var opts := {"timing": "wait"} if KINDS[next_kind] in ["tshirt", "large_job", "poster", "quick_copies"] else {}
+		var c := s.spawn_customer(KINDS[next_kind], opts)
+		c.pays = "cash" if next_kind % 2 == 1 else "card"
+		next_kind += 1
+		hold_until = frames + 50
+		if next_kind == 2:
+			main.close_panel()
+			shoot("01_floor", 45)
+		return false
 	if not main.dialogue.is_empty():
-		if not done.has("04_dialogue"):
-			shoot("04_dialogue")
+		if not done.has("02_dialogue"):
+			shoot("02_dialogue")
 			return false
 		main.advance_dialogue()
 		return false
-	if not done.has("03_floor") and s.line().size() >= 2 and s.task == null:
-		main.close_panel()
-		main.paused = true
-		hold_until = frames + 120
-		done["03_floor_wait"] = true
-		shoot("03_floor", 120)
-		return false
-	main.paused = false
 	if s.task != null:
 		s.tick(0.5)
 		return false
@@ -87,15 +95,25 @@ func _process(_dt: float) -> bool:
 		if step.type == "talk":
 			main.open_dialogue()
 			return false
-		if step.type in WANT and not done.has("step_" + step.type):
+		var name: String = "10_" + step.type
+		if step.type in ["finish", "ring_up"]:
+			var j: Variant = s.job(req.get("job_id", -1))
+			var c: Variant = s.cust(req.get("customer_id", -1))
+			name += "_" + (j.spec.finishing if j != null and step.type == "finish" else (c.pays if c != null else ""))
+		if not done.has(name) and step.type != "send_job":
 			main.world.player = World.STATIONS[step.station].stand
 			main.open_panel(step.station)
 			main.panel._rebuild()
-			done["step_" + step.type] = true
-			shoot("05_" + step.type, 8)
+			done[name] = true
+			_pose.call_deferred()
+			shoot(name, 12)
 			return false
 		if step.type == "respond":
 			req.choice = "take"
+		req.quality = 1.0
+		if step.type == "pack":
+			req.box = "large"
+		main.close_panel()
 		main.act(req)
 		hold_until = frames + 2
 		return false
@@ -108,3 +126,35 @@ func _process(_dt: float) -> bool:
 	main.close_panel()
 	s.tick(1.0)
 	return false
+
+
+## Catch each game mid-action so the shot shows what it's like.
+func _pose() -> void:
+	var g: MiniGame = main.panel.game
+	if g == null:
+		return
+	if g is CutLine:
+		g.on_press(g.tool)
+		var x: float = g.x0
+		while x < lerpf(g.x0, g.x1, 0.55):
+			x += 12
+			g.on_drag(Vector2(x, g.line_y + sin(x / 40.0) * 6.0), Vector2.ZERO)
+	elif g is TimingBar:
+		g.pos = g.center
+		g.on_press(Vector2.ZERO)
+		g.pos = 0.2
+	elif g is HoldRelease:
+		g.on_press(Vector2.ZERO)
+		g.heat = 0.55
+	elif g is RollUp:
+		g.roll_x = 330.0
+	elif g is Shredder:
+		g.fed = 2
+		g.heat = 0.6
+		g.feeding = 0.2
+	elif g is DragSeq:
+		var it: Dictionary = g.items[0]
+		it.pos = it.at.lerp(it.to.get_center(), 0.6)
+		g.holding = true
+	elif g is CashDrawer:
+		g.counted = [100, 25, 25]

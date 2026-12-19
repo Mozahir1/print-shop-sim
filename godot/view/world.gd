@@ -23,10 +23,14 @@ const STATIONS := {
 	"shelf": {"rect": Rect2(880, 130, 80, 230), "stand": Vector2(848, 245), "color": Color("#8e7cc3")},
 	"computer": {"rect": Rect2(470, 320, 120, 50), "stand": Vector2(530, 296), "color": Color("#455a64")},
 	"counter": {"rect": Rect2(280, 404, 120, 48), "stand": Vector2(340, 384), "color": Color("#6d4c41")},
-	"self_serve": {"rect": Rect2(840, 560, 110, 70), "stand": Vector2(812, 595), "color": Color("#ef6c00")},
+	"self_serve": {"rect": Rect2(840, 590, 110, 62), "stand": Vector2(812, 620), "color": Color("#ef6c00")},
+	"press": {"rect": Rect2(30, 300, 140, 60), "stand": Vector2(100, 280), "color": Color("#8d6e63")},
+	"shredder": {"rect": Rect2(220, 318, 90, 52), "stand": Vector2(265, 296), "color": Color("#37474f")},
+	"photo": {"rect": Rect2(880, 462, 80, 40), "stand": Vector2(812, 520), "color": Color("#90caf9")},
 	"door": {"rect": Rect2(380, 700, 100, 12), "stand": Vector2(430, 680), "color": Color("#90a4ae")},
 }
 const TALK_SPOT := Vector2(340, 482)
+const PHOTO_SPOT := Vector2(920, 540)
 const DOOR := Vector2(430, 760)
 
 var main: Node
@@ -37,6 +41,10 @@ var path_goal := ""
 var vis := {}  # customer id -> Vector2
 var t := 0.0
 var font: Font
+var floats: Array = []  # {pos, text, color, t}: words that rise and fade (tips, "Sloppy")
+var truck_x := 1100.0
+var last_player := Vector2.ZERO
+var moving := 0.0
 
 
 func _ready() -> void:
@@ -138,8 +146,22 @@ func move(dir: Vector2, dt: float) -> void:
 		player.y = next.y
 
 
+func float_text(p: Vector2, text: String, color: Color) -> void:
+	floats.append({"pos": p, "text": text, "color": color, "t": 0.0})
+
+
 func _process(dt: float) -> void:
 	t += dt
+	for f in floats:
+		f.t += dt
+	floats = floats.filter(func(f): return f.t < 1.8)
+	moving = lerpf(moving, 1.0 if player.distance_to(last_player) > 0.5 else 0.0, minf(1.0, dt * 10.0))
+	last_player = player
+	if main.sim != null:
+		var want := 560.0 if main.sim.truck.status == "waiting" else (1100.0 if main.sim.truck.status == "coming" else -300.0)
+		if main.sim.truck.status == "gone" and truck_x > 1000:
+			want = 1100.0
+		truck_x = move_toward(truck_x, want, dt * 420.0)
 	if path.size() > 0:
 		var left := SPEED * dt
 		while left > 0 and path.size() > 0:
@@ -167,6 +189,9 @@ func _process(dt: float) -> void:
 func _target_for(s: Sim, c: Dictionary, slots: Dictionary) -> Variant:
 	match c.state:
 		"talking":
+			var w: Variant = s.workflow
+			if w != null and w.kind == "passport" and w.get("customer_id", -1) == c.id and not w.done.has("take_photo"):
+				return PHOTO_SPOT
 			return TALK_SPOT
 		"line":
 			var i: int = slots.line
@@ -179,7 +204,7 @@ func _target_for(s: Sim, c: Dictionary, slots: Dictionary) -> Variant:
 		"self_serve":
 			var i: int = slots.ss
 			slots.ss += 1
-			return Vector2(895 - 50 * i, 662)
+			return Vector2(895 - 50 * i, 682)
 	return null
 
 
@@ -245,6 +270,12 @@ func _draw() -> void:
 		if vis.has(c.id):
 			_draw_customer(s, c, vis[c.id])
 	_draw_player(s)
+	for f in floats:
+		var a: float = clampf(1.8 - f.t, 0.0, 1.0)
+		var p: Vector2 = f.pos - Vector2(0, f.t * 36.0)
+		var sz := 22 if f.t > 0.15 else int(22 + (0.15 - f.t) * 80)
+		_text(p + Vector2(1, 2), f.text, sz, Color(0, 0, 0, a * 0.5))
+		_text(p, f.text, sz, Color(f.color, a))
 	# the arrow: what to do next
 	if not sug.is_empty() and STATIONS.has(sug.station) and main.panel_station != sug.station:
 		var r: Rect2 = STATIONS[sug.station].rect
@@ -297,6 +328,11 @@ func _draw_station(s: Sim, k: String, sug: Dictionary) -> void:
 			_text(Vector2(r.position.x + 55, r.position.y + 40), status, 13, col)
 			var cm: Dictionary = s.machines.cards
 			_text(Vector2(r.position.x + 140, r.position.y + 40), ("#%d" % cm.current) if cm.current != -1 else "idle", 12, Color("#e8eaf6"))
+			if p.status == "printing" and p.warmup_left <= 0:
+				for n in 3:
+					var ph := fmod(t * 1.6 + n / 3.0, 1.0)
+					var sx := r.position.x + 30 + ph * 50
+					draw_rect(Rect2(sx, r.end.y + 2 + ph * 10, 26, 18), Color(1, 1, 1, 1.0 - ph))
 			var out := _printed(s, ["printer", "cards"])
 			if out > 0:
 				_text(Vector2(cx, r.position.y + 62), "%d ready to collect" % out, 12, Color("#fff59d"))
@@ -306,6 +342,9 @@ func _draw_station(s: Sim, k: String, sug: Dictionary) -> void:
 			draw_line(Vector2(r.position.x + 160, r.position.y + 4), Vector2(r.position.x + 160, r.end.y - 4), Color(0, 0, 0, 0.3), 2)
 			var wm: Dictionary = s.machines.wide
 			_text(Vector2(r.position.x + 195, r.position.y + 40), ("#%d %dm" % [wm.current, ceili(wm.left)]) if wm.current != -1 else "idle", 12)
+			if wm.current != -1 and wm.total > 0:
+				var grown: float = (1.0 - wm.left / wm.total) * 26.0
+				draw_rect(Rect2(r.position.x + 172, r.end.y, 46, grown), Color("#f3e5f5"))
 			var wide_out := _printed(s, ["wide"])
 			if wide_out > 0:
 				_text(Vector2(r.position.x + 195, r.position.y + 60), "%d ready" % wide_out, 12, Color("#fff59d"))
@@ -345,6 +384,29 @@ func _draw_station(s: Sim, k: String, sug: Dictionary) -> void:
 		"counter":
 			draw_rect(Rect2(r.position.x + 30, r.position.y + 8, 60, 28), Color("#263238"))
 			_text(Vector2(cx, r.position.y + 27), "Register", 12)
+		"press":
+			_text(Vector2(cx, r.position.y + 22), "Heat press", 14)
+			var pressing: bool = s.task != null and s.task.type == "press"
+			draw_rect(Rect2(r.position.x + 20, r.position.y + (34 if pressing else 28), r.size.x - 40, 10), Color("#424242"))
+			if pressing:
+				for n in 3:
+					draw_circle(Vector2(r.position.x + 40 + n * 30, r.position.y - fmod(t * 40.0 + n * 9.0, 24.0)), 5, Color(1, 1, 1, 0.4))
+		"shredder":
+			_text(Vector2(cx, r.position.y + 22), "Shredder", 13)
+			var waiting := 0
+			for p in s.packages:
+				if p.kind == "shred" and p.status == "paid":
+					waiting += 1
+			if waiting > 0:
+				_text(Vector2(cx, r.position.y + 42), "%d to shred" % waiting, 12, Color("#fff59d"))
+			if s.task != null and s.task.type == "shred":
+				for n in 6:
+					draw_rect(Rect2(r.position.x + 12 + n * 12, r.end.y + fmod(t * 60.0 + n * 7.0, 18.0), 3, 8), Color.WHITE)
+		"photo":
+			draw_rect(r, Color("#e3f2fd"))
+			_text(Vector2(cx, r.position.y + 25), "Photo", 13, Color("#0d47a1"))
+			draw_rect(Rect2(r.position.x - 60, r.position.y + 50, 10, 30), Color("#424242"))
+			draw_rect(Rect2(r.position.x - 68, r.position.y + 40, 26, 16), Color("#212121"))
 		"self_serve":
 			_text(Vector2(cx, r.position.y + 22), "Self-serve", 14)
 			var label := "copier"
@@ -363,10 +425,10 @@ func _printed(s: Sim, which: Array) -> int:
 	return n
 
 
-func _draw_truck(s: Sim) -> void:
-	if s.truck.status != "waiting":
+func _draw_truck(_s: Sim) -> void:
+	if truck_x > 990 or truck_x < -200:
 		return
-	var r := Rect2(560, 66, 150, 32)
+	var r := Rect2(truck_x, 66, 150, 32)
 	draw_rect(r, Color("#eeeeee"))
 	draw_rect(Rect2(r.end.x, r.position.y + 6, 30, 26), Color("#bdbdbd"))
 	_text(Vector2(r.get_center().x, r.position.y + 22), "Carrier truck", 13, Color("#263238"))
@@ -381,8 +443,13 @@ const KIND_COLOR := {
 const STAGE_COLOR := {"fine": Color("#66bb6a"), "annoyed": Color("#ffca28"), "angry": Color("#ef5350"), "gone": Color("#ef5350")}
 
 
-func _draw_customer(s: Sim, c: Dictionary, p: Vector2) -> void:
-	draw_circle(p + Vector2(0, 3), 15, Color(0, 0, 0, 0.18))
+func _draw_customer(s: Sim, c: Dictionary, p0: Vector2) -> void:
+	var p := p0
+	if c.state == "talking" or c.state == "line" or c.state == "waiting" or c.state == "self_serve":
+		p.y += sin(t * 2.0 + c.id) * 1.5
+	if c.stage == "angry":
+		p.x += sin(t * 30.0) * 1.5
+	draw_circle(p0 + Vector2(0, 3), 15, Color(0, 0, 0, 0.18))
 	draw_circle(p, 15, STAGE_COLOR.get(c.stage, Color.WHITE))
 	draw_circle(p, 12, KIND_COLOR.get(c.kind, Color("#78909c")))
 	var tag: String = c.name
@@ -399,10 +466,13 @@ func _draw_customer(s: Sim, c: Dictionary, p: Vector2) -> void:
 
 
 func _draw_player(s: Sim) -> void:
+	var bob := Vector2(0, -absf(sin(t * 12.0)) * 4.0 * moving)
+	if s.task != null:
+		bob = Vector2(sin(t * 18.0) * 1.5, 0)  # busy hands
 	draw_circle(player + Vector2(0, 3), 14, Color(0, 0, 0, 0.2))
-	draw_circle(player, 14, Color("#1565c0"))
-	draw_circle(player, 10, Color("#64b5f6"))
-	_text(player + Vector2(0, -20), "You", 12, Color("#0d47a1"))
+	draw_circle(player + bob, 14, Color("#1565c0"))
+	draw_circle(player + bob, 10, Color("#64b5f6"))
+	_text(player + bob + Vector2(0, -20), "You", 12, Color("#0d47a1"))
 	if s.task != null and s.task.duration > 0:
 		var f := clampf(s.task.elapsed / s.task.duration, 0, 1)
 		draw_rect(Rect2(player.x - 24, player.y + 18, 48, 7), Color(0, 0, 0, 0.5))
