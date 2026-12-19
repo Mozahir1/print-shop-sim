@@ -56,7 +56,7 @@ func on_release(_p: Vector2) -> void:
 	if it.to.has_point(it.pos):
 		it.placed = true
 		it["drop_t"] = t
-		pop(it.to.get_center() - Vector2(0, 20), "Thunk", Color("#e0f2f1"))
+		pop(it.to.get_center() - Vector2(0, 20), it.get("pop", "Thunk"), Color("#e0f2f1"))
 		current += 1
 		_say()
 		if current >= items.size():
@@ -151,5 +151,26 @@ func draw_look(look: String, r: Rect2, label: String) -> void:
 			shadow_rect(r, Color("#8d6e63"))
 		"copier":
 			shadow_rect(r, Color("#ef6c00"))
+		"card":
+			shadow_rect(r, Color("#1e88e5"))
+			draw_rect(Rect2(r.position.x, r.position.y + r.size.y * 0.25, r.size.x, r.size.y * 0.18), Color("#0d47a1"))
+			draw_rect(Rect2(r.position.x + 10, r.end.y - 20, 22, 14), Color("#ffd54f"))
+		"cash":
+			shadow_rect(r, Color("#81c784"))
+			draw_rect(r.grow(-5), Color("#a5d6a7"), false, 2.0)
+			text(r.get_center() + Vector2(0, 6), label, 15, Color("#1b5e20"))
+			return
+		"register":
+			shadow_rect(r, Color("#263238"))
+			draw_rect(r.grow(-8), Color("#1b5e20"))
+			text(r.get_center() + Vector2(0, 7), label, 18, Color("#b9f6ca"))
+			return
+		"reader":
+			shadow_rect(r, Color("#37474f"))
+			draw_rect(Rect2(r.position.x + 14, r.position.y + 12, r.size.x - 28, 34), Color("#80deea"))
+			draw_circle(r.get_center() + Vector2(0, 26), 14, Color(1, 1, 1, 0.15 + 0.1 * sin(t * 5.0)))
+		"hand":
+			draw_rect(r, Color(1, 1, 1, 0.06))
+			draw_circle(r.get_center(), 34, Color("#ffcc80"))
 	if label != "":
 		text(Vector2(r.get_center().x, r.position.y - 8), label, 13, Color("#cfd8dc"))

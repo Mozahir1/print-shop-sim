@@ -125,12 +125,5 @@ func _run() -> void:
 		sr.tick(0.2)
 	r = _finish(sr)
 	check(r.has("jams"), "shredding finishes (jams: %s)" % r.get("jams", "?"))
-	# Cash: two singles and hand it over.
-	var cd := _add(CashDrawer.new({"due": 1800, "given": 2000}))
-	cd.on_press(cd.slots[3].get_center())
-	cd.on_press(cd.slots[3].get_center())
-	cd.on_press(cd.give_btn.get_center())
-	r = _finish(cd)
-	check(r.get("change", 0) == 200, "counting out change")
 	print("\nmini-games: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)

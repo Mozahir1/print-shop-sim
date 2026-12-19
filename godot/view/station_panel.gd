@@ -1,7 +1,7 @@
 class_name StationPanel
 extends PanelContainer
 ## What you see when you step up to a station: its status, the hands-on part of the step you're on (tap, hold,
-## pick, keypad, form), the Do / Don't choices, and anything else you could do there. One panel at a time.
+## pick, form), the Do / Don't choices, and anything else you could do there. One panel at a time.
 ## The sim decides what's possible (offers, can_start); this only collects what you did and calls main.act().
 
 const HOLD_SECONDS := 0.8
@@ -21,13 +21,7 @@ var pending: Variant = null  # a chore or job picked from this station's buttons
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(640, 0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.11, 0.13, 0.16, 0.97)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(18)
-	sb.border_color = Color("#ffca28")
-	sb.set_border_width_all(2)
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", Art.panel_style(1.0, 18))
 	visible = false
 
 
@@ -109,18 +103,7 @@ func _button(text: String, cb: Callable, kind := "do", enabled := true) -> Butto
 	b.custom_minimum_size = Vector2(0, 46)
 	b.disabled = not enabled
 	b.add_theme_font_size_override("font_size", 18)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = {"do": Color("#2e7d32"), "dont": Color("#8d4b1f"), "ignore": Color("#455a64"), "plain": Color("#37474f")}.get(kind, Color("#37474f"))
-	sb.set_corner_radius_all(6)
-	sb.set_content_margin_all(8)
-	b.add_theme_stylebox_override("normal", sb)
-	var hov := sb.duplicate()
-	hov.bg_color = sb.bg_color.lightened(0.15)
-	b.add_theme_stylebox_override("hover", hov)
-	b.add_theme_stylebox_override("pressed", hov)
-	var dis := sb.duplicate()
-	dis.bg_color = Color(0.25, 0.25, 0.25)
-	b.add_theme_stylebox_override("disabled", dis)
+	Art.style_button(b, {"do": Color("#5f9e4a"), "dont": Color("#c97a3a"), "ignore": Color("#7a7590"), "plain": Color("#6e6a7c")}.get(kind, Color("#6e6a7c")))
 	b.pressed.connect(cb)
 	return b
 
@@ -329,8 +312,6 @@ func _build_step(s: Sim, step: Dictionary) -> void:
 			_order_form(s, req)
 		"fetch_bag", "find_package":
 			_pick(s, req, step.type == "find_package")
-		"ring_up", "manual_ring_up":
-			_register(s, req, step)
 		"label":
 			_label_form(s, req)
 		"pack":
@@ -568,55 +549,6 @@ func _pick(s: Sim, req: Dictionary, packages: bool) -> void:
 		body.add_child(_label("The shelf's empty.", 16, Color("#ffab91")))
 
 
-func _keypad(on_enter: Callable) -> LineEdit:
-	var le := LineEdit.new()
-	le.placeholder_text = "0.00"
-	le.custom_minimum_size = Vector2(200, 44)
-	le.add_theme_font_size_override("font_size", 22)
-	body.add_child(le)
-	var grid := GridContainer.new()
-	grid.columns = 6
-	for k in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "<"]:
-		var press := func():
-			if k == "<":
-				le.text = le.text.left(le.text.length() - 1)
-			else:
-				le.text += k
-		var b := _button(k, press, "plain")
-		b.custom_minimum_size = Vector2(64, 44)
-		grid.add_child(b)
-	body.add_child(grid)
-	le.text_submitted.connect(func(_t): on_enter.call(le.text))
-	body.add_child(_button("Enter", func(): on_enter.call(le.text), "do"))
-	le.call_deferred("grab_focus")
-	return le
-
-
-static func cents_of(text: String) -> int:
-	var t := text.strip_edges().replace("$", "").replace(",", "")
-	if t == "":
-		return 0
-	return roundi(t.to_float() * 100.0)
-
-
-func _register(s: Sim, req: Dictionary, step: Dictionary) -> void:
-	var c: Dictionary = s.cust(req.customer_id)
-	var due := s.amount_due()
-	var what := "Order #%d" % req.job_id if req.has("job_id") and req.job_id != -1 else "Shipping"
-	body.add_child(_label("%s: %s" % [what, Lines.money(due)], 22, Color("#c5e1a5")))
-	if c.pays == "card":
-		if step.type == "manual_ring_up":
-			body.add_child(_label("Write the card number down, then type the total.", 16))
-		else:
-			body.add_child(_label("They're paying by card. Type the total:", 17))
-		_keypad(func(text):
-			var r := req.duplicate()
-			r.amount = cents_of(text)
-			main.act(r))
-	else:
-		_play(s, req)
-
-
 func _label_form(s: Sim, req: Dictionary) -> void:
 	var p: Dictionary = s.pkg(req.package_id)
 	var c: Variant = s.cust(req.customer_id)
@@ -671,7 +603,7 @@ func _pack(s: Sim, req: Dictionary) -> void:
 			g.finished.connect(func(_res): main.act(r))
 			game = g
 			sig = _signature(main.sim)
-			paper_row.add_child(g)
+			paper_row.add_child(_mount(g))
 		row.add_child(_grow(_button(box.capitalize() + " box", pick_box, "plain")))
 	body.add_child(row)
 	body.add_child(note)
@@ -731,6 +663,7 @@ func _play(s: Sim, req: Dictionary) -> bool:
 	if g == null:
 		return false
 	game = g
+	var mount := _mount(g)
 	g.finished.connect(func(r: Dictionary):
 		var rq := req.duplicate()
 		for k in r:
@@ -738,8 +671,34 @@ func _play(s: Sim, req: Dictionary) -> bool:
 				rq[k] = r[k]
 		pending = null
 		main.act(rq))
-	body.add_child(g)
+	body.add_child(mount)
 	return true
+
+
+## Puts a mini-game in a half-resolution viewport so it comes out in chunky pixels like the rest of the game,
+## with its words drawn sharp on top. Clicks and drags pass through to the game at its own coordinates.
+func _mount(g: MiniGame) -> Control:
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(MiniGame.W, MiniGame.H)
+	var box := SubViewportContainer.new()
+	box.stretch = true
+	box.stretch_shrink = 2
+	box.custom_minimum_size = Vector2(MiniGame.W, MiniGame.H)
+	box.size = Vector2(MiniGame.W, MiniGame.H)
+	box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var vp := SubViewport.new()
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	vp.handle_input_locally = true
+	box.add_child(vp)
+	g.scale = Vector2(0.5, 0.5)
+	vp.add_child(g)
+	holder.add_child(box)
+	var layer := MiniGame.TextLayer.new()
+	layer.game = g
+	layer.size = Vector2(MiniGame.W, MiniGame.H)
+	holder.add_child(layer)
+	g.text_layer = layer
+	return holder
 
 
 func _game_for(s: Sim, req: Dictionary) -> MiniGame:
@@ -825,7 +784,23 @@ func _game_for(s: Sim, req: Dictionary) -> MiniGame:
 		"restart_router":
 			return HoldRelease.new({"style": "reset", "no_over": true, "zone": [0.6, 1.0], "thing": "Router", "say": "Hold the power button until it's in the green"})
 		"ring_up", "manual_ring_up":
+			# The register works out the total and the change; you just take the money.
+			var due := s.amount_due()
+			var total := {"look": "register", "rect": Rect2(330, 40, 240, 80), "label": "Total %s" % Lines.money(due)}
 			if c != null and c.pays == "cash":
-				var due := s.amount_due()
-				return CashDrawer.new({"due": due, "given": Sim.cash_given(due)})
+				var given := Sim.cash_given(due)
+				var change := given - due
+				var screen := total.duplicate()
+				screen.label = "Total %s. Change %s" % [Lines.money(due), Lines.money(change)]
+				var items: Array = [{"look": "cash", "label": Lines.money(given), "at": Vector2(120, 210), "size": Vector2(110, 54), "to": Rect2(340, 150, 220, 110), "say": "Put their %s in the drawer" % Lines.money(given), "target": "Drawer", "pop": "Ka-ching"}]
+				if change > 0:
+					items.append({"look": "cash", "label": Lines.money(change), "at": Vector2(450, 205), "size": Vector2(90, 46), "to": Rect2(30, 60, 200, 110), "say": "Hand them their %s change" % Lines.money(change), "target": "Their hand", "pop": "Thanks"})
+				return DragSeq.new({"scenery": [screen, {"look": "slot", "rect": Rect2(340, 150, 220, 110)}, {"look": "hand", "rect": Rect2(30, 60, 200, 110), "label": "Their hand"}], "items": items})
+			if req.type == "manual_ring_up":
+				return DragSeq.new({
+					"scenery": [total, {"look": "machine", "rect": Rect2(360, 150, 180, 100), "label": "Card imprinter (the old way)"}],
+					"items": [{"look": "card", "at": Vector2(120, 200), "size": Vector2(96, 60), "to": Rect2(360, 140, 180, 120), "say": "Run their card through the imprinter", "target": "Imprinter", "pop": "Ka-chunk"}]})
+			return DragSeq.new({
+				"scenery": [total, {"look": "reader", "rect": Rect2(390, 150, 120, 110), "label": "Card reader"}],
+				"items": [{"look": "card", "at": Vector2(120, 200), "size": Vector2(96, 60), "to": Rect2(380, 140, 140, 130), "say": "Tap their card on the reader", "target": "Reader", "pop": "Beep. Approved"}]})
 	return null

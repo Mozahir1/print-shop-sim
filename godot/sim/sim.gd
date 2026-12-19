@@ -67,7 +67,6 @@ var next_id := 1
 var next_line_no := 1
 var over := false
 var went_home: Variant = null
-var drawer_off := 0
 var closed := false
 var next_overtime_line := 0.0
 var rng: Dictionary = {}
@@ -2297,12 +2296,7 @@ func _apply(t: Dictionary) -> void:
 func _ring_up(t: Dictionary, c: Variant, j: Variant, p: Variant) -> void:
 	if c == null:
 		return
-	var due := amount_due()
-	# Mistakes only come from what you entered: the total you typed, the change you counted out.
-	if c.pays == "card" and t.has("amount"):
-		drawer_off += absi(int(t.amount) - due)
-	if c.pays == "cash" and t.has("change"):
-		drawer_off += absi(int(t.change) - (cash_given(due) - due))
+	# (The register works out the total and the change. No math at the counter.)
 	if workflow.kind == "pickup":
 		_hand_over(c, j, null)
 	elif workflow.kind == "passport":

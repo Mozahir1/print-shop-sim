@@ -25,6 +25,10 @@ var result_color := Color.WHITE
 var sent := false
 var shake := 0.0
 var pops: Array = []  # little floating words: {pos, text, color, t}
+## When the game is drawn at half resolution (pixelated), its words go here instead and a sharp layer on top
+## draws them (see StationPanel._mount). Null: draw them in place.
+var text_layer: Control = null
+var texts: Array = []
 
 
 func _init(p: Dictionary = {}) -> void:
@@ -87,6 +91,8 @@ func _process(dt: float) -> void:
 	else:
 		tick(dt)
 	queue_redraw()
+	if text_layer != null:
+		text_layer.queue_redraw()
 
 
 func _gui_input(e: InputEvent) -> void:
@@ -153,11 +159,13 @@ static func grade(off: float, limit: float) -> float:
 # ---------------------------------------------------------------------------------------------------
 
 func _draw() -> void:
+	texts.clear()
 	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 6.0
 	draw_set_transform(off)
-	draw_rect(Rect2(0, 0, W, H), Color("#33434b"))
-	for i in range(0, int(W), 32):
-		draw_line(Vector2(i, 0), Vector2(i, H), Color(1, 1, 1, 0.025))
+	# The workbench: palette dark, with faint boards.
+	draw_rect(Rect2(0, 0, W, H), Color("#3d3447"))
+	for i in range(0, int(H), 24):
+		draw_rect(Rect2(0, i + 22, W, 2), Color("#342c3d"))
 	paint()
 	draw_set_transform(Vector2.ZERO)
 	if prompt != "" and result_t < 0.0:
@@ -168,12 +176,13 @@ func _draw() -> void:
 	if result_t >= 0.0:
 		var s := 1.0 + 0.5 * maxf(0.0, 1.0 - result_t * 5.0)
 		draw_rect(Rect2(0, H / 2 - 34, W, 68), Color(0, 0, 0, 0.55))
-		draw_set_transform(Vector2(W / 2, H / 2), 0.0, Vector2(s, s))
-		text(Vector2(0, 14), result_text, 40, result_color)
-		draw_set_transform(Vector2.ZERO)
+		text(Vector2(W / 2, H / 2 + 14 * s), result_text, int(40 * s), result_color)
 
 
 func text(pos: Vector2, s: String, size := 16, color := Color.WHITE, center := true) -> void:
+	if text_layer != null:
+		texts.append([pos, s, size, color, center])
+		return
 	var x := pos.x
 	if center:
 		x -= font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0
@@ -200,3 +209,24 @@ func sheet(r: Rect2, tint := Color.WHITE, lines := true) -> void:
 func box(r: Rect2) -> void:
 	shadow_rect(r, Color("#c8a46e"))
 	draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), Color("#a6824a"), 3.0)
+
+
+## The sharp layer: draws a pixelated game's words at full resolution, over it.
+class TextLayer:
+	extends Control
+	var game: MiniGame
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if game == null or not is_instance_valid(game):
+			return
+		var f := game.font
+		for e in game.texts:
+			var size: int = e[2]
+			var x: float = e[0].x
+			if e[4]:
+				x -= f.get_string_size(e[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0
+			draw_string_outline(f, Vector2(x, e[0].y), e[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0.17, 0.14, 0.2, e[3].a))
+			draw_string(f, Vector2(x, e[0].y), e[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size, e[3])

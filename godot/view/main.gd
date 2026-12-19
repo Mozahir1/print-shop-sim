@@ -88,21 +88,17 @@ func _label(text: String, size := 18, color := Color("#eceff1")) -> Label:
 	return l
 
 
-func _box(color: Color, radius := 0) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.set_corner_radius_all(radius)
-	sb.set_content_margin_all(10)
-	return sb
+## Dark colors get the pixel panel frame; light ones are sticky-note paper tinted that color.
+func _box(color: Color, _radius := 0) -> StyleBox:
+	if color.get_luminance() < 0.35:
+		return Art.panel_style(color.a, 10)
+	return Art.note_style(color)
 
 
-func _button(text: String, cb: Callable, color := Color("#37474f")) -> Button:
+func _button(text: String, cb: Callable, color := Color("#5a4e66")) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.add_theme_stylebox_override("normal", _box(color, 6))
-	b.add_theme_stylebox_override("hover", _box(color.lightened(0.15), 6))
-	b.add_theme_stylebox_override("pressed", _box(color.lightened(0.25), 6))
-	b.add_theme_stylebox_override("disabled", _box(Color(0.25, 0.25, 0.25), 6))
+	Art.style_button(b, color)
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
 	return b
@@ -320,8 +316,6 @@ func _end_day() -> void:
 	]
 	if r.home != "":
 		lines.append([r.home, 17, Color("#b0bec5")])
-	if r.drawer_off > 0:
-		lines.append(["The register was %s off." % Lines.money(r.drawer_off), 17, Color("#ffab91")])
 	if r.failures.is_empty():
 		lines.append(["Nothing went wrong today.", 17, Color("#c5e1a5")])
 	else:

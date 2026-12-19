@@ -26,7 +26,7 @@ the printer (queue, jams, paper out, smudges), card machine, wide-format; finish
 shipping (box, tape or tape shut, weigh, label form, ring up, bin) and the truck; drop-offs, package pickups,
 self-serve and its help; complaints; web orders through the inbox; all five kinds of bad luck; patience, mood,
 walkouts, lateness, heat, complaints, surveys, delayed flags; closing, going home, the report, write-ups, endings,
-saves. Hands-on parts: the order form, keypad (card total, cash change), pick the bag, hold, tap, box picking.
+saves. Hands-on parts: the order form, pick the bag, the shipping label form, box picking, and the mini-games below.
 
 **v2 (2026-12-19): mini-games and new orders.** Every physical step is a mini-game in `view/minigames/` (base
 `mini_game.gd`): `DragSeq` (load paper, clear a jam, collect, bag + name label, weigh, scan, bin, pack the box),
@@ -34,13 +34,27 @@ saves. Hands-on parts: the order form, keypad (card total, cash change), pick th
 (staple, laminate, grommets, whack the copier: tap in the green, gold is perfect), `HoldRelease` (heat press: let go
 in the green or it peels or scorches; also the card reader and router resets), `RollUp` (too fast creases it),
 `Shutter` (passport photo: face in the oval, eyes open, up to two retakes), `Shredder` (feed bundles, overheating
-jams it and costs time), `CashDrawer` (count out change from bills and coins). Results come back as
-`req.quality` (0..1), plus `change` or `jams`. The sim keeps each order's qualities and judges them at hand-over
+jams it and costs time). Ringing up is a `DragSeq` too: tap their card on the reader (or run it through the
+imprinter when the reader's down), or drop their cash in the drawer and hand back the change the register shows.
+**No math at the counter** (owner, 2026-12-19): the register works out totals and change, so nothing is typed and
+the old "register off at close" penalty is gone. Results come back as `req.quality` (0..1), plus `jams`. The sim keeps each order's qualities and judges them at hand-over
 (`Sim._judge`, tuning in `Cfg.QUALITY`): 0.9+ tips 15% (at least $1), under 0.45 is "sloppy_work". A tape job under
 0.35 counts as taped shut (the box comes back damaged). New orders: **passport_photos** (photo corner, trim, ring
 up), **banner** (vinyl on the wide-format: trim, grommets, roll), **tshirt** (heat transfer on the printer, then the
 heat press), **shredding** (pay first, they leave, you shred it). New stations: heat press, shredder, photo corner.
 The bots play with keyed hands (quality 0.55 to 1.0).
+
+**v3 (2026-12-19): pixel art.** `ART_DIRECTION.md` (repo root) is the style guide: 2x pixel scale, 3/4 top-down,
+1px plum outlines, light from the top left, a 34-color palette. Every sprite is a PNG in `godot/art/`, drawn in code
+by `godot/tools/make_art.gd` (run it, then `--import`). Hand-drawn art replaces a file by name. `view/art.gd`
+(`Art`) loads sprites (null when missing, so placeholders still work) and makes the pixel UI styles (panel frame,
+tinted buttons, sticky notes). `world.gd` draws tiled floors and sprites back to front by where they touch the floor
+(the counter hides your legs when you stand behind it), people with 4-direction walk cycles (16 customer looks
+plus you), and machine status on the machines (a JAM bubble, lights, sheets feeding out, bags and boxes on the
+shelf, boxes in the bin, the truck driving in). Mini-games render in a half-resolution `SubViewport` (chunky pixels)
+with their words on a sharp `MiniGame.TextLayer` on top (`StationPanel._mount`). The computer's stand point moved
+to the south side of the desk (you face the screen). Not done: a pixel font (needs a font file the owner picks;
+the UI uses Godot's default font with dark outlines), sound.
 
 **What's next (priorities):** more and better actions (new orders with new mechanics, more feel and feedback in the
 ones there are: sound, particles, art), tuning each mini-game by playing it. Lower priority: the TS prototype's
@@ -82,8 +96,9 @@ human-pace bot). Bot balance is close to the TS numbers except turn_away isn't f
 |---|---|
 | `sim/` | Plain GDScript (`RefCounted`, no nodes): `config.gd` (all tuning, `Cfg`), `rng.gd` (mulberry32 + keyed rolls, bit-identical to the TS), `lines.gd` (tagged lines from `data/*.json`), `orders.gd` (prices, quotes, words), `sim.gd` (one day: customers, director, patience, quotes, heat, machines, truck, bad luck, workflows, the task API, notes), `game.gd` (days, carry-over, report, saves), `bot.gd` |
 | `data/` | The TS `data/*.json`, copied as-is |
-| `view/` | `main.gd` (controller: clock pacing, top bar, sticky notes rail, toasts, dialogue box, day screens, input), `world.gd` (the top-down shop drawn with shapes, walking on an `AStarGrid2D`, customers, machine animations, the truck, floating tip text, the glow + arrow), `station_panel.gd` (each station's panel; `_game_for()` picks the mini-game for a step), `minigames/` (one script per mini-game) |
-| `tests/` | `run_tests.gd` (sim tests + `--batch N` balance run), `minigames_test.gd` (plays each mini-game well and badly), `ui_smoke.gd` (drives a whole day through the real scene), `shots.gd` (saves screenshots to `playtest/godot-v2/`, needs a window) |
+| `view/` | `main.gd` (controller: clock pacing, top bar, sticky notes rail, toasts, dialogue box, day screens, input), `world.gd` (the top-down shop in sprites, depth-sorted; walking on an `AStarGrid2D`, customers, machine status, the truck, floating tip text, the glow + arrow), `art.gd` (sprite loading, pixel UI styles), `station_panel.gd` (each station's panel; `_game_for()` picks the mini-game for a step, `_mount()` pixelates it), `minigames/` (one script per mini-game) |
+| `art/`, `tools/` | Generated sprites; `make_art.gd` (draws them), `contact_sheet.gd` (all sprites on one enlarged image, for checking) |
+| `tests/` | `run_tests.gd` (sim tests + `--batch N` balance run), `minigames_test.gd` (plays each mini-game well and badly), `panel_test.gd`, `ui_smoke.gd` (drives a whole day through the real scene), `shots.gd` (screenshots to `playtest/godot-v3/`), `peek.gd` (one screenshot of the shop); the last two need a window |
 
 Entities are Dictionaries so a day saves as plain JSON. The only ways to act are `Sim.next_please()`,
 `can_start(req)`, `start_task(req)` and `go_home()`, for the player, the bots and the tests alike; the view only
@@ -125,7 +140,7 @@ These held up well and the Godot version keeps them:
     dialogue dock. A test and a runtime audit check nothing overlaps. Bring the same discipline to the engine's UI.
 11. **Art drops in.** Every sprite is in `assets/manifest.json` (size, anchor, layer, frames, purpose). A missing file
     draws a placeholder (category color + icon + name), so the game is fully playable with no art.
-    `legacy/client/ART_CHECKLIST.md` is the owner's sprite list for the old station views (needs redoing top-down).
+    `legacy/client/ART_CHECKLIST.md` was the sprite list for the old station views; `ART_DIRECTION.md` replaces it.
 
 ## Where each rule lives in the TS reference (legacy/client/src/sim)
 
@@ -213,7 +228,11 @@ feel: `station.ts` (pick up / place / hold / tap / pick components, glow + arrow
   Needed because the panel rebuilds itself when the sim changes: a mini-game must survive until it reports back
   (`StationPanel._signature` holds still while `game.sent` is false). Calling `main.act()` directly skips this.
 - UI smoke test: `$G --headless --script res://tests/ui_smoke.gd`
-- Screenshots: `$G --path . --script res://tests/shots.gd` (writes `playtest/godot-v2/`)
+- Screenshots: `$G --path . --script res://tests/shots.gd` (writes `playtest/godot-v3/`)
+- Art: `$G --headless --script res://tools/make_art.gd && $G --headless --import` (regenerates `art/`);
+  check it with `$G --headless --script res://tools/contact_sheet.gd -- /path/to/sheet.png`
+- The headless display is 64x64, so tests that push real mouse events only mean something in a window
+  (`panel_test.gd` skips that check when headless).
 - After adding a `class_name` script, run `$G --headless --import` once so headless runs can see it.
 - Export: presets for macOS and Windows are in `export_presets.cfg` (writes to `builds/`); install the 4.8 export
   templates from the editor first (Editor > Manage Export Templates).
@@ -237,5 +256,7 @@ feel: `station.ts` (pick up / place / hold / tap / pick components, glow + arrow
   `legacy/` to be deleted later. Screenshots in `playtest/godot-v1/`.
 - 2026-12-19 (v2): skill-based mini-games for every physical step, quality, tips and sloppy work; new orders
   (passport photos, banners, T-shirts, shredding) and stations. Screenshots in `playtest/godot-v2/`.
+- 2026-12-19 (v3): pixel art direction (`ART_DIRECTION.md`), generated sprites, animated people, pixel UI and
+  pixelated mini-games. Screenshots in `playtest/godot-v3/`.
 - 2026-12-19: direction changed to mechanics-first ("turn your brain off and do silly actions"); story and
   characters became flavor. Timing games eased (grommets were too hard); difficulty moved to `Cfg.MINIGAMES`.

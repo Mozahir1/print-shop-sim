@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays a scripted day in a real window and saves screenshots to ../playtest/godot-v2/: the shop, a customer
+## Plays a scripted day in a real window and saves screenshots to ../playtest/godot-v3/: the shop, a customer
 ## talking, and each hands-on mini-game caught mid-action. Run (not headless): godot --path . --script res://tests/shots.gd
 
 const KINDS := ["passport_photos", "tshirt", "banner", "shredding", "ship", "large_job", "poster", "quick_copies"]
@@ -16,7 +16,7 @@ var tipped := false
 
 
 func _initialize() -> void:
-	out_dir = ProjectSettings.globalize_path("res://").path_join("../playtest/godot-v2")
+	out_dir = ProjectSettings.globalize_path("res://").path_join("../playtest/godot-v3")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -156,5 +156,3 @@ func _pose() -> void:
 		var it: Dictionary = g.items[0]
 		it.pos = it.at.lerp(it.to.get_center(), 0.6)
 		g.holding = true
-	elif g is CashDrawer:
-		g.counted = [100, 25, 25]

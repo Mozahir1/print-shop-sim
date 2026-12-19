@@ -157,7 +157,7 @@ static func report(s: Sim, result: Dictionary) -> Dictionary:
 	return {
 		"day": s.day, "served": s.stats.served, "revenue": Lines.money(s.revenue), "left": s.stats.left,
 		"late": s.stats.late_orders, "turned_away": s.stats.turned_away, "failures": failures,
-		"tone": tone, "verdict": verdict, "home": home, "drawer_off": s.drawer_off,
+		"tone": tone, "verdict": verdict, "home": home,
 		"undone": wh.get("left_undone", []), "clean": result.clean,
 	}
 

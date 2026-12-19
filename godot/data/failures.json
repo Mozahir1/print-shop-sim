@@ -165,19 +165,6 @@
     {
       "speaker": "system",
       "moment": "failure",
-      "kind": "drawer_off",
-      "text": "The register was {money} off at close."
-    },
-    {
-      "speaker": "manager",
-      "moment": "manager_note",
-      "kind": "drawer_off",
-      "subject": "The register",
-      "text": "The drawer didn't balance tonight. Count it back."
-    },
-    {
-      "speaker": "system",
-      "moment": "failure",
       "kind": "wrong_label",
       "text": "{name}'s package came back. The label was wrong."
     },

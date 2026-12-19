@@ -1,6 +1,7 @@
 extends SceneTree
 ## Plays mini-games through the real station panel, frame by frame, and checks that finishing one moves the job
 ## on (instead of the panel rebuilding it from scratch). Run: godot --headless --script res://tests/panel_test.gd
+## (Run it with --path . instead of --headless to also check real mouse drags through the pixel viewport.)
 
 var main: Node
 var failed := 0
@@ -91,6 +92,21 @@ func _run() -> void:
 	await frames(3)
 	var g3: MiniGame = main.panel.game
 	check(g3 is DragSeq, "clearing a jam from the printer's button plays the game")
+	if g3 != null and DisplayServer.get_name() != "headless":
+		# Real mouse events, through the half-resolution viewport: drag the first sheet to the bin. (Only in a
+		# window: the headless display is 64x64, so screen positions don't map.)
+		var box: Control = g3.get_viewport().get_parent()
+		var it: Dictionary = g3.items[0]
+		var from: Vector2 = box.global_position + it.pos
+		var to: Vector2 = box.global_position + it.to.get_center()
+		_mouse(from, true)
+		await frames(2)
+		for k in 6:
+			_motion(from.lerp(to, (k + 1) / 6.0))
+			await frames(1)
+		_mouse(to, false)
+		await frames(3)
+		check(g3.current == 1, "a real mouse drag moves a sheet (through the pixel viewport)")
 	if g3 != null:
 		g3.complete(1.0)
 		for i in 200:
@@ -102,3 +118,20 @@ func _run() -> void:
 	check(s.printer.status != "jammed", "the jam gets cleared")
 	print("\npanel: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+
+func _mouse(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = at
+	e.global_position = at
+	root.push_input(e)
+
+
+func _motion(at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(e)
