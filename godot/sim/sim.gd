@@ -1,0 +1,2495 @@
+class_name Sim
+extends RefCounted
+## One day at the shop. Plain code: no nodes, no scene tree, so it runs headless in tests and bots.
+## (Port of client/src/sim/: sim.ts, customers.ts, director.ts, mood.ts, quote.ts, consequences.ts, workflow.ts.)
+##
+## The only ways to act, for the player, the bots and the tests:
+##   next_please()          call the next person in line up to the counter
+##   can_start(req)         "" if you can, or a plain-English reason why not
+##   start_task(req)        starts a step; its effect lands when its time has run
+##   go_home()              after close
+## req is a Dictionary: {type, customer_id?, job_id?, package_id?, message_id?, choice?, entry?, label?, box?,
+## amount?, change?}. Hands-on values left out mean "done right" (the bots leave them out).
+##
+## Time is game minutes since open. Entities are Dictionaries so a day saves as plain JSON.
+
+const STATIONS := ["counter", "computer", "printer", "finishing", "shipping", "shelf", "self_serve"]
+const STATION_LABEL := {
+	"counter": "Counter", "computer": "Computer", "printer": "Printer", "finishing": "Finishing",
+	"shipping": "Shipping", "shelf": "Pickup shelf", "self_serve": "Self-serve",
+}
+## One-step jobs that can be done in the middle of another job (it's set aside and you carry on after).
+const CHORES := [
+	"clear_jam", "load_paper", "fix_copier", "out_of_order_sign", "fix_card_reader", "restart_router",
+	"hand_off", "let_truck_go", "bin", "usher_out",
+]
+const WORKFLOW_LABEL := {
+	"counter": "Someone at the counter", "take_order": "Take an order", "inbox": "A web order",
+	"collect_finish": "Collect and finish", "pickup": "Order pickup", "ship": "Ship a package",
+	"dropoff": "Take a drop-off", "release_package": "Release a package", "self_serve": "Send to self-serve",
+	"self_serve_help": "Self-serve help", "complaint": "Complaint", "chore": "A quick job",
+}
+
+var day_seed := 0
+var day := 1
+var time := 0.0
+var close_at := float(Cfg.DAY_LENGTH)
+var revenue := 0
+var customers: Array = []
+var jobs: Array = []
+var packages: Array = []
+var messages: Array = []
+var held_messages: Array = []
+var printer: Dictionary = {}
+var machines: Dictionary = {}
+var copier := {"status": "ok", "sign": false}
+var truck: Dictionary = {}
+var bad_luck: Variant = null
+var box_rips := false
+var card_reader := "ok"
+var reader_back_at := 0.0
+var wifi := {"down": false, "back_at": 0.0, "restarting": false}
+var choices: Array = []
+var failures: Array = []
+var workflow: Variant = null
+var set_aside: Variant = null
+var task: Variant = null
+var thought: Variant = null
+var last_thought_at := -999.0
+var captions: Array = []
+var log_lines: Array = []
+var manager: Dictionary = {}
+var director: Dictionary = {}
+var stats: Dictionary = {}
+var next_id := 1
+var next_line_no := 1
+var over := false
+var went_home: Variant = null
+var drawer_off := 0
+var closed := false
+var next_overtime_line := 0.0
+var rng: Dictionary = {}
+var events: Array = []
+var listen := true
+var steps: Dictionary = {}
+
+
+static func create(seed_value: int, opts: Dictionary = {}) -> Sim:
+	var s := Sim.new()
+	s.setup(seed_value, opts)
+	return s
+
+
+func setup(seed_value: int, opts: Dictionary) -> void:
+	day_seed = seed_value
+	day = opts.get("day", 1)
+	next_id = opts.get("next_id", 1)
+	steps = Lines.data("workflows").steps
+	for stream in ["director", "paper", "events", "shelf", "business", "smudge"]:
+		rng[stream] = Rng.new(Rng.hash_keys([seed_value, stream]))
+	printer = {"status": "idle", "queue": [], "current": -1, "warmup_left": 0.0, "sheets_today": 0.0, "paper_out_at": 1.0e12}
+	if rng.paper.next() < Cfg.PRINTER.paper_out_chance:
+		printer.paper_out_at = float(rng.paper.randint(Cfg.PRINTER.paper_out_sheets[0], Cfg.PRINTER.paper_out_sheets[1]))
+	machines = {
+		"cards": {"queue": [], "current": -1, "left": 0.0, "total": 0.0},
+		"wide": {"queue": [], "current": -1, "left": 0.0, "total": 0.0},
+	}
+	truck = {"arrives_at": roundf(close_at * Cfg.SHIPPING.truck_arrives), "leaves_at": 0.0, "status": "coming", "handed_off": false, "left_behind": 0}
+	stats = {
+		"served": 0, "left": 0, "happy": 0, "neutral": 0, "angry": 0, "self_served": 0, "self_serve_cents": 0,
+		"turned_away": 0, "lost_sales": 0, "lost_sales_cents": 0, "balked": 0, "rush_orders": 0, "late_orders": 0,
+		"refunds_cents": 0, "surveys": 0, "bad_surveys": 0, "business_won": 0, "business_lost": 0,
+		"orders_taken": 0, "web_orders": 0, "sheets": 0, "shipments": 0, "dropoffs": 0, "package_pickups": 0,
+		"jams": 0, "idle_minutes": 0.0,
+	}
+	manager = {
+		"heat": opts.get("heat", 0), "heat_by": {"complaints": 0, "ignoring": 0, "lost_sales": 0, "overtime": 0},
+		"complaints": 0, "flags": opts.get("flags", []).duplicate(true), "scheduled": [], "visits_due": [],
+		"morning": [],
+	}
+	# The day's bad luck (eases in over the first days).
+	var chance: float = Cfg.EASE_IN.event_chance[day - 1] if day <= 3 else Cfg.EVENTS.chance
+	if rng.events.next() < chance:
+		var kind := Rng.weighted(rng.events.next(), Cfg.EVENTS.weights)
+		var w: Array = Cfg.EVENTS.window
+		bad_luck = {"kind": kind, "at": roundf(close_at * (w[0] + rng.events.next() * (w[1] - w[0]))), "status": "pending", "fired_at": -1.0}
+	# What carried over from yesterday.
+	for c in opts.get("customers", []):
+		customers.append(c.duplicate(true))
+	for j in opts.get("jobs", []):
+		jobs.append(j.duplicate(true))
+	for p in opts.get("packages", []):
+		packages.append(p.duplicate(true))
+	director = _create_director()
+	if day == 1:
+		shelve(rng.shelf.randint(Cfg.SHIPPING.shelf_start[0], Cfg.SHIPPING.shelf_start[1]))
+	for d in opts.get("morning", []):
+		deliver(d)
+	think("day_start")
+
+
+# =====================================================================================================
+# helpers
+# =====================================================================================================
+
+func emit(kind: String, data: Dictionary = {}) -> void:
+	if listen:
+		data["kind"] = kind
+		data["time"] = time
+		events.append(data)
+
+
+func log_line(text: String) -> void:
+	log_lines.append({"time": time, "text": Lines.tidy(text)})
+	if log_lines.size() > 400:
+		log_lines.pop_front()
+
+
+func _find(list: Array, id: Variant) -> Variant:
+	if id == null or id == -1:
+		return null
+	for x in list:
+		if x.id == id:
+			return x
+	return null
+
+
+func cust(id: Variant) -> Variant:
+	return _find(customers, id)
+
+
+func job(id: Variant) -> Variant:
+	return _find(jobs, id)
+
+
+func pkg(id: Variant) -> Variant:
+	return _find(packages, id)
+
+
+func msg(id: Variant) -> Variant:
+	return _find(messages, id)
+
+
+func new_id() -> int:
+	next_id += 1
+	return next_id - 1
+
+
+static func is_print_kind(kind: String) -> bool:
+	return kind in Cfg.PRINT_KINDS
+
+
+func is_overdue(j: Dictionary) -> bool:
+	return day > j.due_day or (day == j.due_day and time > j.due_at)
+
+
+func step_def(type: String) -> Dictionary:
+	return steps.get(type, {"station": "counter", "duration": 1, "hint": type, "doing": type})
+
+
+func think(trigger: String, ctx: Dictionary = {}) -> void:
+	if trigger != "day_start" and time - last_thought_at < Cfg.THOUGHTS.cooldown:
+		return
+	var text := ""
+	if trigger == "day_start":
+		text = Lines.say(Lines.pool("mc"), "start_of_day", {}, day)
+	else:
+		text = Lines.say(Lines.pool("mc_thoughts"), trigger, ctx, int(time))
+	if text == "..." or text == "":
+		return
+	thought = {"text": text, "at": time}
+	last_thought_at = time
+	emit("thought", {"text": text})
+
+
+func mc_say(moment: String) -> void:
+	var text := Lines.say(Lines.pool("mc"), moment, {}, day + int(time))
+	captions.append({"time": time, "moment": moment, "text": text})
+	emit("caption", {"text": text})
+
+
+func customer_say(c: Dictionary, moment: String, ctx: Dictionary = {}) -> void:
+	c.said = Lines.say(Lines.pool("customers"), moment, ctx, c.id)
+	c.said_at = time
+	emit("said", {"customer_id": c.id, "text": c.said})
+
+
+# =====================================================================================================
+# customers
+# =====================================================================================================
+
+func roll_name(r: Rng) -> String:
+	var names: Dictionary = Lines.data("names")
+	return "%s %s" % [r.pick(names.first), r.pick(names.last)]
+
+
+## No two people around today with the same name: the next last initial along instead.
+func unique_name(name: String) -> String:
+	var taken := {}
+	for c in customers:
+		if c.state != "gone":
+			taken[c.name] = true
+	for p in packages:
+		if p.kind == "held" and (p.status == "held" or p.status == "found"):
+			taken[p.to] = true
+	if not taken.has(name):
+		return name
+	var parts := name.split(" ")
+	var last: Array = Lines.data("names").last
+	var i := maxi(0, last.find(parts[1]))
+	for k in range(1, last.size()):
+		var other := "%s %s" % [parts[0], last[(i + k) % last.size()]]
+		if not taken.has(other):
+			return other
+	return name
+
+
+func roll_spec(r: Rng, kind: String) -> Dictionary:
+	var d: Dictionary = Cfg.PRINT_REQUESTS[kind]
+	return {
+		"item": d.item,
+		"originals": r.randint(d.originals[0], d.originals[1]),
+		"copies": r.randint(d.copies[0], d.copies[1]) * int(d.copies_step),
+		"color": "color" if r.next() < d.color_chance else "bw",
+		"media": Rng.weighted(r.next(), d.media),
+		"duplex": r.next() < d.duplex_chance,
+		"finishing": Rng.weighted(r.next(), d.finishing),
+	}
+
+
+func give_up_for(kind: String) -> float:
+	return roundf(Cfg.GIVE_UP[kind] * maxf(Cfg.PATIENCE_RAMP.min, 1.0 - Cfg.PATIENCE_RAMP.per_day * (day - 1)))
+
+
+func new_customer(name: String, kind: String) -> Dictionary:
+	var id := next_id
+	var trait_name: Variant = null
+	if Rng.keyed([day_seed, "trait", id]) < Cfg.TRAITS.chance:
+		trait_name = Rng.weighted(Rng.keyed([day_seed, "trait-kind", id]), Cfg.TRAITS.weights)
+	new_id()
+	return {
+		"id": id, "name": name, "kind": kind, "state": "away", "trait": trait_name, "spec": null, "timing": "wait",
+		"need_by": null, "refused_ss": false, "going_ss": false, "lingering": false, "could_ss": false,
+		"ss_until": null, "help_at": null, "weight": 0, "service": "ground", "job_id": -1, "package_id": -1,
+		"fetched": -1, "pays": "cash" if Rng.keyed([day_seed, "pays", id]) < Cfg.PAYS_CASH else "card",
+		"arrived_at": time, "line_ticket": 0, "mood": Cfg.MOOD.start, "choices": 0, "ignored": 0,
+		"give_up": give_up_for(kind) * (Cfg.TRAITS.patience[trait_name] if trait_name != null else 1.0),
+		"waited": 0.0, "stage": "fine", "answer_by": null, "about": null, "said": null, "said_at": null,
+		"outcome": null, "left_at": null, "late_said": false,
+	}
+
+
+func spawn_customer(kind: String, opts: Dictionary = {}) -> Dictionary:
+	var r: Rng = rng.director
+	var p: Variant = null
+	if kind == "package_pickup":
+		var shelf := on_the_shelf()
+		p = shelf[0] if not shelf.is_empty() else (shelve(1)[0] if not shelve_room_empty() else null)
+		if p == null:
+			kind = "dropoff"
+	var name: String = opts.get("name", p.to if p != null else unique_name(roll_name(r)))
+	var c := new_customer(name, kind)
+	c.state = "line"
+	c.line_ticket = next_line_no
+	next_line_no += 1
+	if is_print_kind(kind) or kind == "self_serve_help":
+		c.spec = opts.get("spec", roll_spec(r, kind if is_print_kind(kind) else "quick_copies"))
+	if is_print_kind(kind):
+		var t: Dictionary = Cfg.TIMING[kind]
+		var timing_roll := r.next()
+		var in_roll := r.next()
+		c.timing = opts.get("timing", Rng.weighted(timing_roll, {"wait": t.wait, "back": t.back, "tomorrow": t.tomorrow}))
+		if c.timing != "tomorrow":
+			var span: Array = t.wait_in if c.timing == "wait" else t.back_in
+			c.need_by = minf(time + span[0] + floor(in_roll * (span[1] - span[0] + 1)), last_due_at())
+			if c.need_by < time + Cfg.LATEST_ASK:
+				c.timing = "tomorrow"
+				c.need_by = null
+	if kind == "complaint":
+		c.about = opts.get("about", "damaged_box")
+		c.mood = -1
+	if kind == "ship":
+		c.weight = opts.get("weight", r.randint(Cfg.SHIPPING.weight_lb[0], Cfg.SHIPPING.weight_lb[1]))
+		c.service = opts.get("service", Rng.weighted(r.next(), Cfg.SHIPPING.service_weights))
+	if p != null:
+		c.package_id = p.id
+		p.customer_id = c.id
+		p.to = c.name
+	customers.append(c)
+	emit("customer_arrived", {"customer_id": c.id})
+	return c
+
+
+func shelve_room_empty() -> bool:
+	return _shelf_count() >= Cfg.SHIPPING.shelf_max
+
+
+func _shelf_count() -> int:
+	var n := 0
+	for p in packages:
+		if p.kind == "held" and (p.status == "held" or p.status == "found"):
+			n += 1
+	return n
+
+
+## Packages for pickup only come on the truck (and the few already on the shelf on day 1).
+func shelve(n: int) -> Array:
+	var room := maxi(0, Cfg.SHIPPING.shelf_max - _shelf_count())
+	var out := []
+	for i in mini(n, room):
+		var p := {
+			"id": new_id(), "customer_id": 0, "kind": "held", "to": unique_name(roll_name(rng.shelf)),
+			"weight": rng.shelf.randint(1, 10), "service": null, "box": null, "price": 0, "charge": 0,
+			"status": "held", "taped": false, "paid": true, "label": null,
+		}
+		packages.append(p)
+		out.append(p)
+	return out
+
+
+func on_the_shelf() -> Array:
+	var out := []
+	for p in packages:
+		if p.kind == "held" and p.status == "held":
+			var owner: Variant = cust(p.customer_id)
+			if owner == null or owner.state == "gone":
+				out.append(p)
+	return out
+
+
+func return_customer(c: Dictionary) -> void:
+	c.kind = "order_pickup"
+	c.state = "line"
+	c.arrived_at = time
+	c.line_ticket = next_line_no
+	next_line_no += 1
+	reset_patience(c)
+	emit("customer_arrived", {"customer_id": c.id})
+
+
+func create_job(c: Dictionary, channel: String, rush: bool, due_day: int, due_at: float) -> Dictionary:
+	var spec: Dictionary = c.spec
+	var q := Orders.full_service(spec, rush)
+	var j := {
+		"id": new_id(), "customer_id": c.id, "kind": c.kind, "channel": channel, "spec": spec.duplicate(),
+		"asked": spec.duplicate(), "sheets": Orders.total_sheets(spec), "price": q.total, "print_cents": q.print,
+		"fee": q.fee, "rush_cents": q.rush, "rush": rush, "prepaid": channel == "web" or c.kind == "business",
+		"status": "unread" if channel == "web" else "new", "sheets_printed": 0.0, "ordered_at": time,
+		"due_day": due_day, "due_at": due_at, "late": false, "pickup_at": due_at, "attempt": 0,
+		"smudged": false, "smudge": "none", "skipped": false, "closed_at": null,
+		"machine": Orders.machine_for(spec),
+	}
+	jobs.append(j)
+	c.job_id = j.id
+	return j
+
+
+func morning_time(key: int) -> float:
+	var m: Array = Cfg.FLAGS.morning_at
+	return m[0] + floor(Rng.keyed([day_seed, "morning", key]) * (m[1] - m[0] + 1))
+
+
+func place_web_order() -> Dictionary:
+	var r: Rng = rng.director
+	var kind := "quick_copies" if r.next() < 0.5 else "large_job"
+	var c := new_customer(unique_name(roll_name(r)), "order_pickup")
+	c.spec = roll_spec(r, kind)
+	c.timing = "back"
+	customers.append(c)
+	var today := maxf(time + Cfg.PICKUP_AFTER[0] + floor(r.next() * (Cfg.PICKUP_AFTER[1] - Cfg.PICKUP_AFTER[0] + 1)), estimate_ready_at(c.spec, false) + Cfg.RUSH_BUFFER)
+	var tomorrow := today > last_due_at()
+	var due_at := morning_due_at(c.spec, c.id) if tomorrow else today
+	c.need_by = null if tomorrow else due_at
+	var j := create_job(c, "web", false, day + 1 if tomorrow else day, due_at)
+	var line := Lines.pick_line(Lines.pool("messages"), "web_order")
+	var vars := {"job": j.id, "name": c.name, "specs": Orders.describe_quantity(c.spec) + ". " + Orders.describe_specs(c.spec), "due": ("tomorrow " if tomorrow else "") + Lines.clock(due_at), "price": Lines.money(j.price)}
+	post_message("web_order", "Website", Lines.fill(line.get("subject", ""), vars), Lines.fill(line.text, vars), j.id)
+	stats.web_orders += 1
+	return j
+
+
+func create_shipment(c: Dictionary) -> void:
+	var q := Orders.ship_quote(c.weight, c.service)
+	c.package_id = new_id()
+	packages.append({
+		"id": c.package_id, "customer_id": c.id, "kind": "ship", "to": c.name, "weight": c.weight, "service": c.service,
+		"box": Orders.box_for(c.weight), "price": q.store, "charge": q.total, "status": "new", "taped": false,
+		"paid": false, "label": null,
+	})
+
+
+func start_self_serve(c: Dictionary) -> void:
+	c.state = "self_serve"
+	c.going_ss = false
+	c.ss_until = time + Orders.self_serve_minutes(c.spec)
+	if Rng.keyed([day_seed, "ss-help", c.id]) < Cfg.SELF_SERVE.help_chance:
+		c.help_at = time + (c.ss_until - time) / 2.0
+	stats.self_served += 1
+	emit("self_serve", {"customer_id": c.id})
+
+
+## What a customer says at the counter, one line at a time (port of dialogue.ts).
+func request_lines(c: Dictionary) -> Array:
+	var scene := scene_of(c)
+	var ctx := {"request": c.kind, "about": c.about, "scene": scene if scene != "" else null}
+	var lines := [Lines.say(Lines.pool("customers"), "request", ctx, c.id)]
+	if c.trait != null and scene == "":
+		lines.push_front(Lines.say(Lines.pool("customers"), "trait", {"trait": c.trait}, c.id))
+	if scene != "" and scene != "missing_order":
+		return lines
+	var d: Dictionary = Lines.data("dialogue")
+	var spec: Dictionary = c.spec if c.spec != null else {}
+	var ref := "package #%d" % c.package_id if c.kind == "package_pickup" else "order #%d" % c.job_id
+	var vars := {
+		"copies": spec.get("copies", 0), "item": spec.get("item", ""), "originals": spec.get("originals", 0),
+		"needBy": Lines.clock(c.need_by) if c.need_by != null else "", "name": c.name, "ref": ref,
+	}
+	var fields: Array = []
+	if scene == "missing_order":
+		fields = d.order.order_pickup
+	elif d.order.has(c.kind):
+		fields = d.order[c.kind]
+	elif is_print_kind(c.kind):
+		fields = d.order.print
+	for i in fields.size():
+		var f: String = fields[i]
+		var variants: Array = d.lines[f].get(_dialogue_key(c, f), d.lines[f].values()[0])
+		lines.append(Lines.fill(variants[(c.id + i) % variants.size()], vars))
+	return lines
+
+
+func _dialogue_key(c: Dictionary, f: String) -> String:
+	var spec: Dictionary = c.spec if c.spec != null else {}
+	match f:
+		"quantity", "prints":
+			return "one" if spec.get("copies", 0) == 1 else "any"
+		"pages":
+			return "one" if spec.get("originals", 0) == 1 else "many"
+		"color", "media", "finishing":
+			return str(spec.get(f, ""))
+		"duplex":
+			return "true" if spec.get("duplex", false) else "false"
+		"timing":
+			return c.timing
+		"service":
+			return c.service
+	return "any"
+
+
+func scene_of(c: Dictionary) -> String:
+	var j: Variant = job(c.job_id)
+	if c.kind == "order_pickup" and j != null and j.status != "bagged":
+		return "missing_order"
+	if c.kind == "self_serve_help" and copier.status == "broken":
+		return "copier_broken"
+	if c.kind == "complaint":
+		return "complaint"
+	return ""
+
+
+# =====================================================================================================
+# mood and patience
+# =====================================================================================================
+
+static func mood_of(c: Dictionary) -> String:
+	return "happy" if c.mood >= 1 else ("angry" if c.mood <= -1 else "neutral")
+
+
+func stage_for(c: Dictionary) -> String:
+	var f: float = c.waited / c.give_up
+	if f >= 1.0:
+		return "gone"
+	if f >= Cfg.PATIENCE_STAGES.angry:
+		return "angry"
+	if f >= Cfg.PATIENCE_STAGES.annoyed:
+		return "annoyed"
+	return "fine"
+
+
+func reset_patience(c: Dictionary) -> void:
+	c.waited = 0.0
+	c.stage = "fine"
+	c.give_up = give_up_for(c.kind) * (Cfg.TRAITS.patience[c.trait] if c.trait != null else 1.0)
+
+
+func record_choice(type: String, what: String, customer_id: int = -1, action: String = "", auto := false) -> void:
+	choices.append({"time": time, "type": type, "what": what, "customer_id": customer_id, "action": action, "auto": auto})
+
+
+## People nobody's helping use up patience: in line, at the counter, and waiting for an order once it's overdue
+## (at half speed while you're busy: they can see it).
+func run_patience(dt: float) -> void:
+	var helping: int = workflow.get("customer_id", -1) if workflow != null else -1
+	var busy := workflow != null or task != null
+	for c in customers:
+		if c.state != "line" and c.state != "talking" and c.state != "waiting":
+			continue
+		if c.id == helping or c.lingering:
+			continue
+		var j: Variant = job(c.job_id)
+		if c.state == "waiting" and j != null and j.status != "bagged" and not is_overdue(j):
+			continue
+		var rate := 1.0
+		if busy:
+			rate = Cfg.BUSY_PATIENCE_BUSINESS if c.kind == "business" else Cfg.BUSY_PATIENCE
+		wear(c, dt * rate)
+
+
+func wear(c: Dictionary, minutes: float) -> void:
+	c.waited += minutes
+	var stage := stage_for(c)
+	if stage == c.stage:
+		return
+	c.stage = stage
+	emit("mood_changed", {"customer_id": c.id, "stage": stage})
+	if stage == "annoyed":
+		customer_say(c, "annoyed")
+	elif stage == "angry":
+		c.mood += Cfg.MOOD.fed_up
+		customer_say(c, "angry")
+		log_line("%s is getting angry." % c.name)
+	elif stage == "gone":
+		walk_out(c)
+
+
+func walk_out(c: Dictionary) -> void:
+	c.mood = mini(c.mood, -1)
+	var in_line: Dictionary = {}
+	if c.state == "line":
+		in_line = {"where": "line", "minutes": maxi(1, roundi(time - c.arrived_at))}
+	var j: Variant = job(c.job_id)
+	var open: bool = j != null and not (j.status in ["picked_up", "canceled", "bagged"])
+	if workflow != null and workflow.get("customer_id", -1) == c.id:
+		workflow = null
+	leave(c, "left")
+	if c.kind == "business" and j == null:
+		lost_business(c, Orders.full_service(c.spec, false).total)
+		return
+	var vars := {"name": c.name}
+	if j != null and (open or j.status == "bagged"):
+		vars["job"] = j.id
+	else:
+		vars.merge(in_line)
+	record_failure("never_ready" if open else "walked_out", vars, c.id)
+
+
+## A customer leaves for good. Their mood right now is how the visit went.
+func leave(c: Dictionary, outcome: String) -> void:
+	c.state = "gone"
+	c.outcome = outcome
+	c.left_at = time
+	c.answer_by = null
+	if outcome == "left":
+		customer_say(c, "leaving_angry")
+	elif outcome == "served":
+		customer_say(c, "mood", {"mood": mood_of(c)})
+	if outcome == "served":
+		stats.served += 1
+	if outcome == "left":
+		stats.left += 1
+	if outcome == "balked":
+		stats.balked += 1
+	stats[mood_of(c)] += 1
+	var j: Variant = job(c.job_id)
+	if outcome == "left" and j != null and j.status != "picked_up":
+		printer.queue.erase(j.id)
+	on_leave(c, outcome == "left")
+	emit("customer_left", {"customer_id": c.id, "mood": mood_of(c), "outcome": outcome})
+
+
+# =====================================================================================================
+# quotes and timing (quote.ts)
+# =====================================================================================================
+
+func print_minutes(spec: Dictionary) -> float:
+	match Orders.machine_for(spec):
+		"cards":
+			return Cfg.MACHINES.cards.warmup + spec.copies / Cfg.MACHINES.cards.per_minute
+		"wide":
+			return Cfg.MACHINES.wide.warmup + spec.copies * Cfg.MACHINES.wide.minutes_each
+	return Cfg.PRINTER.warmup + Orders.total_sheets(spec) / Cfg.PRINTER.sheets_per_minute
+
+
+func _remaining(j: Dictionary) -> float:
+	if j.machine == "printer":
+		return (j.sheets - j.sheets_printed) / Cfg.PRINTER.sheets_per_minute
+	var m: Dictionary = machines[j.machine]
+	return m.left if m.current == j.id else print_minutes(j.spec)
+
+
+func dur(type: String) -> float:
+	return float(step_def(type).get("duration", 1))
+
+
+## Your time on an order from entering it to bagging it.
+func handling_minutes(spec: Dictionary) -> float:
+	var take := dur("trim") + dur("roll") if Orders.machine_for(spec) == "wide" else dur("collect")
+	return dur("enter_order") + dur("send_job") + take + Orders.finish_minutes(spec) + dur("bag")
+
+
+func minutes_to_ready(j: Dictionary) -> float:
+	var wide: bool = j.machine == "wide"
+	var take := dur("trim") + dur("roll") if wide else dur("collect")
+	var finish := (0.0 if wide else float(Orders.finish_minutes(j.spec))) + dur("bag")
+	match j.status:
+		"unread", "new":
+			return handling_minutes(j.spec) + print_minutes(j.spec)
+		"entered":
+			return dur("send_job") + print_minutes(j.spec) + take + finish
+		"queued":
+			return print_minutes(j.spec) + take + finish
+		"printing":
+			return _remaining(j) + take + finish
+		"printed":
+			return take + finish
+		"collected":
+			return (dur("roll") if wide else 0.0) + finish
+		"finished":
+			return dur("bag")
+	return 0.0
+
+
+## An order coming due that isn't ready: while you're this behind, nobody new walks in.
+func behind_on() -> Variant:
+	for j in jobs:
+		if j.due_day != day or j.status in ["bagged", "picked_up", "canceled"]:
+			continue
+		var owner: Variant = cust(j.customer_id)
+		if owner == null or owner.state == "gone":
+			continue
+		if time + minutes_to_ready(j) + Cfg.DIRECTOR.behind_buffer >= j.due_at:
+			return j
+	return null
+
+
+func _backlog(rush: bool, machine: String) -> float:
+	var minutes := 0.0
+	for j in jobs:
+		if j.machine != machine:
+			continue
+		if j.status == "printing":
+			minutes += _remaining(j)
+		elif j.status == "queued" and (not rush or j.rush):
+			minutes += print_minutes(j.spec)
+	return minutes
+
+
+func last_due_at() -> float:
+	return close_at - Cfg.CLOSING.due_buffer
+
+
+func morning_due_at(spec: Dictionary, key: int) -> float:
+	return minf(last_due_at(), maxf(morning_time(key), roundf(print_minutes(spec) + handling_minutes(spec) + Cfg.RUSH_BUFFER)))
+
+
+func estimate_ready_at(spec: Dictionary, rush: bool) -> float:
+	return roundf(time + _backlog(rush, Orders.machine_for(spec)) + print_minutes(spec) + handling_minutes(spec))
+
+
+## What you know when someone reaches the counter.
+func quote_for(c: Dictionary) -> Dictionary:
+	var q := {
+		"standard": null, "rush": null, "self_serve_cents": null, "self_serve_blocker": "", "timing": null,
+		"need_by": null, "standard_ready_at": time, "rush_ready_at": time, "tomorrow": false, "morning_at": 0.0,
+		"your_minutes": 0, "print_minutes": 0, "ship": null, "doable": true, "worth": false, "value_cents": 0,
+		"behind": behind_on(),
+	}
+	if is_print_kind(c.kind) and c.spec != null:
+		var spec: Dictionary = c.spec
+		q.timing = c.timing
+		q.need_by = c.need_by
+		q.standard = Orders.full_service(spec, false)
+		q.print_minutes = roundi(print_minutes(spec))
+		q.your_minutes = roundi(Cfg.RESPOND_MINUTES.take + handling_minutes(spec) + dur("ring_up"))
+		q.standard_ready_at = maxf(estimate_ready_at(spec, false), time + Cfg.STANDARD_LEAD)
+		q.rush_ready_at = estimate_ready_at(spec, true) + Cfg.RUSH_BUFFER
+		q.tomorrow = c.timing == "tomorrow" or q.standard_ready_at > last_due_at()
+		q.morning_at = morning_due_at(spec, c.id)
+		if c.need_by != null and c.need_by < q.standard_ready_at and q.rush_ready_at < q.standard_ready_at and q.rush_ready_at <= last_due_at():
+			q.rush = Orders.full_service(spec, true)
+		var blocker := Orders.self_serve_blocker(spec)
+		if blocker == "" and c.timing != "wait":
+			blocker = "They aren't staying in the store."
+		if blocker == "" and c.refused_ss:
+			blocker = "They want full service."
+		if blocker == "" and copier.status != "ok":
+			blocker = "The self-serve copier is broken."
+		q.self_serve_blocker = blocker
+		if blocker == "":
+			q.self_serve_cents = Orders.self_serve_price(spec)
+		q.doable = c.need_by == null or minf(q.standard_ready_at, q.rush_ready_at) <= c.need_by
+		q.value_cents = q.standard.total
+		q.worth = q.value_cents >= Cfg.WORTH_MIN_CENTS
+	elif c.kind == "ship":
+		q.ship = Orders.ship_quote(c.weight, c.service)
+		q.value_cents = q.ship.store
+		q.worth = q.value_cents >= Cfg.WORTH_MIN_CENTS
+	elif c.kind == "order_pickup":
+		var j: Variant = job(c.job_id)
+		q.value_cents = j.price if j != null and not j.prepaid else 0
+		q.worth = q.value_cents >= Cfg.WORTH_MIN_CENTS
+	return q
+
+
+# =====================================================================================================
+# the manager: heat, complaints, failures, messages (consequences.ts, failures.ts)
+# =====================================================================================================
+
+func add_heat(amount: float, cause: String) -> void:
+	manager.heat = clampf(manager.heat + amount, 0, 100)
+	manager.heat_by[cause] += amount
+
+
+static func manager_mood(heat: float) -> String:
+	if heat >= Cfg.HEAT.write_up_at:
+		return "unhappy"
+	if heat >= Cfg.HEAT.warn_at:
+		return "annoyed"
+	return "calm"
+
+
+const SENDER := {"complaint": "", "packages_left": "", "survey": "Customer survey", "warning": "Manager", "write_up": "Manager", "fired": "Manager", "reward": "Corporate"}
+
+
+static func draft(pool_kind: String, vars: Dictionary, at: float, heat: float, cause: String, index := 0, tags: Dictionary = {}) -> Dictionary:
+	var line := Lines.pick_line(Lines.pool("messages"), pool_kind, tags, index)
+	var kind := "complaint" if pool_kind == "packages_left" else pool_kind
+	var from: String = SENDER.get(pool_kind, "")
+	if from == "":
+		from = str(vars.get("name", "A customer"))
+	return {"kind": kind, "from": from, "subject": Lines.fill(line.get("subject", ""), vars), "body": Lines.fill(line.text, vars), "at": at, "heat": heat, "cause": cause}
+
+
+func deliver(d: Dictionary) -> void:
+	post_message(d.kind, d.from, d.subject, d.body)
+	if d.heat:
+		add_heat(d.heat, d.cause)
+	if d.kind == "reward":
+		mc_say("hollow_reward")
+	elif d.kind == "warning":
+		mc_say("warning")
+	elif d.kind == "write_up":
+		mc_say("write_up")
+
+
+func post_message(kind: String, from: String, subject: String, body: String, job_id := -1) -> void:
+	var m := {"id": new_id(), "kind": kind, "from": from, "at": time, "subject": subject, "body": body, "job_id": job_id, "read": false}
+	if wifi.down and kind == "web_order":
+		held_messages.append(m)
+		return
+	messages.append(m)
+	emit("message", {"message_id": m.id, "subject": subject})
+
+
+const NOTE_KINDS := ["walked_out", "missing_order", "never_ready", "packages_left", "copier_broken", "lost_sale", "lost_business", "wrong_order"]
+
+
+func record_failure(kind: String, vars: Dictionary, customer_id := -1, job_id := -1) -> void:
+	var ctx := {"kind": kind, "job": "yes" if vars.has("job") else null, "where": vars.get("where")}
+	var text := Lines.say(Lines.pool("failures"), "failure", ctx, 0, vars)
+	failures.append({"time": time, "kind": kind, "text": text, "customer_id": customer_id, "job_id": job_id})
+	log_line(text)
+	emit("failure", {"text": text, "failure": kind})
+	think("failure")
+	if kind in NOTE_KINDS:
+		var n := 0
+		for f in failures:
+			if f.kind == kind:
+				n += 1
+		if n == 1:
+			var note := Lines.pick_line(Lines.pool("failures"), "manager_note", {"kind": kind})
+			post_message("note", "Manager", note.get("subject", ""), Lines.fill(note.text, vars))
+
+
+func on_ignore() -> void:
+	add_heat(Cfg.HEAT.ignore, "ignoring")
+
+
+func on_turn_away(q: Dictionary) -> void:
+	stats.turned_away += 1
+	if not q.doable or not q.worth or q.behind != null or time >= close_at:
+		return
+	stats.lost_sales += 1
+	stats.lost_sales_cents += q.value_cents
+	add_heat(Cfg.HEAT.lost_sale + (Cfg.HEAT.lost_big_sale if q.value_cents >= Cfg.HEAT.big_sale_cents else 0), "lost_sales")
+
+
+func lost_business(c: Dictionary, value: int) -> void:
+	stats.business_lost += 1
+	add_heat(Cfg.BUSINESS.lost_heat, "lost_sales")
+	record_failure("lost_business", {"name": c.name, "money": Lines.money(value)}, c.id)
+
+
+func on_late(j: Dictionary) -> void:
+	if j.late:
+		return
+	j.late = true
+	stats.late_orders += 1
+	add_heat(Cfg.HEAT.late, "complaints")
+
+
+func on_unfinished(j: Dictionary) -> void:
+	j.late = true
+	stats.late_orders += 1
+	add_heat(Cfg.HEAT.unfinished, "complaints")
+
+
+func _between(roll: float, span: Array) -> float:
+	return span[0] + floor(roll * (span[1] - span[0] + 1))
+
+
+func on_leave(c: Dictionary, walked_out: bool) -> void:
+	_maybe_survey(c, walked_out)
+	var mood := mood_of(c)
+	var cause := "ignoring" if c.ignored > 0 else "complaints"
+	if walked_out:
+		add_heat(Cfg.HEAT.walkout, cause)
+	if Rng.keyed([day_seed, "complaint", c.id, day]) >= Cfg.COMPLAINT_CHANCE[mood]:
+		return
+	manager.complaints += 1
+	var at := time + _between(Rng.keyed([day_seed, "complaint-delay", c.id]), Cfg.COMPLAINT_DELAY)
+	var about := _complaint_about(c)
+	var tags := {"about": about.key, "job": "yes" if about.has("job") else null}
+	var m := draft("complaint", {"name": c.name, "job": about.get("job", "")}, at, Cfg.HEAT.complaint, cause, 0, tags)
+	if Rng.keyed([day_seed, "complaint-when", c.id, day]) < Cfg.COMPLAINT_SAME_DAY and at < close_at:
+		manager.scheduled.append(m)
+	else:
+		m.at = 0
+		manager.morning.append(m)
+
+
+func _maybe_survey(c: Dictionary, walked_out: bool) -> void:
+	if Rng.keyed([day_seed, "survey", c.id, day]) >= Cfg.SURVEY.chance:
+		return
+	var mood := mood_of(c)
+	var j: Variant = job(c.job_id)
+	var reason: Variant = null
+	if c.could_ss:
+		reason = "could_self_serve"
+	elif walked_out:
+		reason = "walked_out"
+	elif j != null and j.fee > 0:
+		reason = "full_service"
+	var result: Variant = null
+	if c.could_ss or walked_out or mood == "angry":
+		result = "bad"
+	elif mood == "happy" and c.outcome == "served":
+		result = "good"
+	if result == null:
+		return
+	var line := Lines.pick_line(Lines.pool("messages"), "survey", {"result": result, "reason": reason})
+	stats.surveys += 1
+	if result == "bad":
+		stats.bad_surveys += 1
+	deliver({"kind": "survey", "from": "Customer survey", "subject": Lines.fill(line.get("subject", ""), {"name": c.name}), "body": line.text, "at": time, "heat": Cfg.SURVEY.bad_heat if result == "bad" else Cfg.SURVEY.good_heat, "cause": "complaints"})
+
+
+func _complaint_about(c: Dictionary) -> Dictionary:
+	var j: Variant = job(c.job_id)
+	if j != null and not Orders.wrong_fields(j.asked, j.spec).is_empty():
+		return {"key": "wrong_order", "job": j.id}
+	if j != null and j.late:
+		return {"key": "late", "job": j.id}
+	if j != null and j.smudge == "accepted":
+		return {"key": "smudged", "job": j.id}
+	if j != null and j.skipped:
+		return {"key": "unfinished", "job": j.id}
+	var key := "general"
+	if c.outcome == "left":
+		key = "walked_out"
+	elif c.outcome == "turned_away":
+		key = "turned_away"
+	elif c.ignored > 0:
+		key = "ignored"
+	return {"key": key, "job": j.id} if j != null else {"key": key}
+
+
+func _add_flag(kind: String, due_day: int, due_at: float, name: String) -> void:
+	manager.flags.append({"kind": kind, "due_day": due_day, "due_at": due_at, "name": name})
+
+
+func on_smudged_handed_over(c: Dictionary) -> void:
+	var at := time + _between(Rng.keyed([day_seed, "smudge-delay", c.id]), Cfg.FLAGS.smudge_delay)
+	if Rng.keyed([day_seed, "smudge-back", c.id]) < Cfg.FLAGS.smudge_same_day and at < close_at:
+		_add_flag("smudged_return", day, at, c.name)
+	else:
+		_add_flag("smudged_return", day + 1, morning_time(c.id), c.name)
+
+
+func run_consequences() -> void:
+	var still := []
+	for d in manager.scheduled:
+		if d.at <= time:
+			deliver(d)
+		else:
+			still.append(d)
+	manager.scheduled = still
+	var keep := []
+	var due := []
+	for f in manager.flags:
+		if f.due_day <= day and f.due_at <= time:
+			due.append(f)
+		else:
+			keep.append(f)
+	if due.is_empty():
+		return
+	manager.flags = keep
+	for f in due:
+		_fire_flag(f)
+
+
+func _fire_flag(f: Dictionary) -> void:
+	match f.kind:
+		"packages_left":
+			deliver(draft("packages_left", {"name": f.name}, time, Cfg.HEAT.flag, "ignoring"))
+		"damaged_box", "smudged_return", "wrong_label":
+			add_heat(Cfg.HEAT.flag, "complaints")
+			manager.visits_due.append({"name": f.name, "about": f.kind})
+			record_failure("damaged_package" if f.kind == "damaged_box" else f.kind, {"name": f.name})
+			var what: String = {"damaged_box": "a damaged box", "smudged_return": "smudged copies", "wrong_label": "a package that came back"}[f.kind]
+			log_line("%s is coming back about %s." % [f.name, what])
+
+
+# =====================================================================================================
+# the flow director (director.ts)
+# =====================================================================================================
+
+func _mean_cost() -> float:
+	var total := 0.0
+	var weight := 0.0
+	for k in Cfg.MIX:
+		if Cfg.MIX[k] > 0 and Cfg.WORK_COST[k] > 0:
+			total += Cfg.MIX[k] * Cfg.WORK_COST[k]
+			weight += Cfg.MIX[k]
+	return total / weight
+
+
+func _create_director() -> Dictionary:
+	var b: Rng = rng.business
+	var count := int(Rng.weighted(b.next(), Cfg.BUSINESS.per_day))
+	var at := []
+	for i in count:
+		at.append(roundf(close_at * (Cfg.BUSINESS.window[0] + b.next() * (Cfg.BUSINESS.window[1] - Cfg.BUSINESS.window[0]))))
+	at.sort()
+	var r: Rng = rng.director
+	return {
+		"enabled": true, "next_at": float(r.randint(Cfg.DIRECTOR.first_arrival[0], Cfg.DIRECTOR.first_arrival[1])),
+		"arrivals": 0, "budget": r.randint(Cfg.DIRECTOR.work_budget[0], Cfg.DIRECTOR.work_budget[1]), "spent": 0,
+		"business_at": at,
+	}
+
+
+func refund_arrival(c: Dictionary) -> void:
+	director.spent = maxi(0, director.spent - Cfg.WORK_COST.get(c.kind, 0))
+
+
+func _day_is_full() -> bool:
+	var d := director
+	var n: int = d.arrivals + d.business_at.size()
+	return n >= Cfg.DIRECTOR.per_day[1] or (d.spent >= d.budget and n >= Cfg.DIRECTOR.per_day[0])
+
+
+func _next_gap() -> float:
+	var d := director
+	var want := mini(Cfg.DIRECTOR.per_day[1], maxi(Cfg.DIRECTOR.per_day[0], d.arrivals + int(ceil(maxf(0, d.budget - d.spent) / _mean_cost()))))
+	var left: int = want - d.arrivals - d.business_at.size()
+	var span: float = close_at - Cfg.DIRECTOR.truck_hold - time
+	var j: Array = Cfg.DIRECTOR.jitter
+	return maxf(5, roundf(span / maxi(1, left) * (j[0] + rng.director.next() * (j[1] - j[0]))))
+
+
+func ready_to_return() -> Array:
+	var out := []
+	for c in customers:
+		if c.state != "away" or c.job_id == -1:
+			continue
+		var j: Variant = job(c.job_id)
+		if j == null or j.status in ["picked_up", "canceled"] or j.due_day > day:
+			continue
+		if j.status == "bagged" or time >= j.pickup_at:
+			out.append(c)
+	return out
+
+
+func run_director() -> void:
+	var d := director
+	var open := time < close_at
+	var active := active_count()
+	var t := truck
+	var early: bool = time >= t.arrives_at - Cfg.DIRECTOR.truck_hold and active < Cfg.DIRECTOR.floor
+	if t.status == "coming" and (early or (time >= t.arrives_at and (active < Cfg.DIRECTOR.ceiling or time > close_at))):
+		t.status = "waiting"
+		t.arrives_at = time
+		t.leaves_at = time + Cfg.SHIPPING.truck_waits
+		var got := shelve(rng.shelf.randint(Cfg.SHIPPING.deliveries[0], Cfg.SHIPPING.deliveries[1]))
+		if not got.is_empty():
+			log_line("The driver dropped off %s for pickup." % Lines.plural(got.size(), "package"))
+		log_line("The carrier truck is here.")
+		emit("truck_arrived")
+		return
+	var truck_due: bool = (t.status == "coming" and time >= t.arrives_at - Cfg.DIRECTOR.truck_hold) or t.status == "waiting"
+	if not d.enabled or not open:
+		return
+	if not d.business_at.is_empty() and time >= d.business_at[0] and active < Cfg.DIRECTOR.ceiling:
+		d.business_at.pop_front()
+		var c := spawn_customer("business")
+		d.arrivals += 1
+		d.spent += Cfg.WORK_COST.business
+		log_line("%s, a business client, came in." % c.name)
+		return
+	for c in ready_to_return():
+		var j: Dictionary = job(c.job_id)
+		if time >= j.pickup_at and (active < Cfg.DIRECTOR.ceiling or j.status != "bagged"):
+			return_customer(c)
+			log_line("%s came back for their order." % c.name)
+			return
+	if time < d.next_at or truck_due:
+		return
+	if active >= Cfg.DIRECTOR.ceiling or behind_on() != null:
+		return
+	if not manager.visits_due.is_empty():
+		var v: Dictionary = manager.visits_due.pop_front()
+		var c := spawn_customer("complaint", {"name": v.name, "about": v.about})
+		log_line("%s came back, unhappy." % c.name)
+	elif not _day_is_full():
+		var what := _pick_arrival()
+		if _arrive(what):
+			d.arrivals += 1
+			d.spent += Cfg.WORK_COST[what]
+	else:
+		return
+	d.next_at = time + _next_gap()
+
+
+func _pick_arrival() -> String:
+	var ramp := minf(Cfg.DIRECTOR.multi_step_max, Cfg.DIRECTOR.multi_step_per_day * (day - 1))
+	var weights: Dictionary = Cfg.MIX.duplicate()
+	for k in Cfg.DIRECTOR.multi_step:
+		weights[k] *= 1.0 + ramp
+	weights.package_pickup = weights.package_pickup * minf(on_the_shelf().size(), 3) / 2.0
+	if printer.status == "printing":
+		for k in Cfg.DIRECTOR.quick:
+			weights[k] *= Cfg.DIRECTOR.interleave
+	return Rng.weighted(rng.director.next(), weights)
+
+
+func _arrive(what: String) -> bool:
+	if what == "web_order":
+		var j := place_web_order()
+		log_line("Web order #%d came in." % j.id)
+		return true
+	var c := spawn_customer(what)
+	log_line("%s came in." % c.name)
+	return not _go_straight_to_self_serve(c)
+
+
+func _go_straight_to_self_serve(c: Dictionary) -> bool:
+	if not is_print_kind(c.kind) or c.timing != "wait" or Orders.self_serve_blocker(c.spec) != "":
+		return false
+	if Rng.keyed([day_seed, "go-alone", c.id]) >= Cfg.REACTIONS.go_alone:
+		return false
+	if copier.status == "ok":
+		start_self_serve(c)
+		return true
+	if copier.sign:
+		c.mood += Cfg.MOOD.bad_work
+		leave(c, "balked")
+		log_line("%s saw the out of order sign and left." % c.name)
+		return true
+	c.kind = "self_serve_help"
+	return false
+
+
+# =====================================================================================================
+# machines, bad luck, the truck
+# =====================================================================================================
+
+func smudge_chance() -> float:
+	return Cfg.EASE_IN.smudge[day - 1] if day <= 3 else Cfg.SMUDGE_CHANCE
+
+
+func queue_job(j: Dictionary) -> void:
+	j.status = "queued"
+	var q: Array = printer.queue if j.machine == "printer" else machines[j.machine].queue
+	q.append(j.id)
+	q.sort_custom(func(a, b):
+		var ja: Dictionary = job(a)
+		var jb: Dictionary = job(b)
+		if ja.rush != jb.rush:
+			return ja.rush
+		return ja.due_day * 10000 + ja.due_at < jb.due_day * 10000 + jb.due_at)
+
+
+func run_printer(dt: float) -> void:
+	var p := printer
+	if p.status == "jammed" or p.status == "tray_empty":
+		return
+	if p.current == -1:
+		if p.queue.is_empty():
+			p.status = "idle"
+			return
+		p.current = p.queue.pop_front()
+		job(p.current).status = "printing"
+		p.warmup_left = Cfg.PRINTER.warmup
+		p.status = "printing"
+	var j: Variant = job(p.current)
+	if j == null:
+		p.current = -1
+		return
+	var left := dt
+	if p.warmup_left > 0:
+		var w := minf(left, p.warmup_left)
+		p.warmup_left -= w
+		left -= w
+	if left <= 0:
+		return
+	var n := minf(left * Cfg.PRINTER.sheets_per_minute, j.sheets - j.sheets_printed)
+	if p.sheets_today + n >= p.paper_out_at:
+		n = maxf(0, p.paper_out_at - p.sheets_today)
+		j.sheets_printed += n
+		p.sheets_today += n
+		p.status = "tray_empty"
+		p.paper_out_at = 1.0e12
+		log_line("The printer's out of paper.")
+		emit("paper_out")
+		return
+	j.sheets_printed += n
+	p.sheets_today += n
+	stats.sheets += n
+	if j.sheets_printed >= j.sheets - 0.001:
+		j.sheets_printed = float(j.sheets)
+		j.status = "printed"
+		if rng.smudge.next() < smudge_chance():
+			j.smudged = true
+		p.current = -1
+		emit("job_printed", {"job_id": j.id})
+
+
+func run_machines(dt: float) -> void:
+	for name in ["cards", "wide"]:
+		var m: Dictionary = machines[name]
+		if m.current == -1:
+			if m.queue.is_empty():
+				continue
+			m.current = m.queue.pop_front()
+			var nj: Dictionary = job(m.current)
+			nj.status = "printing"
+			m.total = print_minutes(nj.spec)
+			m.left = m.total
+		m.left -= dt
+		if m.left <= 0:
+			var j: Dictionary = job(m.current)
+			j.status = "printed"
+			j.sheets_printed = float(j.sheets)
+			m.current = -1
+			emit("job_printed", {"job_id": j.id})
+
+
+func run_events() -> void:
+	if bad_luck == null or bad_luck.status != "pending" or time < bad_luck.at:
+		return
+	if bad_luck.kind == "printer_jam" and printer.status != "printing":
+		return
+	bad_luck.status = "active"
+	bad_luck.fired_at = time
+	match bad_luck.kind:
+		"printer_jam":
+			printer.status = "jammed"
+			stats.jams += 1
+		"copier_dies":
+			copier.status = "broken"
+		"card_reader_down":
+			card_reader = "down"
+		"box_rips":
+			box_rips = true
+		"wifi_drop":
+			wifi.down = true
+			wifi.back_at = time + Cfg.EVENTS.wifi_outage
+	var line := Lines.pick_line(Lines.pool("events"), "event", {"event": bad_luck.kind})
+	log_line(line.text)
+	emit("bad_luck", {"text": line.text, "subject": line.get("subject", "")})
+	think("event")
+
+
+func _fix_event(kind: String, status := "fixed") -> void:
+	if bad_luck != null and bad_luck.kind == kind and bad_luck.status == "active":
+		bad_luck.status = status
+
+
+func run_restarts() -> void:
+	if card_reader == "restarting" and time >= reader_back_at:
+		card_reader = "ok"
+		_fix_event("card_reader_down")
+		log_line("The card reader's back.")
+	if wifi.down and time >= wifi.back_at:
+		wifi.down = false
+		var was_restart: bool = wifi.restarting
+		wifi.restarting = false
+		_fix_event("wifi_drop", "fixed" if was_restart else "ignored")
+		for m in held_messages:
+			messages.append(m)
+			emit("message", {"message_id": m.id, "subject": m.subject})
+		held_messages.clear()
+		log_line("The Wi-Fi's back.")
+
+
+func run_truck() -> void:
+	var t := truck
+	if t.status != "waiting":
+		return
+	var with_customer: bool = workflow != null and cust(workflow.get("customer_id", -1)) != null and cust(workflow.customer_id).state == "talking"
+	if time < t.leaves_at:
+		return
+	if with_customer and time < t.arrives_at + Cfg.SHIPPING.truck_waits_max:
+		return
+	var binned := _binned()
+	t.status = "gone"
+	if binned.is_empty():
+		t.handed_off = true
+		log_line("The truck left.")
+	else:
+		t.left_behind = binned.size()
+		record_failure("packages_left", {"count": Lines.plural(binned.size(), "package")})
+		record_choice("ignore", "truck")
+		log_line("The truck left without the outbound bin.")
+	emit("truck_left")
+
+
+func _binned() -> Array:
+	var out := []
+	for p in packages:
+		if p.status == "binned":
+			out.append(p)
+	return out
+
+
+func run_self_serve() -> void:
+	for c in customers:
+		if c.state != "self_serve":
+			continue
+		if copier.status == "broken":
+			c.kind = "self_serve_help"
+			c.state = "line"
+			c.line_ticket = next_line_no
+			next_line_no += 1
+			reset_patience(c)
+			customer_say(c, "request", {"request": "self_serve_help", "scene": "copier_broken"})
+			continue
+		if c.help_at != null and time >= c.help_at:
+			c.help_at = null
+			c.kind = "self_serve_help"
+			c.state = "line"
+			c.line_ticket = next_line_no
+			next_line_no += 1
+			reset_patience(c)
+			continue
+		if time >= c.ss_until:
+			var cents := Orders.self_serve_price(c.spec)
+			revenue += cents
+			stats.self_serve_cents += cents
+			leave(c, "served")
+
+
+## Late means the customer waited: here for it, past the promised time, and it isn't ready.
+func check_late() -> void:
+	for c in customers:
+		if not (c.state in ["line", "talking", "waiting"]):
+			continue
+		var j: Variant = job(c.job_id)
+		if j == null or j.late or j.status in ["bagged", "picked_up", "canceled"]:
+			continue
+		if j.due_day == day and time > j.due_at:
+			on_late(j)
+			c.mood += Cfg.MOOD.late
+			record_failure("late_order", {"name": c.name, "job": j.id}, c.id, j.id)
+
+
+## A finished order pulls its waiting customer to the counter (front of the line).
+func come_up() -> void:
+	for c in customers:
+		if c.state != "waiting":
+			continue
+		var j: Variant = job(c.job_id)
+		if j == null or j.status != "bagged":
+			continue
+		var front := next_line_no
+		for o in customers:
+			if o.state == "line":
+				front = mini(front, o.line_ticket)
+		c.kind = "order_pickup"
+		c.state = "line"
+		c.line_ticket = front - 1
+		reset_patience(c)
+		log_line("%s saw their order's ready and came up." % c.name)
+		emit("customer_arrived", {"customer_id": c.id, "ready": true})
+
+
+func run_answer_timeouts() -> void:
+	if task != null:
+		return
+	for c in customers:
+		if c.state == "talking" and c.answer_by != null and time > c.answer_by:
+			_answer(c, "ignore", true)
+
+
+# =====================================================================================================
+# the clock
+# =====================================================================================================
+
+func tick(dt: float) -> void:
+	if over:
+		return
+	var left := dt
+	while left > 0.0001:
+		var step := minf(left, 0.5)
+		left -= step
+		_tick(step)
+		if over:
+			return
+
+
+func _tick(dt: float) -> void:
+	var was := time
+	time += dt
+	run_director()
+	run_events()
+	run_employee(dt)
+	run_patience(dt)
+	run_answer_timeouts()
+	run_consequences()
+	run_printer(dt)
+	run_machines(dt)
+	run_self_serve()
+	run_truck()
+	run_restarts()
+	check_late()
+	come_up()
+	if time < close_at and active_count() == 0:
+		stats.idle_minutes += dt
+	if was < close_at and time >= close_at:
+		_close_store()
+	if closed and time >= next_overtime_line:
+		next_overtime_line = time + Cfg.CLOSING.overtime_line_every
+		mc_say("overtime")
+	if time >= close_at + Cfg.CLOSING.sent_home_after:
+		go_home(true)
+
+
+func _close_store() -> void:
+	closed = true
+	next_overtime_line = close_at + Cfg.CLOSING.overtime_line_every
+	var lingered := false
+	for c in customers:
+		if c.state == "line":
+			var j: Variant = job(c.job_id)
+			if j != null and not (j.status in ["picked_up", "canceled"]):
+				if j.status != "bagged":
+					c.state = "away"
+				continue
+			if not lingered and Rng.keyed([day_seed, "linger", c.id]) < Cfg.CLOSING.linger_chance:
+				c.lingering = true
+				lingered = true
+				customer_say(c, "linger")
+			else:
+				customer_say(c, "closed")
+				leave(c, "closed")
+		elif c.state == "self_serve":
+			var cents := Orders.self_serve_price(c.spec)
+			revenue += cents
+			stats.self_serve_cents += cents
+			leave(c, "served")
+		elif c.state == "waiting":
+			var j: Variant = job(c.job_id)
+			if j != null and j.status != "bagged":
+				c.state = "away"
+	for j in jobs:
+		if j.due_day == day and not (j.status in ["bagged", "picked_up", "canceled"]):
+			var owner: Variant = cust(j.customer_id)
+			if owner != null and owner.state != "gone":
+				on_unfinished(j)
+				record_failure("never_ready", {"name": owner.name, "job": j.id}, owner.id, j.id)
+	if bad_luck != null and bad_luck.status == "active" and bad_luck.kind in ["printer_jam", "copier_dies", "card_reader_down"]:
+		var thing: String = {"printer_jam": "printer", "copier_dies": "self-serve copier", "card_reader_down": "card reader"}[bad_luck.kind]
+		if not (bad_luck.kind == "copier_dies" and copier.sign):
+			add_heat(Cfg.EVENTS.unhandled_heat, "ignoring")
+			record_failure("left_broken", {"thing": thing})
+	mc_say("closing")
+	log_line("It's 5:00. The door's locked.")
+	emit("closed")
+
+
+## What would be left behind if you went home now.
+func left_undone() -> Array:
+	var out := []
+	if workflow != null:
+		out.append(workflow_label())
+	for c in customers:
+		if c.state == "line" or c.state == "talking":
+			out.append("%s is still here" % c.name)
+	for j in jobs:
+		if j.status in ["new", "unread", "entered", "printed", "collected", "finished"]:
+			var owner: Variant = cust(j.customer_id)
+			if owner != null and owner.state != "gone":
+				out.append("Order #%d isn't done" % j.id)
+	for p in packages:
+		if p.status in ["labeled", "scanned"] and p.paid:
+			out.append("Package #%d isn't in the bin" % p.id)
+	return out
+
+
+func go_home(sent_home := false) -> String:
+	if over:
+		return "The day's over."
+	if time < close_at and not sent_home:
+		return "It's not 5:00 yet."
+	var undone := left_undone()
+	var overtime := maxf(0, time - close_at)
+	var on_time := overtime <= Cfg.CLOSING.on_time_grace and undone.is_empty()
+	if on_time:
+		add_heat(-Cfg.CLOSING.on_time_reward, "overtime")
+		mc_say("on_time")
+	add_heat(Cfg.CLOSING.left_undone_heat * undone.size(), "complaints")
+	if not undone.is_empty():
+		record_failure("left_work", {"count": Lines.plural(undone.size(), "thing")})
+	var extra := maxf(0, overtime - Cfg.CLOSING.on_time_grace)
+	add_heat(floor(extra / 10.0) * Cfg.CLOSING.overtime_heat_per_10, "overtime")
+	if revenue < Cfg.SALES.target_cents:
+		add_heat(ceil((Cfg.SALES.target_cents - revenue) / 2500.0) * Cfg.SALES.shortfall_heat_per_25, "lost_sales")
+	elif revenue >= Cfg.SALES.strong_day_cents:
+		add_heat(-Cfg.SALES.strong_day_cool, "lost_sales")
+	if sent_home:
+		mc_say("sent_home")
+	for c in customers:
+		if c.state == "line" or c.state == "talking":
+			var j: Variant = job(c.job_id)
+			if j != null and not (j.status in ["picked_up", "canceled"]):
+				c.state = "away"
+			else:
+				leave(c, "closed")
+	workflow = null
+	set_aside = null
+	task = null
+	went_home = {"at": time, "on_time": on_time, "overtime": overtime, "left_undone": undone, "sent_home": sent_home}
+	over = true
+	emit("day_over")
+	return ""
+
+
+# =====================================================================================================
+# what needs you (todo.ts)
+# =====================================================================================================
+
+func line() -> Array:
+	var out := []
+	for c in customers:
+		if c.state == "line":
+			out.append(c)
+	out.sort_custom(func(a, b): return a.line_ticket < b.line_ticket)
+	return out
+
+
+func talking() -> Variant:
+	for c in customers:
+		if c.state == "talking":
+			return c
+	return null
+
+
+func active_count() -> int:
+	var n := 0
+	for c in customers:
+		if (c.state == "line" or c.state == "talking") and not c.lingering:
+			n += 1
+	for j in jobs:
+		if j.status in ["new", "unread", "entered", "printed", "collected", "finished"]:
+			var owner: Variant = cust(j.customer_id)
+			if owner != null and owner.state != "gone":
+				n += 1
+	if printer.status == "jammed" or printer.status == "tray_empty":
+		n += 1
+	if copier.status == "broken" and not copier.sign:
+		n += 1
+	if card_reader == "down":
+		n += 1
+	if truck.status == "waiting" and not _binned().is_empty():
+		n += 1
+	for p in packages:
+		if p.status in ["labeled", "scanned"] and p.paid:
+			n += 1
+	return n
+
+
+# =====================================================================================================
+# workflows and steps (workflow.ts)
+# =====================================================================================================
+
+func workflow_label() -> String:
+	if workflow == null:
+		return ""
+	var label: String = WORKFLOW_LABEL.get(workflow.kind, workflow.kind)
+	if workflow.kind == "chore":
+		label = step_def(workflow.type).get("doing", "a quick job").capitalize()
+	return label
+
+
+## Who you're helping right now (for the top bar), or "".
+func helping_name() -> String:
+	if workflow == null:
+		return ""
+	var c: Variant = cust(workflow.get("customer_id", -1))
+	if c != null:
+		return c.name
+	var j: Variant = job(workflow.get("job_id", -1))
+	if j != null:
+		return "order #%d" % j.id
+	return ""
+
+
+## Can the current job be put down for a quick chore? Never while a customer is standing at the counter.
+func can_set_aside() -> bool:
+	if workflow == null or workflow.kind == "chore":
+		return false
+	var c: Variant = cust(workflow.get("customer_id", -1))
+	return c == null or c.state != "talking"
+
+
+func _step(type: String, extra: Dictionary = {}) -> Dictionary:
+	var d := step_def(type)
+	var s := {"type": type, "station": d.station, "hint": d.get("hint", type), "doing": d.get("doing", ""), "alts": []}
+	s.merge(extra, true)
+	return s
+
+
+## The next step of the job you're on, or {} when it's done.
+func current_step() -> Dictionary:
+	if workflow == null:
+		return {}
+	var w: Dictionary = workflow
+	var c: Variant = cust(w.get("customer_id", -1))
+	var j: Variant = job(w.get("job_id", -1))
+	var p: Variant = pkg(w.get("package_id", -1))
+	match w.kind:
+		"chore":
+			return {} if w.done.has(w.type) else _step(w.type, {"target": w.get("target", -1)})
+		"counter":
+			if c == null:
+				return {}
+			return _step("respond") if w.done.has("talk") else _step("talk")
+		"take_order", "inbox":
+			if j == null:
+				return {}
+			match j.status:
+				"unread":
+					return _step("open_message")
+				"new":
+					return _step("enter_order")
+				"entered":
+					return _step("send_job", {"hint": "Send it to %s" % Orders.MACHINE_LABEL[j.machine]})
+			return {}
+		"collect_finish":
+			if j == null:
+				return {}
+			if j.status == "printed":
+				if j.machine == "wide":
+					return _step("trim")
+				return _step("collect", {"hint": "Collect order #%d" % j.id})
+			if j.status == "collected":
+				if j.smudge == "found":
+					return _step("reprint", {"alts": ["use_anyway"], "hint": "It's smudged. Reprint or use anyway"})
+				if j.machine == "wide":
+					return _step("roll") if not w.done.has("roll") else _step("bag")
+				if j.spec.finishing != "none":
+					return _step("finish", {"alts": ["skip_finish"], "hint": Orders.FINISHING_LABEL[j.spec.finishing]})
+				return _step("bag")
+			if j.status == "finished":
+				return _step("bag")
+			return {}
+		"pickup":
+			if c == null or j == null or c.state == "gone" or j.status == "picked_up":
+				return {}
+			if c.fetched == -1:
+				return _step("fetch_bag", {"hint": "Get %s #%d off the shelf" % [c.name, j.id]})
+			if j.prepaid:
+				return _step("hand_over")
+			return _ring_up_step()
+		"ship":
+			if p == null:
+				return {}
+			match p.status:
+				"new":
+					return _step("pack", {"alts": ["tape_shut"]})
+				"boxed":
+					return _step("tape")
+				"packed":
+					return _step("weigh")
+				"weighed":
+					return _step("label")
+				"labeled":
+					return _ring_up_step() if not p.paid else _step("bin")
+			return {}
+		"dropoff":
+			if p == null:
+				return {}
+			if p.status == "new":
+				return _step("scan_dropoff")
+			if p.status == "scanned":
+				return _step("bin")
+			return {}
+		"release_package":
+			if p == null or c == null or c.state == "gone" or p.status == "picked_up":
+				return {}
+			if c.fetched == -1:
+				return _step("find_package", {"hint": "Find %s's package" % c.name})
+			return _step("hand_over")
+		"self_serve":
+			return {} if w.done.has("escort") else _step("escort")
+		"self_serve_help":
+			if w.done.has("help_self_serve") or w.done.has("out_of_order_sign"):
+				return {}
+			if copier.status == "broken":
+				return _step("fix_copier", {"alts": ["out_of_order_sign"]})
+			return _step("help_self_serve")
+		"complaint":
+			return {} if w.done.has("make_good") else _step("make_good", {"hint": "Make it right"})
+	return {}
+
+
+func _ring_up_step() -> Dictionary:
+	var c: Variant = cust(workflow.get("customer_id", -1))
+	if c != null and c.pays == "card" and card_reader == "down":
+		return _step("manual_ring_up", {"alts": ["fix_card_reader"], "hint": "The card reader's down. Ring up by hand"})
+	if c != null and c.pays == "card" and card_reader == "restarting":
+		return _step("manual_ring_up", {"hint": "The reader's restarting. Wait, or ring up by hand"})
+	return _step("ring_up")
+
+
+## What the customer at the counter owes on this workflow (cents), and what they hand you if it's cash.
+func amount_due() -> int:
+	if workflow == null:
+		return 0
+	var j: Variant = job(workflow.get("job_id", -1))
+	if workflow.kind == "pickup" and j != null:
+		return 0 if j.prepaid else j.price
+	var p: Variant = pkg(workflow.get("package_id", -1))
+	if p != null:
+		return p.charge
+	return 0
+
+
+static func cash_given(due: int) -> int:
+	for bill in [500, 1000, 2000, 5000, 10000]:
+		if bill >= due:
+			return bill
+	return int(ceil(due / 10000.0)) * 10000
+
+
+## Where to go next and what to do there: the one obvious thing. {station, text, action} or {}.
+## action: a req for start_task, {"type": "next_please"}, or {} (just a pointer).
+func suggested() -> Dictionary:
+	if over:
+		return {}
+	if task != null:
+		return {"station": task.station, "text": task.doing.capitalize(), "action": {}}
+	var s := current_step()
+	if not s.is_empty():
+		return {"station": s.station, "text": s.hint, "action": _req_for(s)}
+	if workflow == null and set_aside != null:
+		return {}
+	if truck.status == "waiting" and not _binned().is_empty():
+		return {"station": "shipping", "text": "The truck's here. Hand off the bin", "action": {"type": "hand_off"}}
+	var c: Variant = talking()
+	if c != null:
+		return {"station": "counter", "text": "Talk to %s" % c.name, "action": {"type": "talk", "customer_id": c.id}}
+	var waiting_line := line()
+	if not waiting_line.is_empty() and waiting_line[0].kind == "order_pickup" and job(waiting_line[0].job_id) != null and job(waiting_line[0].job_id).status == "bagged":
+		return {"station": "counter", "text": "%s is here for their order" % waiting_line[0].name, "action": {"type": "next_please"}}
+	if printer.status == "jammed":
+		return {"station": "printer", "text": "Clear the jam", "action": {"type": "clear_jam"}}
+	if printer.status == "tray_empty":
+		return {"station": "printer", "text": "Load paper", "action": {"type": "load_paper"}}
+	var best: Variant = null
+	for j in _my_jobs():
+		if j.status == "printed" and (best == null or _due_key(j) < _due_key(best)):
+			best = j
+	if best != null:
+		var st := "finishing" if best.machine == "wide" else "printer"
+		return {"station": st, "text": "Collect order #%d" % best.id, "action": {"type": "trim" if best.machine == "wide" else "collect", "job_id": best.id}}
+	for j in _my_jobs():
+		if j.status == "new" or j.status == "entered":
+			return {"station": "computer", "text": "Finish order #%d" % j.id, "action": {"type": "enter_order" if j.status == "new" else "send_job", "job_id": j.id}}
+	for m in messages:
+		if m.kind == "web_order" and not m.read:
+			return {"station": "computer", "text": "Open the web order", "action": {"type": "open_message", "message_id": m.id}}
+	if not waiting_line.is_empty():
+		if closed:
+			return {"station": "counter", "text": "Show %s out" % waiting_line[0].name, "action": {"type": "usher_out", "customer_id": waiting_line[0].id}}
+		return {"station": "counter", "text": "Next, please", "action": {"type": "next_please"}}
+	for p in packages:
+		if p.status in ["labeled", "scanned"] and p.paid:
+			return {"station": "shipping", "text": "Put package #%d in the bin" % p.id, "action": {"type": "bin", "package_id": p.id}}
+	if copier.status == "broken" and not copier.sign:
+		return {"station": "self_serve", "text": "Fix the self-serve copier", "action": {"type": "fix_copier"}}
+	if card_reader == "down":
+		return {"station": "computer", "text": "Reset the card reader", "action": {"type": "fix_card_reader"}}
+	if wifi.down and not wifi.restarting:
+		return {"station": "computer", "text": "Restart the router", "action": {"type": "restart_router"}}
+	if closed:
+		return {"station": "door", "text": "Go home", "action": {"type": "go_home"}}
+	return {}
+
+
+func _due_key(j: Dictionary) -> float:
+	return j.due_day * 10000 + j.due_at
+
+
+func _my_jobs() -> Array:
+	var out := []
+	for j in jobs:
+		var owner: Variant = cust(j.customer_id)
+		if owner != null and owner.state != "gone" and j.status != "canceled":
+			out.append(j)
+	return out
+
+
+func _req_for(s: Dictionary) -> Dictionary:
+	var req := {"type": s.type}
+	if workflow != null:
+		for k in ["customer_id", "job_id", "package_id", "message_id"]:
+			if workflow.has(k):
+				req[k] = workflow[k]
+	return req
+
+
+## Everything you could do at a station right now, for the station panel: [{label, req, dont?, why?}].
+## why is set (and the button shown greyed) when it can't be done now.
+func offers(station: String) -> Array:
+	var out := []
+	var s := current_step()
+	if not s.is_empty() and s.station == station:
+		out.append({"label": s.hint, "req": _req_for(s), "step": true})
+		for alt in s.alts:
+			var r := _req_for(s)
+			r.type = alt
+			out.append({"label": step_def(alt).get("hint", alt), "req": r, "step": true, "dont": alt in ["skip_finish", "use_anyway", "tape_shut", "out_of_order_sign"]})
+	match station:
+		"counter":
+			var ln := line()
+			if not ln.is_empty() and talking() == null:
+				if closed:
+					out.append({"label": "Show %s out" % ln[0].name, "req": {"type": "usher_out", "customer_id": ln[0].id}})
+				else:
+					out.append({"label": "Next, please (%d waiting)" % ln.size(), "req": {"type": "next_please"}})
+		"computer":
+			for j in _my_jobs():
+				if (j.status == "new" or j.status == "entered") and (workflow == null or workflow.get("job_id", -1) != j.id):
+					out.append({"label": "Order #%d: %s" % [j.id, "enter it" if j.status == "new" else "send it"], "req": {"type": "enter_order" if j.status == "new" else "send_job", "job_id": j.id}})
+			for m in messages:
+				if m.kind == "web_order" and not m.read:
+					out.append({"label": "Open: %s" % m.subject, "req": {"type": "open_message", "message_id": m.id}})
+			if card_reader == "down":
+				out.append({"label": "Reset the card reader", "req": {"type": "fix_card_reader"}})
+			if wifi.down and not wifi.restarting:
+				out.append({"label": "Restart the router", "req": {"type": "restart_router"}})
+		"printer":
+			if printer.status == "jammed":
+				out.append({"label": "Clear the jam", "req": {"type": "clear_jam"}})
+			if printer.status == "tray_empty":
+				out.append({"label": "Load paper", "req": {"type": "load_paper"}})
+			for j in _my_jobs():
+				if j.status == "printed" and j.machine != "wide" and (workflow == null or workflow.get("job_id", -1) != j.id):
+					out.append({"label": "Collect order #%d" % j.id, "req": {"type": "collect", "job_id": j.id}})
+		"finishing":
+			for j in _my_jobs():
+				if j.status == "printed" and j.machine == "wide" and (workflow == null or workflow.get("job_id", -1) != j.id):
+					out.append({"label": "Cut order #%d off the roll" % j.id, "req": {"type": "trim", "job_id": j.id}})
+		"shipping":
+			if truck.status == "waiting":
+				if not _binned().is_empty():
+					out.append({"label": "Hand the bin to the driver (%d)" % _binned().size(), "req": {"type": "hand_off"}})
+					out.append({"label": "Let the truck go", "req": {"type": "let_truck_go"}, "dont": true})
+			for p in packages:
+				if p.status in ["labeled", "scanned"] and p.paid and (workflow == null or workflow.get("package_id", -1) != p.id):
+					out.append({"label": "Put package #%d in the bin" % p.id, "req": {"type": "bin", "package_id": p.id}})
+		"self_serve":
+			if copier.status == "broken" and (workflow == null or workflow.kind != "self_serve_help"):
+				out.append({"label": "Fix the copier", "req": {"type": "fix_copier"}})
+				if not copier.sign:
+					out.append({"label": "Put up an out of order sign", "req": {"type": "out_of_order_sign"}, "dont": true})
+	for o in out:
+		var why := can_start(o.req)
+		if why != "":
+			o["why"] = why
+	return out
+
+
+func _doing_text() -> String:
+	if task != null:
+		return task.doing
+	var s := current_step()
+	if not s.is_empty() and s.doing != "":
+		return s.doing
+	return workflow_label().to_lower()
+
+
+## "" if you can, or why not.
+func can_start(req: Dictionary) -> String:
+	var type: String = req.type
+	if over:
+		return "The day's over."
+	if task != null:
+		return "You're busy %s." % task.doing
+	if type == "next_please":
+		if talking() != null:
+			return "Someone's already at the counter."
+		if line().is_empty():
+			return "Nobody's waiting."
+		if workflow != null:
+			return "You can't call someone up, you're %s." % _doing_text()
+		return ""
+	if type == "go_home":
+		return "" if closed else "It's not 5:00 yet."
+	if type == "ask_again":
+		return "" if current_step().get("type", "") == "respond" else "Nobody to ask."
+	if type in CHORES and not _is_current_step(type):
+		var why := _chore_blocker(req)
+		if why != "":
+			return why
+		if workflow != null and not can_set_aside():
+			return "You can't do that, you're %s." % _doing_text()
+		if set_aside != null:
+			return "Finish the quick job you're on first."
+		return ""
+	if workflow != null:
+		if _is_current_step(type) and _matches_workflow(req):
+			return ""
+		return "You can't do that, you're %s." % _doing_text()
+	# Starting something new.
+	match type:
+		"talk":
+			return "" if talking() != null else "Nobody's at the counter."
+		"collect", "trim":
+			var j: Variant = job(req.get("job_id", -1))
+			if j == null or j.status != "printed":
+				return "Nothing to collect."
+			return ""
+		"enter_order", "send_job":
+			var j: Variant = job(req.get("job_id", -1))
+			if j == null or not (j.status in ["new", "entered"]):
+				return "That order's already in."
+			if type == "send_job" and j.status != "entered":
+				return "Enter it first."
+			return ""
+		"open_message":
+			var m: Variant = msg(req.get("message_id", -1))
+			return "" if m != null else "No such message."
+	return "That isn't something to do right now."
+
+
+func _is_current_step(type: String) -> bool:
+	var s := current_step()
+	return not s.is_empty() and (s.type == type or type in s.alts)
+
+
+func _matches_workflow(req: Dictionary) -> bool:
+	for k in ["customer_id", "job_id", "package_id"]:
+		if req.has(k) and workflow.has(k) and req[k] != workflow[k]:
+			return false
+	return true
+
+
+func _chore_blocker(req: Dictionary) -> String:
+	match req.type:
+		"clear_jam":
+			return "" if printer.status == "jammed" else "The printer isn't jammed."
+		"load_paper":
+			return "" if printer.status == "tray_empty" else "The tray's full."
+		"fix_copier":
+			return "" if copier.status == "broken" else "The copier's fine."
+		"out_of_order_sign":
+			return "" if copier.status == "broken" and not copier.sign else "No need for a sign."
+		"fix_card_reader":
+			return "" if card_reader == "down" else "The card reader's fine."
+		"restart_router":
+			return "" if wifi.down and not wifi.restarting else "The Wi-Fi's fine."
+		"hand_off":
+			return "" if truck.status == "waiting" and not _binned().is_empty() else "Nothing for the driver."
+		"let_truck_go":
+			return "" if truck.status == "waiting" else "The truck isn't here."
+		"bin":
+			var p: Variant = pkg(req.get("package_id", -1))
+			return "" if p != null and p.status in ["labeled", "scanned"] and p.paid else "That's not ready for the bin."
+		"usher_out":
+			var c: Variant = cust(req.get("customer_id", -1))
+			return "" if closed and c != null and c.state == "line" else "You can't show anyone out before close."
+	return ""
+
+
+## Calls the next person in line up to the counter.
+func next_please() -> String:
+	var why := can_start({"type": "next_please"})
+	if why != "":
+		return why
+	var c: Dictionary = line()[0]
+	c.state = "talking"
+	workflow = {"kind": "counter", "customer_id": c.id, "done": [], "started_at": time}
+	emit("called_up", {"customer_id": c.id})
+	return ""
+
+
+## How long a step takes (game minutes).
+func duration_for(req: Dictionary) -> float:
+	var type: String = req.type
+	var c: Variant = cust(req.get("customer_id", -1))
+	match type:
+		"respond":
+			var m: float = Cfg.RESPOND_MINUTES.get(req.get("choice", "take"), 1)
+			if c != null and not is_print_kind(c.kind):
+				m = 1
+			if c != null and c.trait != null:
+				m += Cfg.TRAITS.extra_talk[c.trait]
+			return m
+		"finish":
+			var j: Variant = job(req.get("job_id", -1))
+			return float(Orders.finish_minutes(j.spec)) if j != null else 1.0
+	return dur(type)
+
+
+func start_task(req: Dictionary) -> String:
+	if req.type == "next_please":
+		return next_please()
+	if req.type == "go_home":
+		return go_home()
+	var why := can_start(req)
+	if why != "":
+		return why
+	if not _is_current_step(req.type) or workflow == null:
+		_open_workflow_for(req)
+	# Fill in ids from the workflow.
+	if workflow != null:
+		for k in ["customer_id", "job_id", "package_id", "message_id"]:
+			if workflow.has(k) and not req.has(k):
+				req[k] = workflow[k]
+	var d := step_def(req.type)
+	task = req.duplicate(true)
+	task.station = d.station
+	task.doing = d.get("doing", req.type)
+	task.duration = duration_for(req)
+	task.elapsed = 0.0
+	if req.type == "collect" or req.type == "trim":
+		var j: Variant = job(req.get("job_id", -1))
+		if j != null and j.machine == "wide":
+			task.station = "finishing"
+	emit("task_started", {"type": req.type})
+	if task.duration <= 0:
+		_complete()
+	return ""
+
+
+## A chore (or a new job) wraps its own workflow; a chore sets the current job aside.
+func _open_workflow_for(req: Dictionary) -> void:
+	var type: String = req.type
+	if type in CHORES:
+		if workflow != null:
+			set_aside = workflow
+		workflow = {"kind": "chore", "type": type, "done": [], "started_at": time}
+		for k in ["customer_id", "package_id"]:
+			if req.has(k):
+				workflow[k] = req[k]
+		return
+	match type:
+		"talk":
+			workflow = {"kind": "counter", "customer_id": talking().id, "done": [], "started_at": time}
+		"collect", "trim":
+			var j: Dictionary = job(req.job_id)
+			workflow = {"kind": "collect_finish", "job_id": j.id, "customer_id": j.customer_id, "done": [], "started_at": time}
+		"enter_order", "send_job":
+			var j: Dictionary = job(req.job_id)
+			workflow = {"kind": "take_order", "job_id": j.id, "customer_id": j.customer_id, "done": [], "started_at": time}
+		"open_message":
+			var m: Dictionary = msg(req.message_id)
+			if m.kind == "web_order" and job(m.job_id) != null and job(m.job_id).status == "unread":
+				workflow = {"kind": "inbox", "job_id": m.job_id, "message_id": m.id, "done": [], "started_at": time}
+			else:
+				m.read = true
+
+
+func run_employee(dt: float) -> void:
+	if task == null:
+		return
+	task.elapsed += dt
+	if task.elapsed >= task.duration:
+		_complete()
+
+
+func _complete() -> void:
+	var t: Dictionary = task
+	task = null
+	if workflow != null:
+		workflow.done.append(t.type)
+	_apply(t)
+	emit("task_done", {"type": t.type})
+	if workflow != null and current_step().is_empty():
+		_end_workflow()
+
+
+func _end_workflow() -> void:
+	workflow = set_aside
+	set_aside = null
+	if workflow != null and current_step().is_empty():
+		workflow = null
+
+
+# =====================================================================================================
+# what each step does
+# =====================================================================================================
+
+func _apply(t: Dictionary) -> void:
+	var c: Variant = cust(t.get("customer_id", -1))
+	var j: Variant = job(t.get("job_id", -1))
+	var p: Variant = pkg(t.get("package_id", -1))
+	match t.type:
+		"talk":
+			if c != null:
+				c.answer_by = time + Cfg.ANSWER_WITHIN
+		"ask_again":
+			if c != null:
+				wear(c, Cfg.ASK_AGAIN_PATIENCE)
+		"respond":
+			if c != null and c.state == "talking":
+				_answer(c, t.get("choice", "take"), false)
+		"enter_order":
+			if j != null:
+				var entry: Dictionary = t.get("entry", {})
+				for f in Orders.ENTRY_FIELDS:
+					if entry.has(f):
+						j.spec[f] = entry[f]
+				j.sheets = Orders.total_sheets(j.spec)
+				j.machine = Orders.machine_for(j.spec)
+				j.status = "entered"
+		"send_job":
+			if j != null:
+				queue_job(j)
+				log_line("Order #%d sent to %s." % [j.id, Orders.MACHINE_LABEL[j.machine]])
+		"open_message":
+			var m: Variant = msg(t.get("message_id", -1))
+			if m != null:
+				m.read = true
+			if j != null and j.status == "unread":
+				j.status = "new"
+		"collect":
+			if j != null:
+				j.status = "collected"
+				if j.smudged:
+					j.smudge = "found"
+		"trim":
+			if j != null:
+				j.status = "collected"
+		"roll":
+			if j != null:
+				j.status = "finished"
+		"reprint":
+			if j != null:
+				j.smudged = false
+				j.smudge = "none"
+				j.attempt += 1
+				j.sheets_printed = 0.0
+				queue_job(j)
+				record_choice("do", "smudge", j.customer_id)
+				workflow = null
+		"use_anyway":
+			if j != null:
+				j.smudge = "accepted"
+				record_choice("dont", "smudge", j.customer_id)
+		"finish":
+			if j != null:
+				j.status = "finished"
+				record_choice("do", "finish", j.customer_id)
+		"skip_finish":
+			if j != null:
+				j.status = "finished"
+				j.skipped = true
+				record_choice("dont", "finish", j.customer_id)
+		"bag":
+			if j != null:
+				j.status = "bagged"
+				log_line("Order #%d is bagged and on the shelf." % j.id)
+				emit("bagged", {"job_id": j.id})
+		"fetch_bag":
+			if c != null:
+				c.fetched = t.get("fetch", c.job_id)
+		"find_package":
+			if c != null:
+				c.fetched = t.get("fetch", c.package_id)
+				var got: Variant = pkg(c.fetched)
+				if got != null:
+					got.status = "found"
+		"ring_up", "manual_ring_up":
+			_ring_up(t, c, j, p)
+		"hand_over":
+			_hand_over(c, j, p)
+		"make_good":
+			if c != null:
+				c.mood = 0
+				record_choice("do", "counter", c.id)
+				leave(c, "served")
+		"escort":
+			if c != null:
+				start_self_serve(c)
+		"help_self_serve":
+			if c != null:
+				c.state = "self_serve"
+				if c.ss_until == null or c.ss_until < time:
+					c.ss_until = time + Orders.self_serve_minutes(c.spec)
+		"fix_copier":
+			copier.status = "ok"
+			copier.sign = false
+			_fix_event("copier_dies")
+		"out_of_order_sign":
+			copier.sign = true
+			_fix_event("copier_dies", "worked_around")
+			record_choice("dont", "copier")
+			if c != null and c.state == "talking":
+				c.mood += Cfg.MOOD.bad_work
+				record_failure("copier_broken", {"name": c.name}, c.id)
+				leave(c, "balked")
+		"clear_jam":
+			printer.status = "printing" if printer.current != -1 else "idle"
+			_fix_event("printer_jam")
+		"load_paper":
+			printer.status = "printing" if printer.current != -1 else "idle"
+		"fix_card_reader":
+			card_reader = "restarting"
+			reader_back_at = time + Cfg.EVENTS.reader_restart
+		"restart_router":
+			wifi.restarting = true
+			wifi.back_at = minf(wifi.back_at, time + Cfg.EVENTS.router_restart)
+		"pack":
+			if p != null:
+				if box_rips:
+					box_rips = false
+					_fix_event("box_rips")
+					log_line("The box ripped. Pack it again.")
+					emit("box_ripped")
+				else:
+					p.box = t.get("box", p.box)
+					p.status = "boxed"
+		"tape_shut":
+			if p != null:
+				p.taped = true
+				p.box = t.get("box", p.box)
+				p.status = "packed"
+				record_choice("dont", "pack", p.customer_id)
+		"tape":
+			if p != null:
+				p.status = "packed"
+		"weigh":
+			if p != null:
+				p.status = "weighed"
+		"label":
+			if p != null:
+				p.label = t.get("label", {"weight": p.weight, "service": p.service})
+				p.status = "labeled"
+		"scan_dropoff":
+			if p != null:
+				p.status = "scanned"
+				p.paid = true
+				stats.dropoffs += 1
+			if c != null:
+				leave(c, "served")
+		"bin":
+			if p != null:
+				p.status = "binned"
+		"hand_off":
+			_hand_off()
+		"let_truck_go":
+			var binned := _binned()
+			truck.status = "gone"
+			truck.left_behind = binned.size()
+			record_choice("dont", "truck")
+			if not binned.is_empty():
+				record_failure("packages_left", {"count": Lines.plural(binned.size(), "package")})
+		"usher_out":
+			if c != null:
+				customer_say(c, "ushered")
+				leave(c, "closed")
+
+
+func _ring_up(t: Dictionary, c: Variant, j: Variant, p: Variant) -> void:
+	if c == null:
+		return
+	var due := amount_due()
+	# Mistakes only come from what you entered: the total you typed, the change you counted out.
+	if c.pays == "card" and t.has("amount"):
+		drawer_off += absi(int(t.amount) - due)
+	if c.pays == "cash" and t.has("change"):
+		drawer_off += absi(int(t.change) - (cash_given(due) - due))
+	if workflow.kind == "pickup":
+		_hand_over(c, j, null)
+	elif p != null:
+		p.paid = true
+		revenue += p.price
+		stats.shipments += 1
+		leave(c, "served")
+
+
+func _hand_over(c: Variant, j: Variant, p: Variant) -> void:
+	if c == null:
+		return
+	if workflow.kind == "release_package":
+		if c.fetched != c.package_id:
+			customer_say(c, "wrong_bag")
+			record_failure("wrong_bag", {"name": c.name, "job": c.package_id}, c.id)
+			var wrong: Variant = pkg(c.fetched)
+			if wrong != null:
+				wrong.status = "held"
+			c.fetched = -1
+			return
+		p = pkg(c.package_id)
+		p.status = "picked_up"
+		stats.package_pickups += 1
+		leave(c, "served")
+		return
+	if j == null:
+		return
+	if c.fetched != j.id:
+		customer_say(c, "wrong_bag")
+		record_failure("wrong_bag", {"name": c.name, "job": j.id}, c.id, j.id)
+		c.fetched = -1
+		return
+	j.status = "picked_up"
+	j.closed_at = time
+	var wrong_fields := Orders.wrong_fields(j.asked, j.spec)
+	if not wrong_fields.is_empty():
+		customer_say(c, "wrong_order")
+		c.mood += Cfg.MOOD.bad_work
+		record_failure("wrong_order", {"name": c.name, "job": j.id, "what": ", ".join(wrong_fields)}, c.id, j.id)
+		if j.prepaid:
+			stats.refunds_cents += j.price
+		leave(c, "served")
+		return
+	revenue += j.price
+	if j.kind == "business":
+		stats.business_won += 1
+	if j.smudge == "accepted":
+		c.mood += Cfg.MOOD.bad_work
+		on_smudged_handed_over(c)
+	if j.skipped:
+		c.mood += Cfg.MOOD.bad_work
+		customer_say(c, "not_finished", {"finishing": j.spec.finishing})
+	leave(c, "served")
+
+
+func _hand_off() -> void:
+	for p in _binned():
+		p.status = "shipped"
+		var owner: String = p.get("to", "A customer")
+		if p.taped:
+			var days := _between(Rng.keyed([day_seed, "box-days", p.id]), Cfg.FLAGS.damaged_box_days)
+			_add_flag("damaged_box", day + int(days), morning_time(p.id), owner)
+		if p.label != null and (int(p.label.weight) != int(p.weight) or p.label.service != p.service):
+			var days2 := _between(Rng.keyed([day_seed, "label-days", p.id]), Cfg.FLAGS.damaged_box_days)
+			_add_flag("wrong_label", day + int(days2), morning_time(p.id), owner)
+	truck.handed_off = true
+	truck.status = "gone"
+	record_choice("do", "truck")
+	log_line("Handed the bin to the driver.")
+	emit("truck_left")
+
+
+## Your answer to the customer at the counter. Do leads into the workflow for what they need.
+func _answer(c: Dictionary, action: String, auto: bool) -> void:
+	var q := quote_for(c)
+	var scene := scene_of(c)
+	var type := "dont" if action == "turn_away" else ("ignore" if action == "ignore" else "do")
+	record_choice(type, "counter", c.id, action, auto)
+	c.choices += 1
+	c.answer_by = null
+	if action == "ignore":
+		c.ignored += 1
+		c.mood += Cfg.MOOD.ignored
+		on_ignore()
+		c.state = "line"
+		workflow = null
+		log_line("Ignored %s." % c.name)
+		return
+	if action == "turn_away":
+		if scene == "missing_order":
+			var j: Dictionary = job(c.job_id)
+			j.status = "canceled"
+			printer.queue.erase(j.id)
+			if j.prepaid:
+				stats.refunds_cents += j.price
+			c.mood += Cfg.MOOD.turned_away
+			record_failure("missing_order", {"name": c.name, "job": j.id}, c.id, j.id)
+			workflow = null
+			leave(c, "turned_away")
+			return
+		on_turn_away(q)
+		c.mood += Cfg.MOOD.turned_away
+		if is_print_kind(c.kind) and q.self_serve_cents != null:
+			c.could_ss = true
+		customer_say(c, "reaction", {"reaction": "turned_away"})
+		refund_arrival(c)
+		workflow = null
+		leave(c, "turned_away")
+		return
+	match c.kind:
+		"ship":
+			create_shipment(c)
+			workflow = {"kind": "ship", "customer_id": c.id, "package_id": c.package_id, "done": [], "started_at": time}
+		"dropoff":
+			c.package_id = new_id()
+			packages.append({"id": c.package_id, "customer_id": c.id, "kind": "dropoff", "to": c.name, "weight": 3, "service": "ground", "box": null, "price": 0, "charge": 0, "status": "new", "taped": false, "paid": false, "label": null})
+			workflow = {"kind": "dropoff", "customer_id": c.id, "package_id": c.package_id, "done": [], "started_at": time}
+		"package_pickup":
+			workflow = {"kind": "release_package", "customer_id": c.id, "package_id": c.package_id, "done": [], "started_at": time}
+		"self_serve_help":
+			workflow = {"kind": "self_serve_help", "customer_id": c.id, "done": [], "started_at": time}
+		"complaint":
+			workflow = {"kind": "complaint", "customer_id": c.id, "done": [], "started_at": time}
+		"order_pickup":
+			var j: Variant = job(c.job_id)
+			if j == null or j.status == "canceled":
+				workflow = null
+				leave(c, "served")
+				return
+			if j.status == "bagged":
+				workflow = {"kind": "pickup", "customer_id": c.id, "job_id": j.id, "done": [], "started_at": time}
+			else:
+				# Where's my order? Rush it now while they wait.
+				if not j.late:
+					record_failure("missing_order", {"name": c.name, "job": j.id}, c.id, j.id)
+				j.rush = true
+				if j.status == "queued":
+					printer.queue.erase(j.id)
+					machines.cards.queue.erase(j.id)
+					machines.wide.queue.erase(j.id)
+					queue_job(j)
+				c.state = "waiting"
+				j.due_at = time + minutes_to_ready(j)
+				j.due_day = day
+				reset_patience(c)
+				if j.status in ["new", "entered", "unread"]:
+					if j.status == "unread":
+						j.status = "new"
+					workflow = {"kind": "take_order", "customer_id": c.id, "job_id": j.id, "done": [], "started_at": time}
+				else:
+					workflow = null
+		_:
+			if is_print_kind(c.kind):
+				_take_print(c, q, action)
+
+
+func _take_print(c: Dictionary, q: Dictionary, action: String) -> void:
+	if action == "self_serve":
+		if Rng.keyed([day_seed, "accept-ss", c.id]) < Cfg.REACTIONS.accept_self_serve:
+			customer_say(c, "reaction", {"reaction": "accept_self_serve"})
+			c.going_ss = true
+			refund_arrival(c)
+			workflow = {"kind": "self_serve", "customer_id": c.id, "done": [], "started_at": time}
+		else:
+			customer_say(c, "reaction", {"reaction": "refuse_self_serve"})
+			c.refused_ss = true
+			c.answer_by = time + Cfg.ANSWER_WITHIN
+			workflow = {"kind": "counter", "customer_id": c.id, "done": ["talk"], "started_at": time}
+		return
+	var rush := action == "rush" and q.rush != null
+	var balk_mult: float = Cfg.TRAITS.fee_balk if c.trait == "cheapskate" else 1.0
+	var fee_quote: Dictionary = q.rush if rush else q.standard
+	var balked := false
+	if rush and Rng.keyed([day_seed, "rush-balk", c.id, c.choices]) < Cfg.REACTIONS.rush_balk * balk_mult:
+		customer_say(c, "reaction", {"reaction": "balk_rush"})
+		balked = true
+	elif fee_quote.fee > 0 and Rng.keyed([day_seed, "fee-balk", c.id, c.choices]) < Cfg.REACTIONS.service_fee_balk * balk_mult:
+		customer_say(c, "reaction", {"reaction": "balk_fee"})
+		balked = true
+	if balked:
+		var options := {"standard": Cfg.REACTIONS.balk_instead.standard if rush else 0, "self_serve": Cfg.REACTIONS.balk_instead.self_serve if q.self_serve_cents != null else 0, "leave": Cfg.REACTIONS.balk_instead.leave}
+		var instead := Rng.weighted(Rng.keyed([day_seed, "balk-instead", c.id, c.choices]), options)
+		if instead == "standard":
+			rush = false
+		elif instead == "self_serve":
+			start_self_serve(c)
+			refund_arrival(c)
+			workflow = null
+			return
+		else:
+			refund_arrival(c)
+			workflow = null
+			leave(c, "balked")
+			return
+	var tomorrow: bool = q.tomorrow and not rush
+	var due_at: float = q.morning_at if tomorrow else (q.rush_ready_at if rush else q.standard_ready_at)
+	var due_day := day + 1 if tomorrow else day
+	# Their time: if the promise misses when they need it, some take the later time, the rest leave.
+	if c.need_by != null and (tomorrow or due_at > c.need_by):
+		if Rng.keyed([day_seed, "accept-later", c.id, c.choices]) < Cfg.REACTIONS.accept_later:
+			customer_say(c, "reaction", {"reaction": "accept_later"})
+		else:
+			customer_say(c, "reaction", {"reaction": "too_late"})
+			refund_arrival(c)
+			workflow = null
+			leave(c, "balked")
+			return
+	var j := create_job(c, "counter", rush, due_day, due_at)
+	stats.orders_taken += 1
+	if rush:
+		stats.rush_orders += 1
+	if c.timing == "wait" and not tomorrow and c.kind != "business":
+		c.state = "waiting"
+	else:
+		c.state = "away"
+		j.pickup_at = due_at
+	reset_patience(c)
+	workflow = {"kind": "take_order", "customer_id": c.id, "job_id": j.id, "done": [], "started_at": time}
+	log_line("Took order #%d for %s, due %s%s." % [j.id, c.name, "tomorrow " if tomorrow else "", Lines.clock(due_at)])
+
+
+# =====================================================================================================
+# sticky notes (notes.ts)
+# =====================================================================================================
+
+## Your orders as sticky notes, most urgent first: [{job_id, text, next, rank, done}]
+func notes() -> Array:
+	var out := []
+	for j in jobs:
+		var c: Variant = cust(j.customer_id)
+		if c == null or j.status == "canceled":
+			continue
+		if j.status == "picked_up" and (j.closed_at == null or time - j.closed_at > 10):
+			continue
+		if c.state == "gone" and j.status != "picked_up":
+			continue
+		var due := ("tomorrow " if j.due_day > day else "") + Lines.clock(j.due_at)
+		var text := "#%d %s, due %s. %s" % [j.id, Orders.short_spec(j.spec), due, c.name]
+		var here: bool = c.state in ["line", "talking", "waiting"]
+		var next := ""
+		var rank := 2
+		match j.status:
+			"unread":
+				next = "Open the web order"
+			"new":
+				next = "Enter it on the computer"
+			"entered":
+				next = "Send to %s" % Orders.MACHINE_LABEL[j.machine]
+			"queued", "printing":
+				next = "Printing. You can leave it."
+			"printed":
+				next = "Collect" if j.machine != "wide" else "Cut it off the roll"
+			"collected":
+				next = Orders.FINISHING_LABEL[j.spec.finishing] if j.spec.finishing != "none" and j.machine != "wide" else ("Roll it up" if j.machine == "wide" else "Bag and shelve")
+			"finished":
+				next = "Bag and shelve"
+			"bagged":
+				if here:
+					next = "They're here for it. Ring them up now"
+					rank = 1
+				else:
+					next = "Ready. Ring up when they come back"
+					rank = 3
+			"picked_up":
+				next = "Done"
+				rank = 4
+		out.append({"job_id": j.id, "text": text, "next": next, "rank": rank, "done": j.status == "picked_up", "late": j.late, "due": _due_key(j)})
+	out.sort_custom(func(a, b): return a.rank < b.rank if a.rank != b.rank else a.due < b.due)
+	return out

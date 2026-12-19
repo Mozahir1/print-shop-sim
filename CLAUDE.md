@@ -1,148 +1,213 @@
-# Print Shop Sim: notes for Claude Code
+# Print Shop Sim: handoff brief for Claude
 
-Read this first, then `SIM_SPEC.md` (the current task). This file is the project's memory between sessions.
+Read this, then `README.md` (the full game design with every number). This file is the project's memory between
+sessions.
 
-## What this is
-A low-stress, satirical job game about working the counter of a print and ship shop. The owner works at one in real
-life. Portfolio project too, so code quality and a clean README matter.
+## Where things stand (2026-12-19)
 
-Stack: TypeScript + Vite + Phaser 3 client (`client/`), Spring Boot API (`server/`), PostgreSQL via Flyway, Docker
-Compose. The game runs fully offline; the server only stores day summaries and a leaderboard.
+- A low-stress, satirical job game about working the counter of a print and ship shop. The owner works at one in
+  real life, so the details are drawn from the real job.
+- **The game is now Godot 4.8 (GDScript), in `godot/`.** Target: Mac and Windows first, mobile later (touch already
+  works: tap to walk, tap a station to use it). It's a **top-down 2D shop you walk around** (owner's call,
+  2026-12-19), with each station's hands-on part in a panel when you step up to it.
+- **The TS + Phaser prototype and the old server are in `legacy/`, due for deletion.** Until then the TS
+  (`legacy/client/src/sim/`) is the reference: when the design doc is unclear, the TypeScript is the answer. Don't
+  build on it or port the server. `legacy/README.md` says what's there.
+- **No backend.** The game runs fully offline; saves are `user://save.json`.
+- The separate `print-shop-sim-mobile` repo is a PWA copy of an older client; leave it alone unless asked.
+
+### The Godot prototype (v1, 2026-12-19)
+
+Built: the day loop and every request kind except coworkers. Counter choices (take, rush, self-serve, turn away,
+ignore, "What was that?") with keyed reactions; workflows and the one-thing-at-a-time lock with chores set aside;
+the printer (queue, jams, paper out, smudges), card machine, wide-format; finishing, bagging, the pickup shelf;
+shipping (box, tape or tape shut, weigh, label form, ring up, bin) and the truck; drop-offs, package pickups,
+self-serve and its help; complaints; web orders through the inbox; all five kinds of bad luck; patience, mood,
+walkouts, lateness, heat, complaints, surveys, delayed flags; closing, going home, the report, write-ups, endings,
+saves. Hands-on parts: the order form, keypad (card total, cash change), pick the bag, hold, tap, box picking.
+
+**Not ported yet:** coworkers (agent, schedule, hooks, requests, their register), MC monologue beyond a few lines,
+traits beyond patience and dialogue, the dev drawer's spawn/trigger tools, the human-pace bot, sound, art. Bot balance
+is close to the TS numbers (smart about 11 served a day, ignore fired on day 3) except **turn_away isn't fired in 15
+days** (TS: about day 12); worth a look when tuning.
 
 ## Game direction (settled, don't relitigate)
-- **Low stress, never idle.** Always one obvious thing to do, rarely more than two or three. Days are short (6 to 12 customers).
-- **Choices are the game:** do / don't / ignore. At the counter: take the order (standard, rush, or send to self-serve),
-  turn it away, or ignore. On tasks: do it properly, cut the corner, or leave it.
-- **The MC is apathetic and never changes.** Choices change actions, not attitude. Manners are not graded.
-- **Consequences:** hidden manager heat, write-ups (3 = fired), delayed consequences, and every failure shown as a
-  visible moment (customer comes back, message, report line). Perfect play only earns hollow rewards (the joke).
-- **Hands-on work:** the player physically does tasks (load paper, staple, tape, weigh, label, bag, ring up).
-- **Satire comes later** through characters (coworkers, customer personalities, story). Not in scope yet.
 
-Tried and rejected: realistic hidden-information management (too stressful), proper/minimum/rude attitude choices,
-career mode with an economy, an overhead walking store view, top-down panels of buttons.
+- **Low stress, never idle.** Always one obvious thing to do, rarely more than two or three. 6 to 12 customers a day.
+- **Choices are the game:** Do / Don't / Ignore everywhere. Cutting the corner is always faster.
+- **The MC is apathetic and never changes.** Choices change actions, not attitude. Manners are never graded.
+- **Consequences are visible moments:** hidden manager heat, write-ups (3 = fired), delayed consequences, every
+  failure shown when it happens. Perfect play earns hollow rewards (the joke).
+- **Hands-on work, never a skill test.** Big jobs cost time, not difficulty. Nothing can be failed by being slow
+  with your hands.
+- **The player is never lost:** the next thing glows and says what to do in a few words.
+- **Human playability is the bar.** Bots finishing days proves balance, not that a person can play it.
 
-## Current priority
-**Human playability.** The sim logic is in good shape. The player-facing UI is not: it's tiny, blurry, overlapping,
-hard to operate, and confusing about what to do next. Bots finish days easily; humans don't. Judge every change by
-whether a first-time human can understand and do it. See `SIM_SPEC.md`.
+## Tried and rejected (don't bring back)
 
-## Code map (client/src)
-- `sim/`: the game rules. DOM-free, deterministic (seeded RNG streams per system). Source of truth.
-  - `sim.ts` core loop and tasks (`canStart` / `startTask` / `stopTask` / `previewTask`)
-  - `workflow.ts` + `data/workflows.json` multi-step jobs as data (station, held item, building block, hint)
-  - `director.ts` customer flow (keeps load within a floor/ceiling)
-  - `customers.ts`, `dialogue.ts`, `quote.ts`, `orders.ts` requests, how they're said, prices and fees
-  - `consequences.ts`, `mood.ts`, `events.ts` heat, write-ups, delayed flags, bad luck events
-  - `game.ts`, `summary.ts` days, saving, endings, reports
-  - `bot.ts` playstyles for batch balancing
-- `view/`: the view. `layout.ts` the 1280x720 screen regions (top bar, stage, right rail, bottom bar) and the stage's
-  action strip, in one place; `hud.ts` the DOM HUD over the canvas (bars, sticky notes, one modal at a time, toasts,
-  tooltips); `audit.ts` runtime layout checks (`window.audit()` in dev); `run.ts` controller; `station.ts` base station
-  scene (camera on the stage region, art pixels at 2x) and interaction components; `scenes.ts` per-station scenes;
-  `ui.ts` boot + clock scene; `juice.ts` feedback effects; `assets.ts` manifest loading and placeholders (category
-  color + pixel icon from `icons.ts`); `config.ts` view settings (render resolution, fonts, clock).
-- `ui/`: DOM HTML builders (`view.ts`: dialogue, forms, keypad, unfolded notes, screens; `dev.ts` dev drawer).
-- `assets/manifest.json` every sprite (size, anchor, layer, layout); `assets/sounds.json`.
-- `data/` all content as JSON (customers, dialogue, MC lines, messages, failures, workflows).
-- `scripts/batch-sim.ts` headless balancing; `scripts/art-checklist.ts` generates the art to-do list.
+- Realistic hidden-information management (too stressful).
+- Attitude choices (proper / minimum / rude).
+- A career mode with an economy.
+- ~~An overhead walking store view~~: **brought back by the owner on 2026-12-19** for the Godot rebuild (top-down,
+  walk between stations). What still holds: a station must not be just a panel of buttons; the hands-on part (type
+  the form, key in the total, pick the bag, hold the tape gun) is the work.
+- A hand slot / inventory (replaced by tap to pick up, tap to place, with what you hold shown in the top bar).
+- A "walk-up" quick-copy mode (taking an order is always full service now; self-serve is the quick option).
+- **Passing work to a coworker** (a customer, entering an order, or making it). Passing everything to Corinne had no
+  downside, so it wasn't a real choice. Removed completely (2026-10-09).
 
-## Commands (from client/)
-`npm run dev` · `npm test` · `npm run typecheck` · `npm run build` ·
-`npm run batch -- --days 20 --style all`
+## How the Godot project is laid out (`godot/`)
 
-## Conventions
-- Keep `src/sim/` DOM-free and deterministic. Choices never consume randomness.
-- Content goes in JSON, not code. Money is integer cents.
-- Player-facing text: plain, short, no em dashes.
-- No real brand names or logos.
-- The owner has limited usage: work in small phases, stop and summarize after each, and prefer restoring or reusing code
-  (including the `realistic-sim` git tag) over rewriting.
-- Bots are for balance only. They are not evidence that a human can play it. Every UI phase needs screenshots and the
-  human-play checks in `SIM_SPEC.md`.
+| Path | What |
+|---|---|
+| `sim/` | Plain GDScript (`RefCounted`, no nodes): `config.gd` (all tuning, `Cfg`), `rng.gd` (mulberry32 + keyed rolls, bit-identical to the TS), `lines.gd` (tagged lines from `data/*.json`), `orders.gd` (prices, quotes, words), `sim.gd` (one day: customers, director, patience, quotes, heat, machines, truck, bad luck, workflows, the task API, notes), `game.gd` (days, carry-over, report, saves), `bot.gd` |
+| `data/` | The TS `data/*.json`, copied as-is |
+| `view/` | `main.gd` (controller: clock pacing, top bar, sticky notes rail, dialogue box, day screens, input), `world.gd` (the top-down shop drawn with shapes, walking on an `AStarGrid2D`, customers, the glow + arrow), `station_panel.gd` (each station's panel and every hands-on widget) |
+| `tests/` | `run_tests.gd` (sim tests + `--batch N` balance run), `ui_smoke.gd` (drives a whole day through the real scene), `shots.gd` (saves screenshots to `playtest/godot-v1/`, needs a window) |
 
-## Status
-- Spec v8 Phase 1 done (2026-10-05): 1280x720 FIT at device resolution, DOM HUD in rem (1rem = 20 layout px), fixed
-  regions with `layout.test.ts` + `audit.ts`, readable placeholders, tooltips. Screenshots in `playtest/phase1/`.
-  Also added (owner request): tap a sticky note to unfold it (full details + step checklist; the clock waits).
-- Phase 2 done (2026-10-05): no hand slot; tap to pick up / tap to place (or drag), `ctl.carry` + a pointer ghost +
-  "Holding:" in the top bar (tap it or Escape to put it back); glow + bouncing arrow with each part's `say`/`put`
-  (workflows.json) on what's next, the free next thing glows too; wrong taps say what it is and what to do; tabs glow
-  only for the next step while you're mid-workflow. Screenshots in `playtest/phase2/`.
-- Phase 3 done (2026-10-05): nobody steps up mid-workflow (`atCounter`/`inLine` in ui/view.ts), visible line +
-  "N waiting" + Counter tab badge, line walkouts animate and say how long they waited. Clock pacing moved to
-  `sim/clock.ts` (also slows while someone waits to be called). `sim/humanbot.ts` + `npm run batch -- --pace human`
-  tune against a first-time player. Tuning: business give-up 25 and 0.75 busy rate, RUSH_BUFFER 35, next-day and web
-  promises leave time to print, bad luck eases in (EASE_IN), `suggested()` ordering for "Next:" and the human bot.
-  Result (smart, 30 games): walkout days 0% / 3% / 7% on days 1 to 3, 10% on day 5; residual = late order + bad luck.
-  Next: Phase 4 (computer redesign).
-- Spec v8.1 done (2026-10-06): promises inside open hours (`CLOSING.dueBuffer`, `lastDueAt`/`morningDueAt` in
-  quote.ts), closing sends people with open orders home to come back (`pickups.test.ts`); walk-up removed (taking is
-  always full service; quick copies wait 50 to 90 min); computer = four apps (`ui/computer.ts`; `ctl.app/mail/webForm`),
-  every message through `postMessage()` in `sim/messages.ts` (sender + real body, `messages.test.ts`); arrows place
-  themselves clear of glows, the hold meter (depth 80) and popups, `audit()` reports covered labels. Screenshots in
-  `playtest/v8.1/`. Human pace now: smart 0/3/0% walkout days on days 1 to 3; do_everything worse (small jobs are
-  real work now).
-- Owner request (2026-10-06), multitasking and packages: one thing at a time, but waits never hold you (printing; the
-  card reader / router restart by themselves after you reset them, `cardReader: "restarting"`, `wifi.restarting`,
-  `EVENTS.restart`), and a job (take_order, collect_finish, inbox) can be put down for a quick chore (`CHORES`,
-  `canPutDown` in workflow.ts; `state.setAside`, `carryOn` in sim.ts), never for another job or with a customer
-  there. The driver waits while you can't hand off (`SHIPPING.truckWaitsMax`), nobody new walks in while it's here,
-  and the truck ranks first in `suggested()`. Pickup packages exist only from the day-1 shelf stock or the truck's
-  delivery (`shelve`/`deliverPackages`/`onTheShelf` in customers.ts, `Package.to`, own rng stream), and carry over
-  day to day (`shelf.test.ts`). Human pace, smart: truck handed off 150/150 days (was 117/150). Screenshots in
-  `playtest/v8.2/`.
-- Owner request (2026-10-07), more print jobs: business cards (`business_cards`, media `business_card`, the card
-  machine in the Printer room makes them by itself) and large format (`large_format`, media `large_format`, the
-  wide-format printer at Finishing: a long print, then `trim` and `roll` by hand, in the collect_finish workflow).
-  `machineFor(spec)` in orders.ts routes a job; `state.machines.cards/wide` + `runMachines` in sim.ts; quote timing
-  per machine (`machineMinutes`). Paper on the order form is now a dropdown (six choices). Bigger lost sales add
-  `HEAT.lostBigSale`. Tests in `products.test.ts`; screenshots in `playtest/products/`. Dev drawer: skip-to buttons
-  and N (next thing that needs you).
-- Spec v9 Phase 1 done (2026-10-08): coworkers. `data/coworkers.json` (A, B = "Brody", C; B's lore: the owner's son,
-  which is why he can't be fired; owner request), `sim/schedule.ts` (posted ahead, weight = (1 + days since)^2, never
-  3 days running; `game.crew` persisted, save version 3), `sim/coworker.ts` (agent with its own customers, flagged
-  `Customer.crew`: serves them start to finish with the usual step times x their station speed; shares the printer
-  queue (yours go first when due sooner, `queueJob`) and the printer/finishing table (`inUse`, your steps there wait,
-  they never take a station you're mid-step at); breaks; goes home after close). Director scales perDay/budget by
-  capacity and gives that share to them (`crewShare`; theirs wait for them, never become yours). Crew stuff is off
-  your to-do list, notes, load, line, patience, and go-home penalties (`theirs`, `isCrew`). UI: day-start card,
-  "Working with:" in the top bar, "In use: X, about N min" banner on stations, Schedule app. Tests in
-  `coworker.test.ts`. Human pace (smart, 30 games x 5 days) late orders/day: solo 0.21, A 0.27, B 0.21, C 0.13;
-  walkouts/day A 0.05, B 0.09, C 0.04. Screenshots in `playtest/v9-phase1/`. Next: Phase 2 (personalities, hooks).
-  Owner request (2026-10-08): the coworker is on screen. The counter has two sides: the coworker's register on the left
-  (`CREW_ZONE` in layout.ts: them, the customer they're helping walking in from the door, "N more waiting for X", or
-  where they went), and the conversation box docked bottom right over your side (`DIALOG_DOCK`, 30rem; the customer's
-  mood shows in its header since the box covers them). `crewFigure()` in station.ts puts them at the printer,
-  finishing, shipping, or shelf when they're working there (manifest spots `crew*`). layout.test.ts checks the zone
-  stays clear of the box; `audit()` reports a coworker under the counter's box.
-- Spec v9 Phases 2 to 4 done (2026-10-08): personalities in `data/coworkers.json` (rates, hooks, requests with
-  data outcomes, lines, C's story, report rating). `sim/coworker.ts`: speech (`crewSays`, lines cycle without
-  repeats via `spoke`), requests (`state.request`, `answerRequest`/`resolveRequest`; Do = `help_coworker`, a quick
-  chore; auto-Ignore after `CREW.requestWait`), relationship (persisted in `game.crew`, nudges request/hook rates),
-  hooks: A upsell (`onYourOrder`), double-check, re-sort shelf (`state.shelfOrder`), clear jams; Brody mishap = the
-  day's event (`BadLuck.by`, immediate kinds), help requests (Don't/Ignore -> `state.mistakes`, `fix_mistake` on the
-  computer; unfixed at close = failure + `CREW.blameChance`), goes missing (customers move to your line), praise memo;
-  C chat-up (wears your line), wants a response (Ignore -> louder), story across days. Pace: walking, dawdle, chatter.
-  MC thoughts: `sim/thoughts.ts` + `data/mc_thoughts.json` (cooldown `THOUGHTS`). Traits: `Customer.trait`
-  (`TRAITS`, keyed roll): patience, extra answer time, fee balk, a dialogue line, a tag in the dialogue header.
-  UI: request card + thought slot in the rail, speech bubble over the coworker (kept in `CREW_ZONE` at the counter),
-  "Working with" on row 2, Fix it rows in Orders, two-column report with "Team collaboration". Batch prints a
-  by-coworker table. Bots answer requests by style (smart helps between jobs). Human pace (60 games, days 1 to 3):
-  walkout days A 3%, Brody 6%, C 9%; your work min/day (smart bot) A 138, Brody 161 (+17%), C 154. Human-pace test
-  thresholds now 10% walkout days, 0.2 late/day (v9 adds work by design). Tests: `personality.test.ts`,
-  `coworker.test.ts`. Screenshots in `playtest/v9/`. No Playwright playtest exists yet (spec v8 Phase 5).
-- Owner request (2026-10-09), v9.1: A and C are named (Corinne, Jules). Lateness: `checkLate` in sim.ts (late only
-  when the customer is waiting or talking for it, past due; a missing order at the counter counts; unfinished at close
-  counts); a walkout with a bagged order is `walked_out`, not `never_ready`. Coworker's line: patience wears (busy
-  rate; full rate while Brody's missing), fed up at "angry" they `comeOver` to yours (reset to annoyed). Breaks wait
-  for their line to clear, and no new crew customers on break (`crewTakesNew`); missing no longer moves customers.
-  Notes: ranked (needs you, on the shelf, done), `NOTE_FADE` 10, "+N more" pages (`ctl.notesFrom`, `moreNotes`).
-  Names: `uniqueName` (next initial along), order numbers on notes, bags, packages and in what pickups say (`{ref}`),
-  `tidy()` drops "R.." in log/fill. Tests: `crewline.test.ts`. Screenshots in `playtest/v9.1/`.
-  Tried and removed (owner, same day): passing work to the coworker (a customer, entering, or making an order). Passing
-  everything to Corinne had no downside, so it wasn't a choice.
-- Known for later phases: phone sizes are the same layout scaled down (about 11px text on an 844x390 phone, worse in
-  portrait).
-- Art: placeholders only. The owner will draw custom pixel art later from `ART_CHECKLIST.md` (2x art grid, 500x266 per
-  station).
+Entities are Dictionaries so a day saves as plain JSON. The only ways to act are `Sim.next_please()`,
+`can_start(req)`, `start_task(req)` and `go_home()`, for the player, the bots and the tests alike; the view only
+gathers the hands-on values (form entry, typed total, picked bag) and passes them in the req.
+
+## How the TS prototype was built (what the rebuild kept)
+
+These held up well and the Godot version keeps them:
+
+1. **Sim separate from view.** `legacy/client/src/sim/` had no DOM and no engine calls. It runs in the browser and headless
+   in Node (tests, bots, batch balancing). In a rebuild, write the sim as plain code (e.g. a plain C# library or plain
+   GDScript classes with no scene nodes) so it can be unit tested and run headless thousands of days at a time.
+   Plain C# works in both Unity and Godot (.NET), which keeps the engine choice open.
+2. **Deterministic.** Each day's seed = game seed + day number. Each system draws from its own RNG stream
+   (arrivals, paper, bad luck, packages, coworkers...). **Choices never consume randomness:** a customer's reactions
+   use `keyedRoll(seed, "what", customerId, ...)`, a hash, so your choice never shifts anything else and the same
+   inputs always give the same day.
+3. **Time is game minutes.** `tick(sim, dt)` advances the sim; the view decides how many game minutes pass per real
+   second (`sim/clock.ts`: slower while you're deciding, stopped while a customer talks, fast when idle).
+4. **One task system for everyone.** `canStart()` (with a plain-English reason why not), `startTask()`, `stopTask()`,
+   `previewTask()` in `sim/sim.ts` are the only way to act, for the player, the bots, and tests. The view owns the
+   hands-on part of a step and, when it's done, starts the step's task with what you did (form values, the bag you
+   picked, the total you typed). With `handsOn` off (bots, tests), steps run by themselves at their time cost.
+5. **Workflows are data.** `data/workflows.json`: each step has a station, duration, held item, pose, hint, the
+   "doing" text, an interaction block (tap / drag / hold / pick / number / form / wait), and hands-on `parts` with the
+   words for the arrow (`say`, `put`). Workflows are lists of steps. The lock (one thing at a time), quick chores, and
+   set-aside/carry-on are in `sim/workflow.ts`.
+6. **The flow director budgets work, not headcount** (`sim/director.ts`), and holds arrivals while you're full, the
+   truck is due, or an order of yours is about to be late (`behindOn` in `quote.ts`).
+7. **Content is data.** All text is tagged lines in JSON (`moment`, `request`, `mood`, `cause`, `coworker`, `trait`);
+   a line fits when its tags match and the most specific wins (`sim/lines.ts`). Coworkers, their hooks, requests and
+   outcomes, MC thoughts, endings, messages and failures are all JSON. **The `legacy/client/src/data/*.json` files were
+   copied into `godot/data/` as-is.** Money is integer cents. Tuning is all in `sim/config.ts`.
+8. **Sim to view events** go through a bus (`sim/bus.ts`: customer_arrived, sheet_printed, jam, payment_done,
+   failure...). Nothing in the sim listens, so bots never notice.
+9. **Hidden meters.** Manager heat is never a number on screen; only emails, tone, the manager's mood word, and the
+   verdict. Dev mode shows the truth.
+10. **Fixed screen regions** (`view/layout.ts`): top bar, stage, right rail, bottom tabs, the coworker zone, the
+    dialogue dock. A test and a runtime audit check nothing overlaps. Bring the same discipline to the engine's UI.
+11. **Art drops in.** Every sprite is in `assets/manifest.json` (size, anchor, layer, frames, purpose). A missing file
+    draws a placeholder (category color + icon + name), so the game is fully playable with no art.
+    `legacy/client/ART_CHECKLIST.md` is the owner's sprite list for the old station views (needs redoing top-down).
+
+## Where each rule lives in the TS reference (legacy/client/src/sim)
+
+| File | What |
+|---|---|
+| `sim.ts` | `tick()` order (director, events, employee, patience, answer timeouts, consequences, printer, machines, coworker, self-serve, truck, restarts, overtime); closing; every task's effect; ringing up; the printer and other machines; the truck; `checkLate`; `comeUp` (a bagged order brings its waiting customer to the counter) |
+| `workflow.ts` | workflows, `currentStep()`, the lock, `CHORES`, `canPutDown` |
+| `director.ts` | arrivals, work budget, spacing, holds, the coworker's share (`crewShare`, `crewTakesNew`) |
+| `customers.ts` | spawning, requests, web orders, `uniqueName`, the package shelf (`shelve`, `deliverPackages`) |
+| `dialogue.ts`, `lines.ts` | what customers say line by line (`data/dialogue.json`), tagged line picking |
+| `quote.ts` | prices, fees, self-serve eligibility, ready-time estimates per machine, promises inside open hours, `minutesToReady`, `behindOn` |
+| `orders.ts` | sheets, prices, `machineFor(spec)` |
+| `mood.ts` | Do / Don't / Ignore outcomes, mood, patience, walkouts |
+| `consequences.ts` | heat, complaints, surveys, delayed flags, lost sales, hollow rewards |
+| `events.ts` | the day's bad luck |
+| `coworker.ts`, `schedule.ts` | the coworker agent, hooks, requests, relationship, speech; the schedule |
+| `notes.ts` | sticky notes: text from what you entered, next step, ranking, fading |
+| `todo.ts` | "active" things, what each station offers, `suggested()` (what "Next:" points at) |
+| `thoughts.ts`, `mc.ts` | MC thought bubbles and monologue |
+| `messages.ts` | every email through `postMessage()` |
+| `failures.ts` | failures by name, manager notes, the manager's mood |
+| `game.ts`, `summary.ts` | a run of days, what carries over, the verdict, endings, saves, the report |
+| `bot.ts`, `humanbot.ts` | bot playstyles; the human-pace bot (real seconds per click) |
+| `dev.ts` | dev mode actions (spawn, trigger, skip to next thing) |
+
+The tests (`*.test.ts`, 21 files) are the best behavior spec to port: e.g. `choices.test.ts` (counter choices,
+lateness, ready orders, walk-in holds), `workflow.test.ts` and `hands.test.ts` (the lock, chores, hands-on mistakes),
+`coworker.test.ts`, `personality.test.ts`, `crewline.test.ts` (coworkers), `shelf.test.ts`, `pickups.test.ts`,
+`products.test.ts`, `consequences.test.ts`, `day.test.ts`, `humanbot.test.ts` (human-pace thresholds).
+
+View side (`legacy/client/src/view`, `legacy/client/src/ui`) is Phaser + DOM-specific and won't port, but shows the intended
+feel: `station.ts` (pick up / place / hold / tap / pick components, glow + arrow), `scenes.ts` (the seven stations),
+`hud.ts` (top bar, notes, tabs, modals), `run.ts` (the controller), `ui/view.ts` (dialogue box, forms, keypad),
+`ui/computer.ts` (the four computer apps).
+
+## Lessons learned (bugs the rebuild should be born without)
+
+- **Late means the customer waited**, not the clock. Bagged before they reach the counter is on time even if they
+  queued. A walkout with a bagged order is "left without order #X", not "never ready".
+- **A finished order must pull its customer to you.** Someone waiting in the store comes up to the counter when their
+  order's bagged, and its note jumps to the top. Before this, players missed ready orders and they went late.
+- **Don't send new walk-ins while the player is about to be late**, and never punish turning one away then.
+- **Promises stay inside open hours** (nothing due later than 30 min before close; otherwise tomorrow morning), and
+  everyone with an open order gets a pickup (at close they go home and come back).
+- **Waits must not hold the player** (printing, restarts), but two real jobs at once, or a job while a customer stands
+  there, must stay blocked.
+- **Same names happen.** Add a next-letter last initial and show order numbers on notes, bags, and packages.
+- **Notes must page**, or the third one is unreachable. Done notes fade (10 min).
+- **Nobody waits at a coworker's register while they're on break**; a missing coworker is different: their customers
+  wait, get angry, and come over to your line.
+- **Packages for pickup only exist if the truck brought them** (plus day-1 stock), and they carry over.
+- **Every option must have a downside** or it isn't a choice (see passing, above).
+- **Readable at a glance:** the first prototype UI was tiny, blurry, overlapping, and unclear about what to do next.
+  Big text, big targets, fixed regions, and one modal at a time fixed it.
+- **The clock pacing matters as much as the tuning:** slow while deciding, stopped while a customer talks, fast when
+  idle, slower after close.
+
+## Suggested rebuild order
+
+1. The sim core, headless: clock, director, customers, counter choices, the task system and workflows from
+   `workflows.json`, the printer, notes, patience, heat. Port the matching tests and a bot; check the batch numbers
+   against README section 17.
+2. One playable station loop in the engine: the counter + computer + printer + finishing for a print order, with the
+   glow/arrow guidance and the hands-on parts.
+3. The rest of the stations (shipping, shelf, self-serve), bad luck, the truck, closing, the report, saves, endings.
+4. Coworkers (agent, shared machines, the coworker's register, hooks, requests), MC thoughts, traits.
+5. The human-pace bot and balance; then art and sound from `ART_CHECKLIST.md`.
+
+## Working with the owner
+
+- Don't commit; the owner commits.
+- When asked to "implement" a spec, do **every** phase, not just the first. Summarize after each phase.
+- The owner has limited usage: prefer reusing and porting over reinventing; keep summaries short.
+- Every UI change needs screenshots of it working (they've been kept in `playtest/<version>/`).
+- Player-facing text: plain, short, **no em dashes**. No real brand names or logos.
+- Coworkers: Corinne (A), Brody (B, he/him, the owner's son, which is why he can't be fired), Jules (C). Use
+  they/them for anyone else whose pronouns aren't given.
+
+## Commands (from godot/; `G=/Applications/Godot.app/Contents/MacOS/Godot`, installed with `brew install --cask godot`)
+
+- Play: `$G --path .` (or open `godot/project.godot` in the editor and press F5)
+- Tests: `$G --headless --script res://tests/run_tests.gd` · batch: add `-- --batch 20`
+- UI smoke test: `$G --headless --script res://tests/ui_smoke.gd`
+- Screenshots: `$G --path . --script res://tests/shots.gd` (writes `playtest/godot-v1/`)
+- After adding a `class_name` script, run `$G --headless --import` once so headless runs can see it.
+- Export: presets for macOS and Windows are in `export_presets.cfg` (writes to `builds/`); install the 4.8 export
+  templates from the editor first (Editor > Manage Export Templates).
+- GDScript gotcha hit here: a multi-line lambda can't be followed by more arguments in the same call. Assign it to
+  a local first (`var cb := func(): ...`), then pass `cb`.
+
+## History (short)
+
+- Before v8: a "realistic sim" version (git tag `realistic-sim`), too stressful, replaced.
+- v8 (2026-10-05): readable 1280x720 layout, tap to pick up / place, glow + arrow guidance, the visible line,
+  clock pacing, the human-pace bot.
+- v8.1 (2026-10-06): promises inside open hours, the four computer apps, real emails.
+- Multitasking + packages (2026-10-06): waits don't hold you, quick chores, packages only from the truck.
+- Products (2026-10-07): business cards (card machine), large format (wide-format printer, trim and roll).
+- v9 (2026-10-08): coworkers (schedule, agent, shared machines, the coworker's register on screen), personalities and
+  hooks, MC thoughts, customer traits.
+- v9.1 (2026-10-09): names for Corinne and Jules, fair lateness, the coworker's line and breaks, paged notes, unique
+  names + order numbers, ready orders come to you, walk-in holds; passing work tried and removed.
+- 2026-12: direction changed to a pure game in an engine; backend dropped; docs rewritten as this handoff.
+- 2026-12-19: Godot 4.8 prototype (top-down, walkable shop) in `godot/`; TS client, server and old specs moved to
+  `legacy/` to be deleted later. Screenshots in `playtest/godot-v1/`.

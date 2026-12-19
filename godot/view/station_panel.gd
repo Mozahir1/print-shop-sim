@@ -1,0 +1,678 @@
+class_name StationPanel
+extends PanelContainer
+## What you see when you step up to a station: its status, the hands-on part of the step you're on (tap, hold,
+## pick, keypad, form), the Do / Don't choices, and anything else you could do there. One panel at a time.
+## The sim decides what's possible (offers, can_start); this only collects what you did and calls main.act().
+
+const HOLD_SECONDS := 0.8
+
+var main: Node
+var station := ""
+var sig := ""
+var status_label: Label
+var progress: ProgressBar
+var body: VBoxContainer
+var holding: Dictionary = {}  # {bar, req, t}
+var turn_away_armed := false
+var reading: Variant = null  # a message open on the computer
+
+
+func _ready() -> void:
+	custom_minimum_size = Vector2(640, 0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.11, 0.13, 0.16, 0.97)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(18)
+	sb.border_color = Color("#ffca28")
+	sb.set_border_width_all(2)
+	add_theme_stylebox_override("panel", sb)
+	visible = false
+
+
+func open(st: String) -> void:
+	station = st
+	sig = ""
+	reading = null
+	turn_away_armed = false
+	visible = true
+	_rebuild()
+
+
+func close() -> void:
+	visible = false
+	station = ""
+	holding = {}
+
+
+func _process(dt: float) -> void:
+	if not visible:
+		return
+	var s: Sim = main.sim
+	if s == null:
+		return
+	var now := _signature(s)
+	if now != sig:
+		_rebuild()
+	if status_label:
+		status_label.text = _status(s)
+	if progress and s.task != null:
+		progress.value = 100.0 * s.task.elapsed / maxf(0.01, s.task.duration)
+	if not holding.is_empty():
+		holding.t += dt
+		holding.bar.value = 100.0 * holding.t / HOLD_SECONDS
+		if holding.t >= HOLD_SECONDS:
+			var req: Dictionary = holding.req
+			holding = {}
+			main.act(req)
+
+
+func _signature(s: Sim) -> String:
+	var parts := [station, s.task.type if s.task != null else "", reading != null]
+	var step := s.current_step()
+	parts.append(step.get("type", ""))
+	parts.append(str(s.workflow.get("customer_id", -1)) + "/" + str(s.workflow.get("job_id", -1)) if s.workflow != null else "")
+	for o in s.offers(station):
+		parts.append(o.label + str(o.get("why", "")))
+	if station == "computer":
+		parts.append(s.messages.size())
+	if station == "door":
+		parts.append(s.closed)
+	return str(parts)
+
+
+# ---------------------------------------------------------------------------------------------------
+# building blocks
+# ---------------------------------------------------------------------------------------------------
+
+func _label(text: String, size := 18, color := Color("#eceff1"), wrap := true) -> Label:
+	var l := Label.new()
+	l.text = text
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(600, 0)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+func _button(text: String, cb: Callable, kind := "do", enabled := true) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 46)
+	b.disabled = not enabled
+	b.add_theme_font_size_override("font_size", 18)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = {"do": Color("#2e7d32"), "dont": Color("#8d4b1f"), "ignore": Color("#455a64"), "plain": Color("#37474f")}.get(kind, Color("#37474f"))
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(8)
+	b.add_theme_stylebox_override("normal", sb)
+	var hov := sb.duplicate()
+	hov.bg_color = sb.bg_color.lightened(0.15)
+	b.add_theme_stylebox_override("hover", hov)
+	b.add_theme_stylebox_override("pressed", hov)
+	var dis := sb.duplicate()
+	dis.bg_color = Color(0.25, 0.25, 0.25)
+	b.add_theme_stylebox_override("disabled", dis)
+	b.pressed.connect(cb)
+	return b
+
+
+func _act_button(text: String, req: Dictionary, kind := "do") -> Button:
+	return _button(text, func(): main.act(req), kind)
+
+
+func _row() -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	return h
+
+
+func _grow(c: Control) -> Control:
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return c
+
+
+func _option(items: Array, labels: Array, selected: Variant) -> OptionButton:
+	var o := OptionButton.new()
+	o.add_theme_font_size_override("font_size", 18)
+	for i in items.size():
+		o.add_item(labels[i], i)
+	var at := items.find(selected)
+	o.select(maxi(0, at))
+	o.custom_minimum_size = Vector2(220, 40)
+	return o
+
+
+func _spin(lo: int, hi: int, value: int) -> SpinBox:
+	var sp := SpinBox.new()
+	sp.min_value = lo
+	sp.max_value = hi
+	sp.value = value
+	sp.custom_minimum_size = Vector2(220, 40)
+	sp.get_line_edit().add_theme_font_size_override("font_size", 18)
+	return sp
+
+
+# ---------------------------------------------------------------------------------------------------
+# the panel
+# ---------------------------------------------------------------------------------------------------
+
+func _rebuild() -> void:
+	var s: Sim = main.sim
+	sig = _signature(s)
+	holding = {}
+	for ch in get_children():
+		ch.queue_free()
+	progress = null
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	add_child(v)
+	var head := _row()
+	head.add_child(_grow(_label(Sim.STATION_LABEL.get(station, "Door"), 24, Color("#ffca28"), false)))
+	head.add_child(_button("Close (Esc)", func(): main.close_panel(), "plain"))
+	v.add_child(head)
+	status_label = _label(_status(s), 16, Color("#b0bec5"))
+	v.add_child(status_label)
+	body = VBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	v.add_child(body)
+	# Busy: just the progress.
+	if s.task != null:
+		body.add_child(_label("%s..." % str(s.task.doing).capitalize(), 20))
+		progress = ProgressBar.new()
+		progress.custom_minimum_size = Vector2(0, 26)
+		progress.show_percentage = false
+		body.add_child(progress)
+		return
+	var step := s.current_step()
+	var here: bool = not step.is_empty() and step.station == station
+	if here:
+		_build_step(s, step)
+	elif not step.is_empty():
+		body.add_child(_label("You're in the middle of something: %s." % s.workflow_label().to_lower(), 17, Color("#ffcc80")))
+		body.add_child(_button("Go: %s (%s)" % [step.hint, Sim.STATION_LABEL[step.station]], func(): main.go_to(step.station), "plain"))
+	if station == "computer":
+		_inbox(s)
+	if station == "door":
+		if s.closed:
+			body.add_child(_label("It's after 5:00. You can go home.", 18))
+			var undone := s.left_undone()
+			if not undone.is_empty():
+				body.add_child(_label("Still undone: " + ", ".join(undone), 16, Color("#ffab91")))
+			body.add_child(_button("Go home", func(): main.act({"type": "go_home"}), "do"))
+		else:
+			body.add_child(_label("The door's open until 5:00 PM.", 18))
+	var others: Array = []
+	for o in s.offers(station):
+		if not o.get("step", false):
+			others.append(o)
+	if not others.is_empty():
+		if here:
+			body.add_child(HSeparator.new())
+		for o in others:
+			var b := _act_button(o.label, o.req, "dont" if o.get("dont", false) else "do")
+			if o.has("why"):
+				b.disabled = true
+				b.tooltip_text = o.why
+			body.add_child(b)
+			if o.has("why"):
+				body.add_child(_label(o.why, 14, Color("#90a4ae")))
+	if not here and others.is_empty() and station != "computer" and station != "door":
+		body.add_child(_label("Nothing to do here right now.", 18, Color("#90a4ae")))
+
+
+func _status(s: Sim) -> String:
+	match station:
+		"printer":
+			var p := s.printer
+			var line := "Printer: "
+			match p.status:
+				"jammed":
+					line += "JAMMED"
+				"tray_empty":
+					line += "out of paper"
+				"printing":
+					var j: Variant = s.job(p.current)
+					line += "printing order #%d (%d of %d sheets)" % [j.id, int(j.sheets_printed), j.sheets] if j != null else "printing"
+				_:
+					line += "idle"
+			line += ". Waiting: %d." % p.queue.size()
+			var cm: Dictionary = s.machines.cards
+			line += "\nCard machine: " + ("making #%d, %d min left" % [cm.current, ceili(cm.left)] if cm.current != -1 else "idle")
+			return line
+		"finishing":
+			var wm: Dictionary = s.machines.wide
+			return "Wide-format printer: " + ("printing #%d, %d min left" % [wm.current, ceili(wm.left)] if wm.current != -1 else "idle")
+		"shipping":
+			var t := s.truck
+			var binned := s._binned().size()
+			var line := "Outbound bin: %d. " % binned
+			match t.status:
+				"coming":
+					line += "Truck due about %s." % Lines.clock(t.arrives_at)
+				"waiting":
+					line += "The truck's here (leaves about %s)." % Lines.clock(t.leaves_at)
+				_:
+					line += "The truck's been."
+			return line
+		"shelf":
+			var bags := 0
+			for j in s.jobs:
+				if j.status == "bagged":
+					bags += 1
+			return "Bags waiting: %d. Packages: %d of %d slots." % [bags, s._shelf_count(), Cfg.SHIPPING.shelf_max]
+		"computer":
+			var unread := 0
+			for m in s.messages:
+				if not m.read:
+					unread += 1
+			var line := "Inbox: %d unread." % unread
+			if s.card_reader != "ok":
+				line += " Card reader: %s." % ("down" if s.card_reader == "down" else "restarting")
+			if s.wifi.down:
+				line += " Wi-Fi: %s." % ("restarting" if s.wifi.restarting else "down")
+			return line
+		"counter":
+			var line := "In line: %d." % s.line().size()
+			if s.card_reader != "ok":
+				line += " Card reader: %s." % s.card_reader
+			return line
+		"self_serve":
+			var n := 0
+			for c in s.customers:
+				if c.state == "self_serve":
+					n += 1
+			return "Copier: %s. Copying now: %d." % ["broken" if s.copier.status == "broken" else "working", n]
+	return ""
+
+
+# ---------------------------------------------------------------------------------------------------
+# hands-on parts, by step
+# ---------------------------------------------------------------------------------------------------
+
+func _build_step(s: Sim, step: Dictionary) -> void:
+	var req := s._req_for(step)
+	body.add_child(_label(step.hint, 20, Color("#ffffff")))
+	match step.type:
+		"talk":
+			body.add_child(_button("Hear them out", func(): main.open_dialogue(), "do"))
+		"respond":
+			_respond(s, req)
+		"enter_order":
+			_order_form(s, req)
+		"fetch_bag", "find_package":
+			_pick(s, req, step.type == "find_package")
+		"ring_up", "manual_ring_up":
+			_register(s, req, step)
+		"label":
+			_label_form(s, req)
+		"pack":
+			_pack(s, req)
+		"clear_jam":
+			_taps(req, 3, "Pull out a jammed sheet")
+		"load_paper":
+			_sequence(req, ["Pick up a ream of paper", "Put it in the tray"])
+		"finish", "trim", "roll", "tape", "fix_copier", "fix_card_reader", "restart_router":
+			_hold(req, {"finish": "Hold to " + step.hint.to_lower(), "trim": "Hold the cutter on the print", "roll": "Hold to roll it up", "tape": "Hold the tape gun across the flaps", "fix_copier": "Hold to fix the copier", "fix_card_reader": "Hold the reader's reset button", "restart_router": "Hold the router's power button"}[step.type])
+		"collect":
+			body.add_child(_act_button("Pick up the stack (#%d)" % req.get("job_id", 0), req))
+		"bag":
+			var j: Variant = s.job(req.get("job_id", -1))
+			var who: String = s.cust(j.customer_id).name if j != null and s.cust(j.customer_id) != null else ""
+			body.add_child(_act_button("Bag it, tag it \"%s #%d\", shelve it" % [who, req.get("job_id", 0)], req))
+		"reprint":
+			body.add_child(_label("The copies came out smudged.", 17, Color("#ffcc80")))
+			body.add_child(_act_button("Reprint it", req))
+		"weigh":
+			body.add_child(_act_button("Put it on the scale", req))
+		_:
+			body.add_child(_act_button(step.hint, req))
+	for alt in step.alts:
+		var r := req.duplicate()
+		r.type = alt
+		var dont: bool = alt in ["skip_finish", "use_anyway", "tape_shut", "out_of_order_sign"]
+		var text: String = s.step_def(alt).get("hint", alt)
+		match alt:
+			"skip_finish":
+				text = "Skip it (Don't)"
+			"use_anyway":
+				text = "Use it anyway (Don't)"
+			"tape_shut":
+				text = "Just tape it shut, no packing paper (Don't)"
+			"out_of_order_sign":
+				text = "Tape up an out of order sign (Don't)"
+		body.add_child(_act_button(text, r, "dont" if dont else "do"))
+
+
+func _hold(req: Dictionary, text: String) -> void:
+	var b := _button(text, func(): pass, "do")
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 14)
+	b.button_down.connect(func(): holding = {"bar": bar, "req": req, "t": 0.0})
+	b.button_up.connect(func():
+		if not holding.is_empty():
+			holding = {})
+	body.add_child(b)
+	body.add_child(bar)
+	body.add_child(_label("Letting go just pauses it.", 14, Color("#90a4ae")))
+
+
+func _taps(req: Dictionary, n: int, text: String) -> void:
+	var row := _row()
+	var left := [n]
+	for i in n:
+		var b := _button("%s %d" % [text, i + 1], func(): pass, "do")
+		b.pressed.connect(func():
+			b.disabled = true
+			left[0] -= 1
+			if left[0] == 0:
+				main.act(req))
+		row.add_child(_grow(b))
+	body.add_child(row)
+
+
+func _sequence(req: Dictionary, texts: Array) -> void:
+	var buttons: Array = []
+	for i in texts.size():
+		var b := _button(texts[i], func(): pass, "do", i == 0)
+		buttons.append(b)
+		body.add_child(b)
+	for i in buttons.size():
+		var b: Button = buttons[i]
+		b.pressed.connect(func():
+			b.disabled = true
+			if i + 1 < buttons.size():
+				buttons[i + 1].disabled = false
+			else:
+				main.act(req))
+
+
+func _transcript(s: Sim, c: Variant) -> void:
+	if c == null:
+		return
+	var lines := s.request_lines(c)
+	var t := "They said: " + " ".join(lines)
+	body.add_child(_label(t, 16, Color("#b3e5fc")))
+
+
+func _respond(s: Sim, req: Dictionary) -> void:
+	var c: Dictionary = s.cust(req.customer_id)
+	var q := s.quote_for(c)
+	var scene := s.scene_of(c)
+	var head: String = c.name
+	if c.trait != null:
+		head += " (%s)" % c.trait
+	head += "  ·  " + {"fine": "patient", "annoyed": "annoyed", "angry": "angry"}.get(c.stage, "")
+	body.add_child(_label(head, 17, Color("#ffe082")))
+	_transcript(s, c)
+	var info: Array = []
+	var choices: Array = []  # [text, choice, kind]
+	if scene == "missing_order":
+		var j: Dictionary = s.job(c.job_id)
+		info.append("Order #%d isn't ready. It's %s." % [j.id, {"new": "not entered", "unread": "still in the inbox", "entered": "not sent", "queued": "waiting to print", "printing": "printing", "printed": "printed, not collected", "collected": "not finished", "finished": "not bagged"}.get(j.status, j.status)])
+		choices = [["Rush it now while they wait", "rush", "do"], ["Apologize and refund", "turn_away", "dont"]]
+	elif Sim.is_print_kind(c.kind):
+		var st: Dictionary = q.standard
+		var fee := " (printing %s + service fee %s)" % [Lines.money(st.print), Lines.money(st.fee)] if st.fee > 0 else ""
+		info.append("Full service: %s%s" % [Lines.money(st.total), fee])
+		if q.tomorrow:
+			info.append("Ready: tomorrow morning, by %s" % Lines.clock(q.morning_at))
+		else:
+			info.append("Ready by %s on %s" % [Lines.clock(q.standard_ready_at), Orders.MACHINE_LABEL[Orders.machine_for(c.spec)]])
+		info.append("They need it: " + ("by " + Lines.clock(c.need_by) if c.need_by != null else "tomorrow is fine"))
+		info.append("Your time: about %d min (the machine runs on its own for %d)" % [q.your_minutes, q.print_minutes])
+		choices.append(["Take it  %s" % Lines.money(st.total), "take", "do"])
+		if q.rush != null:
+			info.append("Rush: %s, ready by %s" % [Lines.money(q.rush.total), Lines.clock(q.rush_ready_at)])
+			choices.append(["Rush it  %s" % Lines.money(q.rush.total), "rush", "do"])
+		if q.self_serve_cents != null:
+			info.append("Self-serve: %s (they make it themselves)" % Lines.money(q.self_serve_cents))
+			choices.append(["Send to self-serve", "self_serve", "do"])
+		elif q.self_serve_blocker != "":
+			info.append("No self-serve: " + q.self_serve_blocker)
+		if not q.doable:
+			info.append("It can't be ready in time.")
+		if q.behind != null:
+			info.append("You're behind on order #%d." % q.behind.id)
+		choices.append(["Turn away", "turn_away", "dont"])
+	else:
+		var do_text: String = {
+			"ship": "Ship it", "dropoff": "Take the drop-off", "package_pickup": "Get their package",
+			"order_pickup": "Get their order", "self_serve_help": "Help them", "complaint": "Make it right",
+		}.get(c.kind, "Help them")
+		if c.kind == "ship":
+			var sq: Dictionary = q.ship
+			info.append("Postage %s + packing %s = %s. The store keeps %s." % [Lines.money(sq.postage), Lines.money(sq.packing), Lines.money(sq.total), Lines.money(sq.store)])
+		choices = [[do_text, "take", "do"], ["Turn away", "turn_away", "dont"]]
+	for line in info:
+		body.add_child(_label(line, 16))
+	var row := _row()
+	for ch in choices:
+		var r := req.duplicate()
+		r.choice = ch[1]
+		if ch[1] == "turn_away" and not main.turned_away_once:
+			var b := _button(ch[0], func(): pass, ch[2])
+			b.pressed.connect(func():
+				if turn_away_armed:
+					main.turned_away_once = true
+					main.act(r)
+				else:
+					turn_away_armed = true
+					b.text = "Really turn them away?")
+			row.add_child(_grow(b))
+		else:
+			row.add_child(_grow(_act_button(ch[0], r, ch[2])))
+	var ig := req.duplicate()
+	ig.choice = "ignore"
+	row.add_child(_grow(_act_button("Ignore", ig, "ignore")))
+	body.add_child(row)
+	body.add_child(_button("What was that?", func(): main.ask_again(), "plain"))
+
+
+func _order_form(s: Sim, req: Dictionary) -> void:
+	var j: Dictionary = s.job(req.job_id)
+	var c: Variant = s.cust(j.customer_id)
+	var prefill: bool = j.channel == "web"
+	if prefill:
+		body.add_child(_label("Web order: the form's filled in from the website.", 16, Color("#b3e5fc")))
+	else:
+		_transcript(s, c)
+	var spec: Dictionary = j.asked if prefill else {"copies": 1, "color": "bw", "duplex": false, "media": "letter", "finishing": "none"}
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 8)
+	var copies := _spin(1, 5000, spec.copies)
+	var color := _option(["bw", "color"], ["B&W", "Color"], spec.color)
+	var sides := _option([false, true], ["Single-sided", "Double-sided"], spec.duplex)
+	var media_labels: Array = []
+	for m in Orders.MEDIA:
+		media_labels.append(Orders.MEDIA_LABEL[m])
+	var media := _option(Orders.MEDIA, media_labels, spec.media)
+	var fin_labels: Array = []
+	for f in Orders.FINISHINGS:
+		fin_labels.append(Orders.FINISHING_LABEL[f])
+	var finishing := _option(Orders.FINISHINGS, fin_labels, spec.finishing)
+	for pair in [["Copies", copies], ["Color", color], ["Sides", sides], ["Paper", media], ["Finishing", finishing]]:
+		grid.add_child(_label(pair[0], 18, Color("#eceff1"), false))
+		grid.add_child(pair[1])
+	body.add_child(grid)
+	body.add_child(_label("Pages per copy: %d (from their file)" % j.asked.originals, 15, Color("#90a4ae")))
+	var submit := func():
+		var r := req.duplicate()
+		r.entry = {
+			"copies": int(copies.value), "color": ["bw", "color"][color.selected], "duplex": sides.selected == 1,
+			"media": Orders.MEDIA[media.selected], "finishing": Orders.FINISHINGS[finishing.selected],
+		}
+		main.act(r)
+	body.add_child(_button("Enter the order", submit, "do"))
+
+
+func _pick(s: Sim, req: Dictionary, packages: bool) -> void:
+	var c: Dictionary = s.cust(req.customer_id)
+	body.add_child(_label("%s is here for %s." % [c.name, ("package #%d" % c.package_id) if packages else ("order #%d" % c.job_id)], 17))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	var any := false
+	if packages:
+		for p in s.packages:
+			if p.kind == "held" and p.status == "held":
+				any = true
+				var r := req.duplicate()
+				r.fetch = p.id
+				grid.add_child(_grow(_act_button("Box: %s #%d" % [p.to, p.id], r, "plain")))
+	else:
+		for j in s.jobs:
+			if j.status == "bagged":
+				any = true
+				var owner: Variant = s.cust(j.customer_id)
+				var r := req.duplicate()
+				r.fetch = j.id
+				grid.add_child(_grow(_act_button("Bag: %s #%d" % [owner.name if owner != null else "?", j.id], r, "plain")))
+	body.add_child(grid)
+	if not any:
+		body.add_child(_label("The shelf's empty.", 16, Color("#ffab91")))
+
+
+func _keypad(on_enter: Callable) -> LineEdit:
+	var le := LineEdit.new()
+	le.placeholder_text = "0.00"
+	le.custom_minimum_size = Vector2(200, 44)
+	le.add_theme_font_size_override("font_size", 22)
+	body.add_child(le)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	for k in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "<"]:
+		var press := func():
+			if k == "<":
+				le.text = le.text.left(le.text.length() - 1)
+			else:
+				le.text += k
+		var b := _button(k, press, "plain")
+		b.custom_minimum_size = Vector2(64, 44)
+		grid.add_child(b)
+	body.add_child(grid)
+	le.text_submitted.connect(func(_t): on_enter.call(le.text))
+	body.add_child(_button("Enter", func(): on_enter.call(le.text), "do"))
+	le.call_deferred("grab_focus")
+	return le
+
+
+static func cents_of(text: String) -> int:
+	var t := text.strip_edges().replace("$", "").replace(",", "")
+	if t == "":
+		return 0
+	return roundi(t.to_float() * 100.0)
+
+
+func _register(s: Sim, req: Dictionary, step: Dictionary) -> void:
+	var c: Dictionary = s.cust(req.customer_id)
+	var due := s.amount_due()
+	var what := "Order #%d" % req.job_id if req.has("job_id") and req.job_id != -1 else "Shipping"
+	body.add_child(_label("%s: %s" % [what, Lines.money(due)], 22, Color("#c5e1a5")))
+	if c.pays == "card":
+		if step.type == "manual_ring_up":
+			body.add_child(_label("Write the card number down, then type the total.", 16))
+		else:
+			body.add_child(_label("They're paying by card. Type the total:", 17))
+		_keypad(func(text):
+			var r := req.duplicate()
+			r.amount = cents_of(text)
+			main.act(r))
+	else:
+		var given := Sim.cash_given(due)
+		body.add_child(_label("They hand you %s. Count out the change:" % Lines.money(given), 17))
+		_keypad(func(text):
+			var r := req.duplicate()
+			r.change = cents_of(text)
+			main.act(r))
+
+
+func _label_form(s: Sim, req: Dictionary) -> void:
+	var p: Dictionary = s.pkg(req.package_id)
+	var c: Variant = s.cust(req.customer_id)
+	body.add_child(_label("The scale reads %d lb." % p.weight, 18, Color("#c5e1a5")))
+	if c != null:
+		_transcript(s, c)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	var weight := _spin(0, 200, 0)
+	var service := _option(Orders.SERVICES, [Orders.SERVICE_LABEL.ground, Orders.SERVICE_LABEL.two_day, Orders.SERVICE_LABEL.overnight], "ground")
+	grid.add_child(_label("Weight (lb)", 18, Color("#eceff1"), false))
+	grid.add_child(weight)
+	grid.add_child(_label("Service", 18, Color("#eceff1"), false))
+	grid.add_child(service)
+	body.add_child(grid)
+	var submit := func():
+		var r := req.duplicate()
+		r.label = {"weight": int(weight.value), "service": Orders.SERVICES[service.selected]}
+		main.act(r)
+	body.add_child(_button("Print the label", submit, "do"))
+
+
+func _pack(s: Sim, req: Dictionary) -> void:
+	var p: Dictionary = s.pkg(req.package_id)
+	var size: String = {"small": "a shoebox", "medium": "a microwave", "large": "a suitcase"}[Orders.box_for(p.weight)]
+	body.add_child(_label("It's about the size of %s. Pick a box it fits in." % size, 17))
+	var need := Orders.BOXES.find(Orders.box_for(p.weight))
+	var row := _row()
+	var note := _label("", 16, Color("#ffab91"))
+	var paper_row := _row()
+	for i in Orders.BOXES.size():
+		var box: String = Orders.BOXES[i]
+		var pick_box := func():
+			if i < need:
+				note.text = "It doesn't fit. Try a bigger one."
+				return
+			note.text = "Now tap in the packing paper."
+			for ch in paper_row.get_children():
+				ch.queue_free()
+			var r := req.duplicate()
+			r.box = box
+			var left := [3]
+			for k in 3:
+				var b := _button("Packing paper", func(): pass, "do")
+				b.pressed.connect(func():
+					b.disabled = true
+					left[0] -= 1
+					if left[0] == 0:
+						main.act(r))
+				paper_row.add_child(_grow(b))
+		row.add_child(_grow(_button(box.capitalize() + " box", pick_box, "plain")))
+	body.add_child(row)
+	body.add_child(note)
+	body.add_child(paper_row)
+
+
+func _inbox(s: Sim) -> void:
+	body.add_child(HSeparator.new())
+	body.add_child(_label("Email", 20, Color("#ffca28")))
+	if reading != null:
+		body.add_child(_label("From %s: %s" % [reading.from, reading.subject], 17, Color("#ffe082")))
+		body.add_child(_label(reading.body, 16))
+		var back := func():
+			reading = null
+			sig = ""
+		body.add_child(_button("Back to the inbox", back, "plain"))
+		return
+	var shown := 0
+	for i in range(s.messages.size() - 1, -1, -1):
+		var m: Dictionary = s.messages[i]
+		if shown >= 6:
+			break
+		shown += 1
+		var text := "%s%s: %s" % ["" if m.read else "NEW  ", m.from, m.subject]
+		if m.kind == "web_order":
+			body.add_child(_label(text + ("" if m.read else "  (open it above)"), 15))
+		else:
+			var open_it := func():
+				m.read = true
+				reading = m
+				sig = ""
+			body.add_child(_button(text, open_it, "plain"))
+	if shown == 0:
+		body.add_child(_label("Nothing in the inbox.", 16, Color("#90a4ae")))

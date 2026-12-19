@@ -5,3 +5,7 @@ target/
 .vscode/
 *.log
 .DS_Store
+
+# Godot
+godot/.godot/
+builds/

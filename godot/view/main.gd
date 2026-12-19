@@ -1,0 +1,673 @@
+extends Node2D
+## The controller: owns the game and today's sim, runs the clock, and builds the screen (top bar, the shop,
+## the right rail of sticky notes, the dialogue box, the station panel, and the between-day screens).
+##
+## Screen regions are fixed so nothing overlaps: top bar y 0-64, the shop x 0-980, the right rail x 980-1280.
+## Controls: click or tap to walk (click a station to walk up to it), WASD / arrows to walk, E or Enter to use the
+## station you're at, Space to pause, 1-3 for speed, Esc to step back, G to go home after 5, backtick for dev.
+
+const RAIL_X := 980.0
+
+var game: Game
+var sim: Sim
+var world: World
+var ui: Control
+var panel: StationPanel
+var panel_station := ""
+var speed_i := 0
+var paused := false
+var screen := "title"
+var turned_away_once := false
+var dialogue: Dictionary = {}
+var dev := false
+var notes_page := 0
+var notes_sig := ""
+
+var lbl_clock: Label
+var lbl_mood: Label
+var lbl_sales: Label
+var lbl_doing: Label
+var btn_next: Button
+var btn_home: Button
+var speed_buttons: Array = []
+var rail_notes: VBoxContainer
+var lbl_thought: Label
+var lbl_log: Label
+var toasts: VBoxContainer
+var dlg: PanelContainer
+var dlg_name: Label
+var dlg_text: Label
+var overlay: Control
+var dev_label: Label
+
+
+func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color("#263238"))
+	world = World.new()
+	world.main = self
+	add_child(world)
+	world.arrived.connect(func(st): open_panel(st))
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	ui = Control.new()
+	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var theme := Theme.new()
+	theme.default_font_size = 18
+	ui.theme = theme
+	layer.add_child(ui)
+	_build_top_bar()
+	_build_rail()
+	toasts = VBoxContainer.new()
+	toasts.position = Vector2(450, 458)
+	toasts.custom_minimum_size = Vector2(370, 0)
+	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(toasts)
+	panel = StationPanel.new()
+	panel.main = self
+	panel.position = Vector2(170, 92)
+	ui.add_child(panel)
+	_build_dialogue()
+	dev_label = _label("", 14, Color("#ffeb3b"))
+	dev_label.position = Vector2(16, 600)
+	dev_label.visible = false
+	ui.add_child(dev_label)
+	_show_title()
+
+
+# =====================================================================================================
+# building the screen
+# =====================================================================================================
+
+func _label(text: String, size := 18, color := Color("#eceff1")) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _box(color: Color, radius := 0) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.set_corner_radius_all(radius)
+	sb.set_content_margin_all(10)
+	return sb
+
+
+func _button(text: String, cb: Callable, color := Color("#37474f")) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_stylebox_override("normal", _box(color, 6))
+	b.add_theme_stylebox_override("hover", _box(color.lightened(0.15), 6))
+	b.add_theme_stylebox_override("pressed", _box(color.lightened(0.25), 6))
+	b.add_theme_stylebox_override("disabled", _box(Color(0.25, 0.25, 0.25), 6))
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(cb)
+	return b
+
+
+func _build_top_bar() -> void:
+	var bar := Panel.new()
+	bar.add_theme_stylebox_override("panel", _box(Color("#102027")))
+	bar.position = Vector2.ZERO
+	bar.size = Vector2(1280, 64)
+	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.custom_minimum_size = Vector2(0, 64)
+	ui.add_child(bar)
+	lbl_clock = _label("", 22, Color("#ffffff"))
+	lbl_clock.position = Vector2(14, 4)
+	bar.add_child(lbl_clock)
+	lbl_mood = _label("", 18)
+	lbl_mood.position = Vector2(330, 8)
+	bar.add_child(lbl_mood)
+	lbl_sales = _label("", 18, Color("#c5e1a5"))
+	lbl_sales.position = Vector2(530, 8)
+	bar.add_child(lbl_sales)
+	lbl_doing = _label("", 15, Color("#b0bec5"))
+	lbl_doing.position = Vector2(14, 38)
+	bar.add_child(lbl_doing)
+	var go_next := func():
+		var sug: Dictionary = sim.suggested() if sim != null else {}
+		if not sug.is_empty() and World.STATIONS.has(sug.station):
+			go_to(sug.station)
+	btn_next = _button("", go_next, Color("#5d4b00"))
+	btn_next.position = Vector2(560, 34)
+	btn_next.add_theme_font_size_override("font_size", 15)
+	btn_next.add_theme_color_override("font_color", Color("#ffca28"))
+	bar.add_child(btn_next)
+	var x := 900.0
+	for i in 4:
+		var text: String = ["Pause", "1x", "2x", "4x"][i]
+		var set_speed := func():
+			if i == 0:
+				paused = not paused
+			else:
+				speed_i = i - 1
+				paused = false
+		var b := _button(text, set_speed)
+		b.position = Vector2(x, 4)
+		b.custom_minimum_size = Vector2(60 if i == 0 else 44, 28)
+		b.add_theme_font_size_override("font_size", 14)
+		bar.add_child(b)
+		speed_buttons.append(b)
+		x += 66 if i == 0 else 50
+	btn_home = _button("Go home", func(): act({"type": "go_home"}), Color("#2e7d32"))
+	btn_home.position = Vector2(1120, 34)
+	btn_home.add_theme_font_size_override("font_size", 14)
+	btn_home.visible = false
+	bar.add_child(btn_home)
+
+
+func _build_rail() -> void:
+	var rail := Panel.new()
+	rail.add_theme_stylebox_override("panel", _box(Color("#1c262b")))
+	rail.position = Vector2(RAIL_X, 64)
+	rail.size = Vector2(300, 656)
+	rail.mouse_filter = Control.MOUSE_FILTER_STOP
+	ui.add_child(rail)
+	var v := VBoxContainer.new()
+	v.position = Vector2(10, 8)
+	v.custom_minimum_size = Vector2(280, 0)
+	v.size = Vector2(280, 640)
+	v.add_theme_constant_override("separation", 6)
+	rail.add_child(v)
+	v.add_child(_label("Sticky notes", 18, Color("#ffca28")))
+	rail_notes = VBoxContainer.new()
+	rail_notes.add_theme_constant_override("separation", 6)
+	v.add_child(rail_notes)
+	v.add_child(HSeparator.new())
+	lbl_thought = _label("", 15, Color("#cfd8dc"))
+	lbl_thought.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_thought.custom_minimum_size = Vector2(280, 0)
+	v.add_child(lbl_thought)
+	v.add_child(HSeparator.new())
+	lbl_log = _label("", 13, Color("#90a4ae"))
+	lbl_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_log.custom_minimum_size = Vector2(280, 0)
+	v.add_child(lbl_log)
+
+
+func _build_dialogue() -> void:
+	dlg = PanelContainer.new()
+	dlg.add_theme_stylebox_override("panel", _box(Color(0.06, 0.08, 0.1, 0.96), 10))
+	dlg.position = Vector2(20, 556)
+	dlg.custom_minimum_size = Vector2(940, 150)
+	dlg.size = Vector2(940, 150)
+	dlg.visible = false
+	dlg.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			advance_dialogue())
+	var v := VBoxContainer.new()
+	dlg.add_child(v)
+	dlg_name = _label("", 20, Color("#ffca28"))
+	v.add_child(dlg_name)
+	dlg_text = _label("", 22)
+	dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dlg_text.custom_minimum_size = Vector2(900, 60)
+	v.add_child(dlg_text)
+	v.add_child(_label("Click, Space or Enter for more.  The clock stops while they talk.", 14, Color("#90a4ae")))
+	ui.add_child(dlg)
+
+
+# =====================================================================================================
+# screens between days
+# =====================================================================================================
+
+func _clear_overlay() -> void:
+	if overlay:
+		overlay.queue_free()
+		overlay = null
+
+
+func _overlay(lines: Array, buttons: Array) -> void:
+	_clear_overlay()
+	close_panel()
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.75)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(dim)
+	overlay = dim
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _box(Color("#1c262b"), 12))
+	p.position = Vector2(240, 70)
+	p.custom_minimum_size = Vector2(800, 0)
+	dim.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	for l in lines:
+		var lab := _label(l[0], l[1], l[2] if l.size() > 2 else Color("#eceff1"))
+		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lab.custom_minimum_size = Vector2(770, 0)
+		v.add_child(lab)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	for b in buttons:
+		var btn := _button(b[0], b[1], Color("#2e7d32"))
+		btn.custom_minimum_size = Vector2(220, 52)
+		btn.add_theme_font_size_override("font_size", 20)
+		row.add_child(btn)
+	v.add_child(row)
+
+
+func _show_title() -> void:
+	screen = "title"
+	sim = null
+	var saved := Game.load_saved()
+	var buttons: Array = [["New game", func(): _new_game()]]
+	if saved != null and not saved.fired:
+		var resume := func():
+			game = saved
+			_start_day()
+		buttons.push_front(["Continue (day %d)" % saved.day, resume])
+	_overlay([
+		["Print Shop Sim", 40, Color("#ffca28")],
+		["You work the counter of a print and ship shop. Customers come in. You decide what to do about them, do the work by hand, and the day ends. Then another one starts.", 19],
+		["Every choice is Do, Don't, or Ignore. Doing it well earns nothing much. Cutting corners and ignoring people adds up until you're fired.", 17, Color("#b0bec5")],
+		["Walk: click or tap the floor, or WASD / arrows.  Use a station: click it, or stand at it and press E.  The glowing station with the arrow is what to do next.", 16, Color("#90a4ae")],
+		["Space pauses. 1, 2, 3 set the speed. Esc steps back.", 16, Color("#90a4ae")],
+	], buttons)
+
+
+func _new_game() -> void:
+	game = Game.create(int(Time.get_unix_time_from_system()) % 100000)
+	turned_away_once = false
+	_start_day()
+
+
+func _start_day() -> void:
+	sim = game.start_day()
+	world.vis.clear()
+	world.player = Vector2(340, 300)
+	world.stop()
+	notes_sig = ""
+	screen = "day_start"
+	var unread := 0
+	for m in sim.messages:
+		if not m.read:
+			unread += 1
+	var lines: Array = [
+		["Day %d" % sim.day, 36, Color("#ffca28")],
+		["9:00 AM. The manager seems %s." % Sim.manager_mood(sim.manager.heat), 20],
+	]
+	if game.write_ups > 0:
+		lines.append(["Write-ups so far: %d of %d." % [game.write_ups, Cfg.HEAT.write_ups_to_fire], 18, Color("#ffab91")])
+	if unread > 0:
+		lines.append(["%s waiting on the computer." % Lines.plural(unread, "email"), 18])
+	if sim.thought != null:
+		lines.append(["\"%s\"" % sim.thought.text, 18, Color("#cfd8dc")])
+	var open_shop := func():
+		_clear_overlay()
+		screen = "play"
+	_overlay(lines, [["Open the shop", open_shop]])
+
+
+func _end_day() -> void:
+	close_panel()
+	_hide_dialogue()
+	var result := game.end_day(sim)
+	var r := Game.report(sim, result)
+	if game.fired:
+		Game.clear_save()
+	else:
+		game.save()
+	screen = "report"
+	var lines: Array = [
+		["End of day %d" % r.day, 34, Color("#ffca28")],
+		["Served %d   Sales %s   Late orders %d   Walked out %d   Turned away %d" % [r.served, r.revenue, r.late, r.left, r.turned_away], 18],
+	]
+	if r.home != "":
+		lines.append([r.home, 17, Color("#b0bec5")])
+	if r.drawer_off > 0:
+		lines.append(["The register was %s off." % Lines.money(r.drawer_off), 17, Color("#ffab91")])
+	if r.failures.is_empty():
+		lines.append(["Nothing went wrong today.", 17, Color("#c5e1a5")])
+	else:
+		lines.append(["What went wrong:", 18, Color("#ffab91")])
+		for i in mini(10, r.failures.size()):
+			lines.append(["  " + r.failures[i], 16])
+		if r.failures.size() > 10:
+			lines.append(["  ...and %d more." % (r.failures.size() - 10), 16])
+	lines.append([r.tone, 18, Color("#cfd8dc")])
+	if result.outcome != "none":
+		lines.append(["The manager's verdict: " + r.verdict, 20, Color("#ffca28")])
+	if game.fired:
+		_overlay(lines, [["See what happens", func(): _show_ending()]])
+	else:
+		_overlay(lines, [["Next day", func(): _start_day()], ["Quit to title", func(): _show_title()]])
+
+
+func _show_ending() -> void:
+	screen = "ending"
+	var e: Dictionary = game.ending
+	_overlay([
+		["Fired", 40, Color("#ef5350")],
+		[e.text, 20],
+		[e.message, 18, Color("#cfd8dc")],
+		["\"%s\"" % e.mc, 18, Color("#b0bec5")],
+		["You lasted %s." % Lines.plural(game.day, "day"), 18],
+	], [["New game", func(): _new_game()], ["Title", func(): _show_title()]])
+
+
+# =====================================================================================================
+# acting
+# =====================================================================================================
+
+## The one way the screen acts on the sim.
+func act(req: Dictionary) -> void:
+	if sim == null:
+		return
+	var err := ""
+	match req.type:
+		"next_please":
+			err = sim.next_please()
+			if err == "":
+				open_dialogue()
+		"talk":
+			open_dialogue()
+		"go_home":
+			err = sim.go_home()
+		_:
+			err = sim.start_task(req)
+	if err != "":
+		toast(err, Color("#ffcc80"))
+
+
+func go_to(station: String) -> void:
+	close_panel()
+	if world.near_station() == station:
+		open_panel(station)
+	else:
+		world.walk_to_station(station)
+
+
+func open_panel(st: String) -> void:
+	if screen != "play" or not dialogue.is_empty():
+		return
+	panel_station = st
+	panel.open(st)
+	world.stop()
+	world.player = World.STATIONS[st].stand
+
+
+func close_panel() -> void:
+	if panel:
+		panel.close()
+	panel_station = ""
+
+
+func open_dialogue() -> void:
+	var c: Variant = sim.talking()
+	if c == null:
+		return
+	close_panel()
+	dialogue = {"customer_id": c.id, "lines": sim.request_lines(c), "i": 0}
+	_show_dialogue_line()
+
+
+func ask_again() -> void:
+	act({"type": "ask_again"})
+	open_dialogue()
+
+
+func _show_dialogue_line() -> void:
+	var c: Dictionary = sim.cust(dialogue.customer_id)
+	var name: String = c.name
+	if c.trait != null:
+		name += "  (%s)" % c.trait
+	dlg_name.text = name
+	dlg_text.text = dialogue.lines[dialogue.i]
+	dlg.visible = true
+
+
+func advance_dialogue() -> void:
+	if dialogue.is_empty():
+		return
+	dialogue.i += 1
+	if dialogue.i < dialogue.lines.size():
+		_show_dialogue_line()
+		return
+	_hide_dialogue()
+	if sim.current_step().get("type", "") == "talk":
+		sim.start_task({"type": "talk"})
+	open_panel("counter")
+
+
+func _hide_dialogue() -> void:
+	dialogue = {}
+	dlg.visible = false
+
+
+func toast(text: String, color := Color("#ffffff")) -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _box(Color(0.05, 0.07, 0.09, 0.88), 6))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := _label(text, 15, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(350, 0)
+	p.add_child(l)
+	toasts.add_child(p)
+	while toasts.get_child_count() > 3:
+		toasts.get_child(0).free()
+	var tw := create_tween()
+	tw.tween_interval(4.0)
+	tw.tween_property(p, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(p.queue_free)
+
+
+# =====================================================================================================
+# the loop
+# =====================================================================================================
+
+## Game minutes per real second: slow while something waits on you, stopped while a customer talks, fast when
+## nothing's going on, slower after close.
+func _rate() -> float:
+	if paused or not dialogue.is_empty():
+		return 0.0
+	var base: float = Cfg.CLOCK.speeds[speed_i]
+	if sim.closed:
+		return base * Cfg.CLOCK.overtime
+	if sim.task != null:
+		return base
+	if not sim.current_step().is_empty() or not sim.line().is_empty() or panel.visible:
+		return base * Cfg.CLOCK.deciding
+	if sim.active_count() == 0 and sim.workflow == null:
+		return base * Cfg.CLOCK.quiet
+	return base
+
+
+func _process(dt: float) -> void:
+	if screen != "play" or sim == null:
+		return
+	if not panel.visible and dialogue.is_empty() and sim.task == null:
+		var dir := Vector2.ZERO
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			dir.x -= 1
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			dir.x += 1
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			dir.y -= 1
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			dir.y += 1
+		world.move(dir, dt)
+	sim.tick(_rate() * dt)
+	_drain_events()
+	if sim.over:
+		_end_day()
+		return
+	_update_hud()
+
+
+func _drain_events() -> void:
+	for e in sim.events:
+		match e.kind:
+			"customer_arrived":
+				var c: Variant = sim.cust(e.customer_id)
+				if c != null and panel_station != "counter":
+					toast(("%s is here for their order." % c.name) if e.get("ready", false) or c.kind == "order_pickup" else "Ding. %s walked in." % c.name, Color("#b3e5fc"))
+			"failure":
+				toast(e.text, Color("#ff8a80"))
+			"bad_luck":
+				toast(e.text, Color("#ffcc80"))
+			"message":
+				toast("New email: %s" % e.subject, Color("#e1bee7"))
+			"truck_arrived":
+				toast("The carrier truck is here.", Color("#b3e5fc"))
+			"closed":
+				toast("5:00 PM. The door's locked.", Color("#ffca28"))
+			"box_ripped":
+				toast("The box ripped. Pack it again.", Color("#ffcc80"))
+			"paper_out":
+				toast("The printer's out of paper.", Color("#ffcc80"))
+			"caption":
+				toast("\"%s\"" % e.text, Color("#cfd8dc"))
+			"task_done":
+				_after_task(e.type)
+	sim.events.clear()
+
+
+## After a step: stay at this station if the next step's here, else step back so the arrow shows where to go.
+func _after_task(type: String) -> void:
+	if type == "talk" or type == "ask_again":
+		return
+	var step := sim.current_step()
+	if panel.visible and not step.is_empty() and step.station != panel_station:
+		close_panel()
+
+
+func _update_hud() -> void:
+	lbl_clock.text = "Day %d   %s%s" % [sim.day, Lines.clock(sim.time), "  closed" if sim.closed else ""]
+	var mood := Sim.manager_mood(sim.manager.heat)
+	lbl_mood.text = "Manager: " + mood
+	lbl_mood.add_theme_color_override("font_color", {"calm": Color("#c5e1a5"), "annoyed": Color("#ffe082"), "unhappy": Color("#ef9a9a")}[mood])
+	lbl_sales.text = "Sales " + Lines.money(sim.revenue)
+	var who := sim.helping_name()
+	if sim.workflow != null:
+		lbl_doing.text = ("Helping %s: %s" % [who, sim.workflow_label()]) if who != "" else sim.workflow_label()
+	else:
+		lbl_doing.text = "Free" + ("  ·  %d in line" % sim.line().size() if not sim.line().is_empty() else "")
+	var sug := sim.suggested()
+	if sug.is_empty():
+		btn_next.text = "Next: nothing. Wait for someone."
+	else:
+		var where: String = Sim.STATION_LABEL.get(sug.station, "Door")
+		btn_next.text = "Next: %s  (%s)" % [sug.text, where]
+	btn_home.visible = sim.closed
+	for i in speed_buttons.size():
+		var on := (i == 0 and paused) or (i > 0 and not paused and speed_i == i - 1)
+		speed_buttons[i].modulate = Color(1, 0.85, 0.3) if on else Color(1, 1, 1)
+	_update_notes()
+	var th: Variant = sim.thought
+	lbl_thought.text = ("You think: \"%s\"" % th.text) if th != null and sim.time - th.at < Cfg.THOUGHTS.shown_for else ""
+	var tail: Array = []
+	for i in range(maxi(0, sim.log_lines.size() - 6), sim.log_lines.size()):
+		var l: Dictionary = sim.log_lines[i]
+		tail.append("%s  %s" % [Lines.clock(l.time), l.text])
+	lbl_log.text = "\n".join(tail)
+	if dev:
+		dev_label.visible = true
+		dev_label.text = "DEV  heat %.1f %s  active %d  arrivals %d/%d budget %d/%d  N: skip 10 min" % [sim.manager.heat, sim.manager.heat_by, sim.active_count(), sim.director.arrivals, Cfg.DIRECTOR.per_day[1], sim.director.spent, sim.director.budget]
+	else:
+		dev_label.visible = false
+
+
+func _update_notes() -> void:
+	var notes := sim.notes()
+	var per_page := 4
+	var pages := maxi(1, ceili(notes.size() / float(per_page)))
+	notes_page = notes_page % pages
+	var s := str(notes) + str(notes_page)
+	if s == notes_sig:
+		return
+	notes_sig = s
+	for ch in rail_notes.get_children():
+		ch.queue_free()
+	if notes.is_empty():
+		rail_notes.add_child(_label("No orders yet.", 15, Color("#78909c")))
+		return
+	for i in range(notes_page * per_page, mini(notes.size(), (notes_page + 1) * per_page)):
+		var n: Dictionary = notes[i]
+		var col := Color("#fff59d")
+		if n.rank == 1:
+			col = Color("#a5d6a7")
+		elif n.done:
+			col = Color("#e0e0e0")
+		elif n.late:
+			col = Color("#ef9a9a")
+		var p := PanelContainer.new()
+		var sb := _box(col, 3)
+		sb.set_content_margin_all(6)
+		p.add_theme_stylebox_override("panel", sb)
+		var v := VBoxContainer.new()
+		p.add_child(v)
+		var t := _label(n.text, 13, Color("#3e2723"))
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size = Vector2(264, 0)
+		v.add_child(t)
+		var nx := _label(("Done" if n.done else "Next: " + n.next), 13, Color("#1b5e20") if n.rank == 1 else Color("#5d4037"))
+		nx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nx.custom_minimum_size = Vector2(264, 0)
+		v.add_child(nx)
+		if n.done:
+			p.modulate = Color(1, 1, 1, 0.55)
+		rail_notes.add_child(p)
+	if pages > 1:
+		var next_page := func():
+			notes_page += 1
+			notes_sig = ""
+		rail_notes.add_child(_button("+%d more (page %d of %d)" % [notes.size() - per_page, notes_page + 1, pages], next_page))
+
+
+# =====================================================================================================
+# input
+# =====================================================================================================
+
+func _unhandled_input(event: InputEvent) -> void:
+	if screen != "play" or sim == null:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_ESCAPE:
+				if panel.visible:
+					close_panel()
+			KEY_E, KEY_ENTER, KEY_KP_ENTER:
+				if not dialogue.is_empty():
+					advance_dialogue()
+				elif not panel.visible:
+					var near := world.near_station()
+					if near != "":
+						open_panel(near)
+			KEY_SPACE:
+				if not dialogue.is_empty():
+					advance_dialogue()
+				else:
+					paused = not paused
+			KEY_1, KEY_2, KEY_3:
+				speed_i = event.keycode - KEY_1
+				paused = false
+			KEY_G:
+				if sim.closed:
+					act({"type": "go_home"})
+			KEY_QUOTELEFT:
+				dev = not dev
+			KEY_N:
+				if dev:
+					sim.tick(10)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if not dialogue.is_empty():
+			advance_dialogue()
+			return
+		if sim.task != null:
+			return
+		var p := world.get_global_mouse_position()
+		if p.y < 64 or p.x > RAIL_X:
+			return
+		if panel.visible:
+			close_panel()
+		var st := world.station_at(p)
+		if st != "":
+			go_to(st)
+		else:
+			world.walk_to(p)
