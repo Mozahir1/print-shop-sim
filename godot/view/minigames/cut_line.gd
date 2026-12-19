@@ -69,6 +69,7 @@ func on_drag(p: Vector2, _rel: Vector2) -> void:
 		return
 	var nx := clampf(p.x, tool.x, x1)  # it only goes forward
 	var ny := clampf(p.y, line_y - 70, line_y + 70)
+	ny = lerpf(ny, line_y, params.get("assist", 0.0))  # (a straight-edge rail pulls the blade onto the line)
 	var steps := int(ceil((nx - tool.x) / 4.0))
 	for k in steps:
 		var x := minf(tool.x + 4.0, nx)
@@ -142,6 +143,8 @@ func paint() -> void:
 			draw_line(Vector2(x, line_y), Vector2(minf(x + 10, x1), line_y), Color(0.1, 0.1, 0.1, 0.6), 2.0)
 			x += 18
 		draw_rect(Rect2(Vector2(x0 - 4, line_y - tolerance), Vector2(x1 - x0 + 8, tolerance * 2)), Color(0.3, 1.0, 0.5, 0.06))
+		if params.get("assist", 0.0) > 0.0:
+			draw_rect(Rect2(x0 - 6, line_y + 6, x1 - x0 + 12, 4), Color("#9a97a8"))  # the rail
 		if trail.size() > 1:
 			draw_polyline(trail, Color(0.95, 0.85, 0.55, 0.95) if mode == "tape" else Color("#c62828"), 6.0 if mode == "tape" else 2.5)
 		_draw_tool(tool)

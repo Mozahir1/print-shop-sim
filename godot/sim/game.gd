@@ -20,6 +20,13 @@ var rewards := 0
 var fired := false
 var ending: Variant = null
 var results: Array = []
+# Progression: you own the shop.
+var cash := 0
+var xp := 0
+var level := 1
+var skill_points := 0
+var owned: Array = []  # equipment ids
+var skills: Array = []  # skill ids
 
 
 static func create(seed_value: int) -> Game:
@@ -35,8 +42,80 @@ func day_seed() -> int:
 func start_day() -> Sim:
 	return Sim.create(day_seed(), {
 		"day": day, "next_id": next_id, "customers": carried.customers, "jobs": carried.jobs,
-		"packages": carried.packages, "heat": heat, "flags": flags, "morning": morning,
+		"packages": carried.packages, "heat": heat, "flags": flags, "morning": morning, "perks": perks(),
 	})
+
+
+# ---------- progression ----------
+
+## Everything your equipment and skills do, merged: {perk: value}. Read by the sim and the view.
+func perks() -> Dictionary:
+	var out := {}
+	for e in Cfg.EQUIPMENT:
+		if e.id in owned:
+			out.merge(e.perk, true)
+	for k in Cfg.SKILLS:
+		if k.id in skills:
+			out.merge(k.perk, true)
+	return out
+
+
+func xp_to_next() -> int:
+	return Cfg.PROGRESSION.xp_per_level * level
+
+
+func can_buy(id: String) -> String:
+	for e in Cfg.EQUIPMENT:
+		if e.id == id:
+			if id in owned:
+				return "You have it."
+			if cash < e.cost:
+				return "Not enough cash."
+			return ""
+	return "No such thing."
+
+
+func buy(id: String) -> String:
+	var why := can_buy(id)
+	if why != "":
+		return why
+	for e in Cfg.EQUIPMENT:
+		if e.id == id:
+			cash -= e.cost
+			owned.append(id)
+	return ""
+
+
+func can_learn(id: String) -> String:
+	if id in skills:
+		return "Learned."
+	if skill_points <= 0:
+		return "No skill points. Level up first."
+	return ""
+
+
+func learn(id: String) -> String:
+	var why := can_learn(id)
+	if why != "":
+		return why
+	skill_points -= 1
+	skills.append(id)
+	return ""
+
+
+## The day's take: profit into cash, experience into levels. Returns {profit, xp, levels}.
+func _earn(s: Sim) -> Dictionary:
+	var profit := roundi(s.revenue * Cfg.PROGRESSION.profit_share)
+	cash += profit
+	var gained: int = s.stats.served * Cfg.PROGRESSION.xp_served + s.stats.great_jobs * Cfg.PROGRESSION.xp_great
+	xp += gained
+	var levels := 0
+	while xp >= xp_to_next():
+		xp -= xp_to_next()
+		level += 1
+		skill_points += 1
+		levels += 1
+	return {"profit": profit, "xp": gained, "levels": levels}
 
 
 ## Call once the day is over. The manager reacts, then whatever carries over is kept.
@@ -76,6 +155,7 @@ func end_day(s: Sim) -> Dictionary:
 	morning = next_morning
 	flags = next_flags
 	var result := {"day": s.day, "outcome": outcome, "clean": clean}
+	result.merge(_earn(s))
 	results.append(result)
 	if outcome == "fired":
 		fired = true
@@ -143,13 +223,13 @@ static func report(s: Sim, result: Dictionary) -> Dictionary:
 		failures.append(f.text)
 	var tone := Lines.say(Lines.pool("messages"), "tone", {"outcome": result.outcome}, s.day)
 	var verdict: String = {
-		"none": "No word from the manager.", "warning": "The manager left you a warning.",
-		"write_up": "You've been written up.", "fired": "You're fired.",
+		"none": "No word from corporate.", "warning": "Corporate left you a warning.",
+		"write_up": "Corporate issued a strike against your shop.", "fired": "Corporate pulled your franchise.",
 	}[result.outcome]
 	var wh: Dictionary = s.went_home if s.went_home != null else {}
 	var home := ""
 	if wh.get("sent_home", false):
-		home = "The manager locked up and sent you home at 9:00 PM."
+		home = "You locked up at 9:00 PM. Even owners go home."
 	elif wh.get("on_time", false):
 		home = "Went home on time."
 	elif wh.get("overtime", 0) > 0:
@@ -159,6 +239,7 @@ static func report(s: Sim, result: Dictionary) -> Dictionary:
 		"late": s.stats.late_orders, "turned_away": s.stats.turned_away, "failures": failures,
 		"tone": tone, "verdict": verdict, "home": home,
 		"undone": wh.get("left_undone", []), "clean": result.clean,
+		"profit": result.get("profit", 0), "xp": result.get("xp", 0), "levels": result.get("levels", 0),
 	}
 
 
@@ -169,6 +250,7 @@ func to_dict() -> Dictionary:
 		"version": VERSION, "base_seed": base_seed, "day": day, "next_id": next_id, "carried": carried,
 		"heat": heat, "write_ups": write_ups, "flags": flags, "morning": morning, "causes": causes,
 		"rewards": rewards, "fired": fired, "ending": ending, "results": results,
+		"cash": cash, "xp": xp, "level": level, "skill_points": skill_points, "owned": owned, "skills": skills,
 	}
 
 
@@ -176,7 +258,7 @@ static func from_dict(d: Dictionary) -> Game:
 	if d.get("version", 0) != VERSION:
 		return null
 	var g := Game.new()
-	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results"]:
+	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results", "cash", "xp", "level", "skill_points", "owned", "skills"]:
 		if d.has(k):
 			g.set(k, d[k])
 	return g

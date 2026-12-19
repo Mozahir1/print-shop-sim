@@ -8,3 +8,5 @@ covers everything listed under "Not ported yet" in `../CLAUDE.md`.
   copied as-is to `godot/data/`. `client/ART_CHECKLIST.md` is the old (first-person station view) art list.
 - `server/`, `docker-compose.yml`: the abandoned backend.
 - `SIM_SPEC.md`, `MOBILE_SPEC.md`: finished specs from the TS era.
+- `OLD_CLAUDE.md`, `OLD_README.md`: the old handoff brief and design doc (a story/satire employee game). The owner's
+  plans changed in 2026-12; these are kept only for the numbers and history.

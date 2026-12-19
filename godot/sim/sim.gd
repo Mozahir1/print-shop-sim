@@ -72,6 +72,7 @@ var next_overtime_line := 0.0
 var rng: Dictionary = {}
 var events: Array = []
 var listen := true
+var perks: Dictionary = {}  # what your equipment and skills do (Game.perks())
 var steps: Dictionary = {}
 
 
@@ -85,6 +86,7 @@ func setup(seed_value: int, opts: Dictionary) -> void:
 	day_seed = seed_value
 	day = opts.get("day", 1)
 	next_id = opts.get("next_id", 1)
+	perks = opts.get("perks", {})
 	steps = Lines.data("workflows").steps
 	for stream in ["director", "paper", "events", "shelf", "business", "smudge"]:
 		rng[stream] = Rng.new(Rng.hash_keys([seed_value, stream]))
@@ -112,7 +114,10 @@ func setup(seed_value: int, opts: Dictionary) -> void:
 	# The day's bad luck (eases in over the first days).
 	var chance: float = Cfg.EASE_IN.event_chance[day - 1] if day <= 3 else Cfg.EVENTS.chance
 	if rng.events.next() < chance:
-		var kind := Rng.weighted(rng.events.next(), Cfg.EVENTS.weights)
+		var weights: Dictionary = Cfg.EVENTS.weights.duplicate()
+		if perks.get("no_reader_down", false):
+			weights.erase("card_reader_down")  # (the reliable card reader)
+		var kind := Rng.weighted(rng.events.next(), weights)
 		var w: Array = Cfg.EVENTS.window
 		bad_luck = {"kind": kind, "at": roundf(close_at * (w[0] + rng.events.next() * (w[1] - w[0]))), "status": "pending", "fired_at": -1.0}
 	# What carried over from yesterday.
@@ -259,8 +264,12 @@ func roll_spec(r: Rng, kind: String) -> Dictionary:
 	}
 
 
+func sheets_per_minute() -> float:
+	return Cfg.PRINTER.sheets_per_minute * perks.get("printer_speed", 1.0)
+
+
 func give_up_for(kind: String) -> float:
-	return roundf(Cfg.GIVE_UP[kind] * maxf(Cfg.PATIENCE_RAMP.min, 1.0 - Cfg.PATIENCE_RAMP.per_day * (day - 1)))
+	return perks.get("patience", 1.0) * roundf(Cfg.GIVE_UP[kind] * maxf(Cfg.PATIENCE_RAMP.min, 1.0 - Cfg.PATIENCE_RAMP.per_day * (day - 1)))
 
 
 func new_customer(name: String, kind: String) -> Dictionary:
@@ -612,12 +621,12 @@ func print_minutes(spec: Dictionary) -> float:
 			return Cfg.MACHINES.cards.warmup + spec.copies / Cfg.MACHINES.cards.per_minute
 		"wide":
 			return Cfg.MACHINES.wide.warmup + spec.copies * Cfg.MACHINES.wide.minutes_each
-	return Cfg.PRINTER.warmup + Orders.total_sheets(spec) / Cfg.PRINTER.sheets_per_minute
+	return Cfg.PRINTER.warmup + Orders.total_sheets(spec) / sheets_per_minute()
 
 
 func _remaining(j: Dictionary) -> float:
 	if j.machine == "printer":
-		return (j.sheets - j.sheets_printed) / Cfg.PRINTER.sheets_per_minute
+		return (j.sheets - j.sheets_printed) / sheets_per_minute()
 	var m: Dictionary = machines[j.machine]
 	return m.left if m.current == j.id else print_minutes(j.spec)
 
@@ -759,7 +768,7 @@ static func manager_mood(heat: float) -> String:
 	return "calm"
 
 
-const SENDER := {"complaint": "", "packages_left": "", "survey": "Customer survey", "warning": "Manager", "write_up": "Manager", "fired": "Manager", "reward": "Corporate"}
+const SENDER := {"complaint": "", "packages_left": "", "survey": "Customer survey", "warning": "Corporate", "write_up": "Corporate", "fired": "Corporate", "reward": "Corporate"}
 
 
 static func draft(pool_kind: String, vars: Dictionary, at: float, heat: float, cause: String, index := 0, tags: Dictionary = {}) -> Dictionary:
@@ -809,7 +818,7 @@ func record_failure(kind: String, vars: Dictionary, customer_id := -1, job_id :=
 				n += 1
 		if n == 1:
 			var note := Lines.pick_line(Lines.pool("failures"), "manager_note", {"kind": kind})
-			post_message("note", "Manager", note.get("subject", ""), Lines.fill(note.text, vars))
+			post_message("note", "Corporate", note.get("subject", ""), Lines.fill(note.text, vars))
 
 
 func on_ignore() -> void:
@@ -1154,7 +1163,7 @@ func run_printer(dt: float) -> void:
 		left -= w
 	if left <= 0:
 		return
-	var n := minf(left * Cfg.PRINTER.sheets_per_minute, j.sheets - j.sheets_printed)
+	var n := minf(left * sheets_per_minute(), j.sheets - j.sheets_printed)
 	if p.sheets_today + n >= p.paper_out_at:
 		n = maxf(0, p.paper_out_at - p.sheets_today)
 		j.sheets_printed += n
@@ -2024,7 +2033,7 @@ func start_task(req: Dictionary) -> String:
 	task = req.duplicate(true)
 	task.station = d.station
 	task.doing = d.get("doing", req.type)
-	task.duration = duration_for(req)
+	task.duration = duration_for(req) * perks.get("work_speed", 1.0)
 	task.elapsed = 0.0
 	if req.type == "collect" or req.type == "trim":
 		var j: Variant = job(req.get("job_id", -1))
@@ -2398,8 +2407,8 @@ func _judge(c: Dictionary, q: float, price: int, job_id := -1) -> void:
 			vars["job"] = job_id
 		record_failure("sloppy_work", vars, c.id, job_id)
 		emit("judged", {"good": false, "text": "Sloppy work"})
-	elif q >= Cfg.QUALITY.tip_at:
-		var tip := maxi(Cfg.QUALITY.tip_min, roundi(price * Cfg.QUALITY.tip_rate))
+	elif q >= perks.get("tip_at", Cfg.QUALITY.tip_at):
+		var tip := maxi(Cfg.QUALITY.tip_min, roundi(price * perks.get("tip_rate", Cfg.QUALITY.tip_rate)))
 		revenue += tip
 		stats.tips += tip
 		stats.great_jobs += 1

@@ -37,16 +37,16 @@
       "text": "From {name}: \"My package was supposed to go out yesterday. It is still sitting in your store.\""
     },
     {
-      "speaker": "manager",
+      "speaker": "corporate",
       "moment": "warning",
-      "subject": "Quick chat",
-      "text": "Hey, can we talk about yesterday? {reason} Let's do better today."
+      "subject": "Check-in from corporate",
+      "text": "Corporate here. About yesterday: {reason} We know you can do better."
     },
     {
-      "speaker": "manager",
+      "speaker": "corporate",
       "moment": "write_up",
-      "subject": "Write-up",
-      "text": "Please sign the attached write-up. Reason: {reason} This is write-up {count} of 3."
+      "subject": "Franchise strike",
+      "text": "Corporate has issued a strike against your shop. Reason: {reason} This is strike {count} of 3."
     },
     {
       "speaker": "corporate",
@@ -73,34 +73,34 @@
       "text": "You are Employee of the Month! Certificate attached. Please print it yourself, on your own time."
     },
     {
-      "speaker": "manager",
+      "speaker": "corporate",
       "moment": "fired",
-      "subject": "Your employment",
-      "text": "We're going to have to let you go. Reason: {reason} Please return your badge and apron."
+      "subject": "Your franchise",
+      "text": "We're ending your franchise agreement. Reason: {reason} Please leave the keys with the landlord."
     },
     {
-      "speaker": "manager",
+      "speaker": "corporate",
       "moment": "tone",
       "outcome": "none",
-      "text": "No word from the manager."
+      "text": "No word from corporate."
     },
     {
-      "speaker": "manager",
+      "speaker": "corporate",
       "moment": "tone",
       "outcome": "warning",
-      "text": "Your manager wants a quick chat tomorrow."
+      "text": "Corporate wants a quick call tomorrow."
     },
     {
-      "speaker": "manager",
+      "speaker": "corporate",
       "moment": "tone",
       "outcome": "write_up",
-      "text": "There's a write-up waiting for you in the morning."
+      "text": "There's a strike from corporate waiting in the morning."
     },
     {
-      "speaker": "manager",
+      "speaker": "corporate",
       "moment": "tone",
       "outcome": "fired",
-      "text": "Your manager would like to see you. Bring your badge."
+      "text": "Corporate is on the phone. They want the keys back."
     },
     {
       "speaker": "customer",
@@ -233,25 +233,25 @@
       "job": "yes"
     },
     {
-      "speaker": "manager",
+      "speaker": "corporate",
       "moment": "reason",
       "cause": "complaints",
       "text": "Customers complained, and orders weren't ready on time."
     },
     {
-      "speaker": "manager",
+      "speaker": "corporate",
       "moment": "reason",
       "cause": "ignoring",
       "text": "Customers were ignored or left waiting, and problems were left alone."
     },
     {
-      "speaker": "manager",
+      "speaker": "corporate",
       "moment": "reason",
       "cause": "lost_sales",
       "text": "We turned away work we could have done. That's lost sales."
     },
     {
-      "speaker": "manager",
+      "speaker": "corporate",
       "moment": "reason",
       "cause": "overtime",
       "text": "You stayed far past closing."

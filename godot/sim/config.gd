@@ -181,3 +181,36 @@ const QUALITY := {
 const FINISHING_PRICE := {"staple": 0, "cut_per_250_sheets": 150, "laminate_sheet": 200}
 
 const PRINT_KINDS := ["quick_copies", "large_job", "poster", "business", "business_cards", "large_format", "banner", "tshirt"]
+
+
+# ---------- progression: you own the shop ----------
+
+## What you keep of a day's sales after rent, paper and payroll, and how experience works.
+const PROGRESSION := {
+	"profit_share": 0.3,  # of the day's sales goes in your pocket
+	"xp_served": 10,  # per customer served
+	"xp_great": 5,  # extra per great job (a tip)
+	"xp_per_level": 60,  # the next level takes this times your level
+}
+
+## Equipment you can buy between days (costs in cents, like all money). Each turns on a perk (see Game.perks() and where each perk is read).
+const EQUIPMENT := [
+	{"id": "fast_printer", "name": "Faster printer", "cost": 80000, "text": "Prints 70% faster.", "perk": {"printer_speed": 1.7}},
+	{"id": "cutter_rail", "name": "Straight-edge cutter", "cost": 35000, "text": "A rail pulls your cuts onto the line.", "perk": {"cut_assist": 0.6}},
+	{"id": "electric_stapler", "name": "Electric stapler", "cost": 30000, "text": "A much bigger sweet spot when stapling.", "perk": {"staple_zone": 1.6}},
+	{"id": "press_timer", "name": "Heat press with a timer", "cost": 45000, "text": "Wider green zone, and it heats more steadily.", "perk": {"press_zone": 1.6}},
+	{"id": "big_shredder", "name": "Heavy-duty shredder", "cost": 50000, "text": "Runs cool. Jams are rare.", "perk": {"shred_heat": 0.5}},
+	{"id": "photo_light", "name": "Photo light", "cost": 40000, "text": "People hold still and stop blinking.", "perk": {"photo_steady": true}},
+	{"id": "card_reader", "name": "Reliable card reader", "cost": 25000, "text": "The card reader never goes down.", "perk": {"no_reader_down": true}},
+	{"id": "comfy_shoes", "name": "Comfy shoes", "cost": 15000, "text": "Walk 30% faster.", "perk": {"walk_speed": 1.3}},
+]
+
+## Skills: one point a level.
+const SKILLS := [
+	{"id": "order_entry", "name": "Order entry", "text": "Orders fill themselves in correctly on the computer.", "perk": {"auto_order": true}},
+	{"id": "label_pro", "name": "Label pro", "text": "Shipping labels fill themselves in.", "perk": {"auto_label": true}},
+	{"id": "quick_hands", "name": "Quick hands", "text": "Every job takes 20% less time.", "perk": {"work_speed": 0.8}},
+	{"id": "people_person", "name": "People person", "text": "Customers wait 25% longer before they get annoyed.", "perk": {"patience": 1.25}},
+	{"id": "perfectionist", "name": "Perfectionist", "text": "Tips start at 80% quality instead of 90%, and they're bigger.", "perk": {"tip_at": 0.8, "tip_rate": 0.2}},
+	{"id": "steady_hands", "name": "Steady hands", "text": "Every timing bar's green zone is 30% wider.", "perk": {"timing_zone": 1.3}},
+]

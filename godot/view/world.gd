@@ -140,7 +140,7 @@ func move(dir: Vector2, dt: float) -> void:
 	if dir == Vector2.ZERO:
 		return
 	stop()
-	var step := dir.normalized() * SPEED * dt
+	var step := dir.normalized() * _speed() * dt
 	var next := player + step
 	if not solid_at(next):
 		player = next
@@ -148,6 +148,10 @@ func move(dir: Vector2, dt: float) -> void:
 		player.x = next.x
 	elif not solid_at(Vector2(player.x, next.y)):
 		player.y = next.y
+
+
+func _speed() -> float:
+	return SPEED * (main.sim.perks.get("walk_speed", 1.0) if main.sim != null else 1.0)
 
 
 func float_text(p: Vector2, text: String, color: Color) -> void:
@@ -174,7 +178,7 @@ func _process(dt: float) -> void:
 			want = 1100.0
 		truck_x = move_toward(truck_x, want, dt * 420.0)
 	if path.size() > 0:
-		var left := SPEED * dt
+		var left := _speed() * dt
 		while left > 0 and path.size() > 0:
 			var target := path[0]
 			var d := player.distance_to(target)

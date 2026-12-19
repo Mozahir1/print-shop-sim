@@ -18,13 +18,16 @@ func setup() -> void:
 
 
 func _blinking() -> bool:
+	if params.get("steady", false):
+		return false  # (the photo light: nobody blinks)
 	return fmod(t + seed_a, 2.6) < 0.22
 
 
 func tick(dt: float) -> void:
 	flash = maxf(0.0, flash - dt * 3.0)
 	if shot == null:
-		face = guide + Vector2(sin(t * 1.3 + seed_a) * 34 + sin(t * 3.1) * 10, cos(t * 0.9 + seed_a) * 20 + sin(t * 2.3) * 6)
+		var sway := 0.35 if params.get("steady", false) else 1.0
+		face = guide + Vector2(sin(t * 1.3 + seed_a) * 34 + sin(t * 3.1) * 10, cos(t * 0.9 + seed_a) * 20 + sin(t * 2.3) * 6) * sway
 
 
 func on_press(p: Vector2) -> void:

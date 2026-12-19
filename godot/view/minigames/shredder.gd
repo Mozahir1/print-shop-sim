@@ -70,7 +70,7 @@ func tick(dt: float) -> void:
 		if feeding > 0.55:
 			feeding = -1.0
 			fed += 1
-			heat += 0.3
+			heat += params.get("heat", 0.3)
 			bundle_pos = stack_at
 			if heat >= 1.0:
 				jammed = true

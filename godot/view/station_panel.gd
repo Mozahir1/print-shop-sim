@@ -485,9 +485,12 @@ func _respond(s: Sim, req: Dictionary) -> void:
 func _order_form(s: Sim, req: Dictionary) -> void:
 	var j: Dictionary = s.job(req.job_id)
 	var c: Variant = s.cust(j.customer_id)
-	var prefill: bool = j.channel == "web"
-	if prefill:
+	var skilled: bool = s.perks.get("auto_order", false)
+	var prefill: bool = j.channel == "web" or skilled
+	if j.channel == "web":
 		body.add_child(_label("Web order: the form's filled in from the website.", 16, Color("#b3e5fc")))
+	elif skilled:
+		body.add_child(_label("Filled in for you (Order entry skill). Just send it in.", 16, Color("#a3d07a")))
 	else:
 		_transcript(s, c)
 	var spec: Dictionary = j.asked if prefill else {"copies": 1, "color": "bw", "duplex": false, "media": "letter", "finishing": "none"}
@@ -558,8 +561,11 @@ func _label_form(s: Sim, req: Dictionary) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 14)
-	var weight := _spin(0, 200, 0)
-	var service := _option(Orders.SERVICES, [Orders.SERVICE_LABEL.ground, Orders.SERVICE_LABEL.two_day, Orders.SERVICE_LABEL.overnight], "ground")
+	var skilled: bool = s.perks.get("auto_label", false)
+	if skilled:
+		body.add_child(_label("Filled in for you (Label pro skill).", 16, Color("#a3d07a")))
+	var weight := _spin(0, 200, p.weight if skilled else 0)
+	var service := _option(Orders.SERVICES, [Orders.SERVICE_LABEL.ground, Orders.SERVICE_LABEL.two_day, Orders.SERVICE_LABEL.overnight], p.service if skilled else "ground")
 	grid.add_child(_label("Weight (lb)", 18, Color("#eceff1"), false))
 	grid.add_child(weight)
 	grid.add_child(_label("Service", 18, Color("#eceff1"), false))
@@ -702,6 +708,9 @@ func _mount(g: MiniGame) -> Control:
 
 
 func _game_for(s: Sim, req: Dictionary) -> MiniGame:
+	var pk: Dictionary = s.perks
+	var tz: float = pk.get("timing_zone", 1.0)  # (steady hands)
+	var assist: float = pk.get("cut_assist", 0.0)  # (the straight-edge cutter)
 	var j: Variant = s.job(req.get("job_id", -1))
 	var p: Variant = s.pkg(req.get("package_id", -1))
 	var c: Variant = s.cust(req.get("customer_id", -1))
@@ -755,30 +764,32 @@ func _game_for(s: Sim, req: Dictionary) -> MiniGame:
 				return null
 			match j.spec.finishing:
 				"staple":
-					return TimingBar.new({"style": "staple", "hits": clampi(2 + j.spec.copies / 25, 2, 5), "zone": Cfg.MINIGAMES.staple.zone, "speed": Cfg.MINIGAMES.staple.speed, "ramp": Cfg.MINIGAMES.staple.ramp, "near_miss": Cfg.MINIGAMES.staple.near_miss})
+					return TimingBar.new({"style": "staple", "hits": clampi(2 + j.spec.copies / 25, 2, 5), "zone": Cfg.MINIGAMES.staple.zone * tz * pk.get("staple_zone", 1.0), "speed": Cfg.MINIGAMES.staple.speed, "ramp": Cfg.MINIGAMES.staple.ramp, "near_miss": Cfg.MINIGAMES.staple.near_miss})
 				"cut":
-					return CutLine.new({"mode": "cut", "cuts": 2, "tolerance": Cfg.MINIGAMES.cut_tolerance, "label": str(j.spec.item).to_upper()})
+					return CutLine.new({"mode": "cut", "cuts": 2, "assist": assist, "tolerance": Cfg.MINIGAMES.cut_tolerance, "label": str(j.spec.item).to_upper()})
 				"laminate":
-					return TimingBar.new({"style": "laminate", "hits": clampi(j.sheets, 2, 4), "zone": Cfg.MINIGAMES.laminate.zone, "speed": Cfg.MINIGAMES.laminate.speed})
+					return TimingBar.new({"style": "laminate", "hits": clampi(j.sheets, 2, 4), "zone": Cfg.MINIGAMES.laminate.zone * tz, "speed": Cfg.MINIGAMES.laminate.speed})
 			return null
 		"trim":
-			return CutLine.new({"mode": "trim", "cuts": 2, "tolerance": Cfg.MINIGAMES.cut_tolerance})
+			return CutLine.new({"mode": "trim", "cuts": 2, "assist": assist, "tolerance": Cfg.MINIGAMES.cut_tolerance})
 		"roll":
 			return RollUp.new()
 		"grommets":
-			return TimingBar.new({"style": "grommet", "hits": 4, "zone": Cfg.MINIGAMES.grommet.zone, "speed": Cfg.MINIGAMES.grommet.speed})
+			return TimingBar.new({"style": "grommet", "hits": 4, "zone": Cfg.MINIGAMES.grommet.zone * tz, "speed": Cfg.MINIGAMES.grommet.speed})
 		"press":
-			return HoldRelease.new({"style": "press", "presses": mini(j.spec.copies, 3) if j != null else 1})
+			var widen: float = pk.get("press_zone", 1.0)
+			var half: float = 0.09 * widen
+			return HoldRelease.new({"style": "press", "presses": mini(j.spec.copies, 3) if j != null else 1, "zone": [0.71 - half, 0.71 + half], "steady": widen > 1.0})
 		"take_photo":
-			return Shutter.new()
+			return Shutter.new({"steady": pk.get("photo_steady", false)})
 		"cut_photos":
-			return CutLine.new({"mode": "photo", "cuts": 2, "tolerance": Cfg.MINIGAMES.photo_cut_tolerance})
+			return CutLine.new({"mode": "photo", "cuts": 2, "assist": assist, "tolerance": Cfg.MINIGAMES.photo_cut_tolerance})
 		"shred":
-			return Shredder.new({"bundles": clampi((p.weight if p != null else 8) / 2, 3, 10)})
+			return Shredder.new({"bundles": clampi((p.weight if p != null else 8) / 2, 3, 10), "heat": 0.3 * pk.get("shred_heat", 1.0)})
 		"tape":
 			return CutLine.new({"mode": "tape", "cuts": 1, "tolerance": Cfg.MINIGAMES.tape_tolerance})
 		"fix_copier":
-			return TimingBar.new({"style": "whack", "hits": 3, "zone": Cfg.MINIGAMES.whack.zone, "speed": Cfg.MINIGAMES.whack.speed})
+			return TimingBar.new({"style": "whack", "hits": 3, "zone": Cfg.MINIGAMES.whack.zone * tz, "speed": Cfg.MINIGAMES.whack.speed})
 		"fix_card_reader":
 			return HoldRelease.new({"style": "reset", "no_over": true, "zone": [0.6, 1.0], "thing": "Card reader", "say": "Hold the reset button until it's in the green"})
 		"restart_router":

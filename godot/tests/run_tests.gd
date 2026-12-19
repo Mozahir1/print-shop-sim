@@ -123,6 +123,29 @@ func run_tests() -> void:
 	check(ss.pkg(shc.package_id).status == "shredded", "shredded")
 	# new print kinds route to the right machines
 	check(Orders.machine_for({"media": "banner"}) == "wide" and Orders.machine_for({"media": "transfer"}) == "printer", "banners on the wide-format, transfers on the printer")
+	# progression: profit and XP at the end of a day, buying, learning, and what the perks do
+	var gp := Game.create(31)
+	var day1 := gp.start_day()
+	Bot.new("smart").play_day(day1)
+	var res := gp.end_day(day1)
+	check(gp.cash == roundi(day1.revenue * Cfg.PROGRESSION.profit_share) and res.profit == gp.cash, "profit goes into cash")
+	check(gp.xp + (gp.level - 1) * 0 >= 0 and res.xp == day1.stats.served * Cfg.PROGRESSION.xp_served + day1.stats.great_jobs * Cfg.PROGRESSION.xp_great, "experience from customers served")
+	gp.cash = 100000
+	check(gp.buy("fast_printer") == "" and gp.cash == 20000 and "fast_printer" in gp.owned, "buying equipment ($800 printer)")
+	check(gp.buy("fast_printer") != "" and gp.buy("photo_light") != "", "can't buy twice or without cash")
+	gp.skill_points = 0
+	check(gp.learn("order_entry") != "", "learning needs a skill point")
+	gp.skill_points = 1
+	check(gp.learn("quick_hands") == "" and gp.skill_points == 0, "learning a skill")
+	var fast := gp.start_day()
+	check(absf(fast.sheets_per_minute() - Cfg.PRINTER.sheets_per_minute * 1.7) < 0.01, "the faster printer is faster")
+	fast.director.enabled = false
+	fast.spawn_customer("ship")
+	fast.next_please()
+	fast.start_task({"type": "talk"})
+	check(absf(fast.task.duration - 0.8) < 0.01, "quick hands: steps take 80% of the time")
+	var g_save := Game.from_dict(Lines.ints(JSON.parse_string(JSON.stringify(gp.to_dict()))))
+	check(g_save.owned == gp.owned and g_save.skills == gp.skills and g_save.cash == gp.cash, "progress saves")
 	# a run of days carries over
 	var g := Game.create(5)
 	for d in 3:

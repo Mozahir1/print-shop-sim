@@ -82,7 +82,7 @@ func on_release(_p: Vector2) -> void:
 
 func tick(dt: float) -> void:
 	if holding:
-		heat += dt * (0.35 + heat * 0.65)
+		heat += dt * (0.45 if params.get("steady", false) else (0.35 + heat * 0.65))
 		if heat > 1.15:
 			heat = 1.15 if no_over else heat
 		if heat > 1.25:
