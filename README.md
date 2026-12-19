@@ -1,11 +1,12 @@
 # Print Shop Sim
 
-A low-stress, satirical job game about working the counter of a print and ship shop. Customers come in, you decide
-how to deal with them, you do the work by hand, and the day ends. Then another one starts. The job isn't hard: the
-game is about **choices and what they lead to**. Every choice is Do, Don't, or Ignore. The manager cares about the
-work getting done and sales, not manners. Do it well and nothing happens (you get a pizza party coupon, expired).
-Ignore people, let orders run late, cut corners, or turn away business you could have done, and it adds up until
-you're fired. The main character (the MC) never changes, whatever you do.
+A relaxed game about doing the hands-on jobs of a print and ship shop. Customers come in, and you do their orders
+by hand: drag the cutter down a poster, slam the stapler, pull a jam out of the printer, press a T-shirt, snap a
+passport photo, feed the shredder, roll up a banner, count out change. Turn your brain off and enjoy the silly,
+satisfying actions. It's never hard: a little care gets a good result, and doing it really well earns a tip.
+
+There's a light layer of structure and jokes around it: a manager who notices when things go wrong, an apathetic
+main character, Do / Don't / Ignore choices, and an end-of-day report. That's flavor; the actions are the game.
 
 **Status (2026-12-19):** being rebuilt in **Godot 4.8** (`godot/`) as a top-down 2D game: you walk around the shop
 and step up to each station to do its part by hand. Mac and Windows first, mobile later. The Godot prototype plays
@@ -18,22 +19,24 @@ is described (first person, tabs between stations), the Godot version is top-dow
 
 ---
 
-## 1. Design pillars (settled, don't relitigate)
+## 1. Design pillars (the owner's, updated 2026-12-19)
 
+- **The mechanics are the game.** Every job is a small physical action with good feedback, and new content means
+  new actions. Not buttons to click, hold or drag.
+- **Easy to do okay, a little care to do great.** Never hard. A bad result still finishes the job; perfect earns a
+  tip. Difficulty knobs live in `godot/sim/config.gd` (`MINIGAMES`).
 - **Low stress, never idle.** There's always one obvious thing to do, and rarely more than two or three. Days are
   short: 6 to 12 customers.
-- **Choices are the game.** Do / Don't / Ignore, everywhere. At the counter: take the order (standard, rush, or send
+- **Story and characters are flavor.** The pillars below (choices, the MC, the manager) are light structure and
+  jokes, not the focus.
+- **Choices still exist.** Do / Don't / Ignore, everywhere. At the counter: take the order (standard, rush, or send
   them to self-serve), turn it away, or ignore them. On the work: do it properly, cut the corner (always faster), or
   leave it.
 - **The MC is apathetic and never changes.** Choices change actions, not attitude. Manners are never graded.
 - **Consequences are visible moments.** Hidden manager heat, write-ups (3 = fired), delayed consequences that come
   back days later, and every failure shown when it happens (the customer comes back, an email, a report line).
-  Perfect play only earns hollow rewards. That's the joke.
-- **Hands-on work, with skill and stakes** (changed 2026-12-19). You physically load paper, staple, cut, tape,
-  weigh, label, bag, and ring up, each a small mini-game. Doing it well earns tips; botching it gets an unhappy
-  customer. A bad result never blocks the job. The harder orders pay more and risk more.
+  A clean day still only earns a hollow reward from corporate (that's the joke); the real reward is the tips.
 - **You're never lost.** What to do next always glows and says so in a few words.
-- **Satire comes through characters:** coworkers, customer moods, the manager's memos, corporate.
 
 ---
 
@@ -452,7 +455,7 @@ first, does everything properly), **do_everything** (says yes to everything, fir
 |---|---|---|
 | Cut, trim a large print, trim passport photos | Drag the cutter along the dashed line | Stay on the line |
 | Tape a box | Drag the tape gun along the seam | Stay on the line (under 35% and the box comes back damaged) |
-| Staple, laminate, set grommets, whack the copier | A marker sweeps a bar; tap or press Space | Green is good, gold is perfect; it speeds up |
+| Staple, laminate, set grommets, whack the copier | A marker sweeps a bar; tap or press Space | Green is good, gold is perfect, just outside the green is "Close" (partial credit; not for stapling) |
 | Heat press | Hold to heat, let go | In the green. Too soon peels, too long scorches |
 | Roll a large print | Drag the roll across it | Slowly, or it creases |
 | Passport photo | They sway and blink; snap the shutter | Face in the oval, eyes open (two retakes) |

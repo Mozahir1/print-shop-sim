@@ -796,30 +796,30 @@ func _game_for(s: Sim, req: Dictionary) -> MiniGame:
 				return null
 			match j.spec.finishing:
 				"staple":
-					return TimingBar.new({"style": "staple", "hits": clampi(2 + j.spec.copies / 25, 2, 5), "zone": 0.22, "speed": 0.9})
+					return TimingBar.new({"style": "staple", "hits": clampi(2 + j.spec.copies / 25, 2, 5), "zone": Cfg.MINIGAMES.staple.zone, "speed": Cfg.MINIGAMES.staple.speed, "ramp": Cfg.MINIGAMES.staple.ramp, "near_miss": Cfg.MINIGAMES.staple.near_miss})
 				"cut":
-					return CutLine.new({"mode": "cut", "cuts": 2, "label": str(j.spec.item).to_upper()})
+					return CutLine.new({"mode": "cut", "cuts": 2, "tolerance": Cfg.MINIGAMES.cut_tolerance, "label": str(j.spec.item).to_upper()})
 				"laminate":
-					return TimingBar.new({"style": "laminate", "hits": clampi(j.sheets, 2, 4), "zone": 0.16, "speed": 1.1})
+					return TimingBar.new({"style": "laminate", "hits": clampi(j.sheets, 2, 4), "zone": Cfg.MINIGAMES.laminate.zone, "speed": Cfg.MINIGAMES.laminate.speed})
 			return null
 		"trim":
-			return CutLine.new({"mode": "trim", "cuts": 2})
+			return CutLine.new({"mode": "trim", "cuts": 2, "tolerance": Cfg.MINIGAMES.cut_tolerance})
 		"roll":
 			return RollUp.new()
 		"grommets":
-			return TimingBar.new({"style": "grommet", "hits": 4, "zone": 0.13, "speed": 1.35})
+			return TimingBar.new({"style": "grommet", "hits": 4, "zone": Cfg.MINIGAMES.grommet.zone, "speed": Cfg.MINIGAMES.grommet.speed})
 		"press":
 			return HoldRelease.new({"style": "press", "presses": mini(j.spec.copies, 3) if j != null else 1})
 		"take_photo":
 			return Shutter.new()
 		"cut_photos":
-			return CutLine.new({"mode": "photo", "cuts": 2, "tolerance": 16.0})
+			return CutLine.new({"mode": "photo", "cuts": 2, "tolerance": Cfg.MINIGAMES.photo_cut_tolerance})
 		"shred":
 			return Shredder.new({"bundles": clampi((p.weight if p != null else 8) / 2, 3, 10)})
 		"tape":
-			return CutLine.new({"mode": "tape", "cuts": 1, "tolerance": 20.0})
+			return CutLine.new({"mode": "tape", "cuts": 1, "tolerance": Cfg.MINIGAMES.tape_tolerance})
 		"fix_copier":
-			return TimingBar.new({"style": "whack", "hits": 3, "zone": 0.25, "speed": 1.0})
+			return TimingBar.new({"style": "whack", "hits": 3, "zone": Cfg.MINIGAMES.whack.zone, "speed": Cfg.MINIGAMES.whack.speed})
 		"fix_card_reader":
 			return HoldRelease.new({"style": "reset", "no_over": true, "zone": [0.6, 1.0], "thing": "Card reader", "say": "Hold the reset button until it's in the green"})
 		"restart_router":

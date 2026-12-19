@@ -40,7 +40,7 @@ func _new_zone() -> void:
 
 
 func tick(dt: float) -> void:
-	pos += dir * dt * speed * (1.0 + 0.12 * scores.size())
+	pos += dir * dt * speed * (1.0 + params.get("ramp", Cfg.MINIGAMES.timing_ramp) * scores.size())
 	if pos > 1.0:
 		pos = 2.0 - pos
 		dir = -1.0
@@ -63,9 +63,13 @@ func on_press(_p: Vector2) -> void:
 		word = "Perfect!"
 		col = Color("#ffd54f")
 	elif off <= zone / 2.0:
-		score = 0.75
+		score = 0.8 if params.get("near_miss", true) else 0.75  # (stapling keeps its old grading)
 		word = "Good"
 		col = Color("#a5d6a7")
+	elif off <= zone and params.get("near_miss", true):
+		score = 0.55
+		word = "Close"
+		col = Color("#e0e0e0")
 	else:
 		shake = 0.6
 	scores.append(score)

@@ -5,8 +5,10 @@ sessions.
 
 ## Where things stand (2026-12-19)
 
-- A low-stress, satirical job game about working the counter of a print and ship shop. The owner works at one in
-  real life, so the details are drawn from the real job.
+- **A relaxed, mechanics-first game about doing the hands-on jobs of a print and ship shop**: turn your brain off
+  and do silly, satisfying actions (drag the cutter down a poster, slam the stapler, press a shirt, feed the
+  shredder). The owner works at one in real life, so the actions come from the real job. (Changed 2026-12-19: it
+  used to be a story/satire game where characters carried it; see "Game direction".)
 - **The game is now Godot 4.8 (GDScript), in `godot/`.** Target: Mac and Windows first, mobile later (touch already
   works: tap to walk, tap a station to use it). It's a **top-down 2D shop you walk around** (owner's call,
   2026-12-19), with each station's hands-on part in a panel when you step up to it.
@@ -40,25 +42,26 @@ up), **banner** (vinyl on the wide-format: trim, grommets, roll), **tshirt** (he
 heat press), **shredding** (pay first, they leave, you shred it). New stations: heat press, shredder, photo corner.
 The bots play with keyed hands (quality 0.55 to 1.0).
 
-**Not ported yet:** coworkers (agent, schedule, hooks, requests, their register), MC monologue beyond a few lines,
-traits beyond patience and dialogue, the dev drawer's spawn/trigger tools, the human-pace bot, sound, art. Bot balance
-is close to the TS numbers (smart about 11 served a day, ignore fired on day 3) except **turn_away isn't fired in 15
-days** (TS: about day 12); worth a look when tuning.
+**What's next (priorities):** more and better actions (new orders with new mechanics, more feel and feedback in the
+ones there are: sound, particles, art), tuning each mini-game by playing it. Lower priority: the TS prototype's
+story side that isn't ported (coworkers, more MC lines, customer traits, the dev drawer's spawn tools, the
+human-pace bot). Bot balance is close to the TS numbers except turn_away isn't fired in 15 days (TS: about day 12).
 
-## Game direction (settled, don't relitigate)
+## Game direction (the owner's, 2026-12-19; don't relitigate)
 
-- **Low stress, never idle.** Always one obvious thing to do, rarely more than two or three. 6 to 12 customers a day.
-- **Choices are the game:** Do / Don't / Ignore everywhere. Cutting the corner is always faster.
-- **The MC is apathetic and never changes.** Choices change actions, not attitude. Manners are never graded.
-- **Consequences are visible moments:** hidden manager heat, write-ups (3 = fired), delayed consequences, every
-  failure shown when it happens. Perfect play earns hollow rewards (the joke).
-- **Hands-on work with skill and stakes (changed by the owner 2026-12-19; was "never a skill test").** Each physical
-  step is a small mini-game (drag the cutter along the line, time the stapler, let go of the heat press in the
-  green). How well you do sets the job's quality: great work earns a tip and a happy customer, sloppy work an unhappy
-  one (and maybe a complaint). Skill never blocks a job: a bad result still finishes it. Harder orders (banners,
-  T-shirts, passport photos) pay more and risk more, so there's a reason to take them on or turn them away.
-- **The player is never lost:** the next thing glows and says what to do in a few words.
-- **Human playability is the bar.** Bots finishing days proves balance, not that a person can play it.
+- **The mechanics are the game.** It's fun because the actions are fun: tactile, a bit silly, with good visual
+  feedback (the strip falls off when you cut, the staple goes in crooked when you miss, the shirt scorches). Not
+  "click, hold or drag" on a button. New content means new actions, and every action should feel like doing it.
+- **Easy to do okay, a little care to do great.** It is never meant to be hard. Some effort gets a decent result;
+  perfect is a bonus (a tip, a happy customer). A bad result still finishes the job. When a game feels hard, make it
+  easier: grommets started too hard and were eased. All difficulty knobs are in `Cfg.MINIGAMES`. Stapling is
+  where the owner likes it; leave it.
+- **Turn your brain off.** Low stress, never idle: always one obvious thing to do, rarely more than two or three.
+  The next thing glows and says what to do in a few words. No juggling, no memorizing.
+- **Story, satire and characters are flavor, not the point.** The manager, heat and write-ups, Do / Don't / Ignore,
+  delayed consequences, the MC's dry lines and customer quirks stay as light structure and jokes, but they shouldn't
+  grow into the focus. Coworkers aren't a priority.
+- **Human playability is the bar.** Bots finishing days proves balance, not that a person enjoys it.
 
 ## Tried and rejected (don't bring back)
 
@@ -234,3 +237,5 @@ feel: `station.ts` (pick up / place / hold / tap / pick components, glow + arrow
   `legacy/` to be deleted later. Screenshots in `playtest/godot-v1/`.
 - 2026-12-19 (v2): skill-based mini-games for every physical step, quality, tips and sloppy work; new orders
   (passport photos, banners, T-shirts, shredding) and stations. Screenshots in `playtest/godot-v2/`.
+- 2026-12-19: direction changed to mechanics-first ("turn your brain off and do silly actions"); story and
+  characters became flavor. Timing games eased (grommets were too hard); difficulty moved to `Cfg.MINIGAMES`.

@@ -158,6 +158,20 @@ const PASSPORT_CENTS := 1699  # two photos
 const SHRED_PER_LB := 150
 const SHREDDING := {"weight_lb": [4, 20], "lb_per_minute": 4.0, "jam_minutes": 3.0}
 
+## How forgiving each mini-game is. The point is the fun of doing it, not the challenge: a little care gets a good
+## result, perfect is a bonus. zone: share of the timing bar that's green (gold is the middle third). speed: sweeps a
+## second (it speeds up by ramp per hit). tolerance: px off the line before a cut counts as wobbly.
+const MINIGAMES := {
+	"staple": {"zone": 0.22, "speed": 0.9, "ramp": 0.12, "near_miss": false},  # (the owner likes it as it is)
+	"laminate": {"zone": 0.26, "speed": 0.85},
+	"grommet": {"zone": 0.28, "speed": 0.75},
+	"whack": {"zone": 0.32, "speed": 0.75},
+	"timing_ramp": 0.04,
+	"cut_tolerance": 26.0,
+	"photo_cut_tolerance": 22.0,
+	"tape_tolerance": 26.0,
+}
+
 ## How well hands-on work went (0..1, from the mini-games). Skill never blocks a job: it decides how it turns out.
 ## Great work gets a tip and a happy customer; sloppy work gets an unhappy one (and maybe a complaint).
 const QUALITY := {
