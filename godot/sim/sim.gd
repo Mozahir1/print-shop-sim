@@ -1456,6 +1456,8 @@ func left_undone() -> Array:
 			out.append("Package #%d isn't in the bin" % p.id)
 		if p.kind == "shred" and p.status == "paid":
 			out.append("%s's shredding isn't done" % p.to)
+		if p.kind == "ship" and p.paid and p.status in ["new", "boxed", "packed", "weighed"]:
+			out.append("Package #%d isn't packed" % p.id)
 	return out
 
 
@@ -1539,6 +1541,8 @@ func active_count() -> int:
 		if p.status in ["labeled", "scanned"] and p.paid:
 			n += 1
 		if p.kind == "shred" and p.status == "paid":
+			n += 1
+		if p.kind == "ship" and p.paid and p.status in ["new", "boxed", "packed", "weighed"]:
 			n += 1
 	return n
 
@@ -1643,18 +1647,12 @@ func current_step() -> Dictionary:
 		"ship":
 			if p == null:
 				return {}
-			match p.status:
-				"new":
-					return _step("pack", {"alts": ["tape_shut"]})
-				"boxed":
-					return _step("tape")
-				"packed":
-					return _step("weigh")
-				"weighed":
-					return _step("label")
-				"labeled":
-					return _ring_up_step() if not p.paid else _step("bin")
-			return {}
+			if not p.paid:
+				return _ring_up_step()  # (charge them while they're at the counter; the packing is yours after)
+			var next := _ship_next(p)
+			if next == "":
+				return {}
+			return _step(next, {"alts": ["tape_shut"]} if next == "pack" else {})
 		"dropoff":
 			if p == null:
 				return {}
@@ -1696,6 +1694,13 @@ func current_step() -> Dictionary:
 				return _step("shred", {"hint": "Shred %s's box (%d lb)" % [p.to, p.weight]})
 			return {}
 	return {}
+
+
+## The next shipping-bench step for a paid package, or "" when it's in the bin.
+static func _ship_next(p: Dictionary) -> String:
+	if p.kind != "ship" or not p.paid:
+		return ""
+	return {"new": "pack", "boxed": "tape", "packed": "weigh", "weighed": "label", "labeled": "bin"}.get(p.status, "")
 
 
 func _ring_up_step() -> Dictionary:
@@ -1776,6 +1781,10 @@ func suggested() -> Dictionary:
 	for p in packages:
 		if p.kind == "shred" and p.status == "paid":
 			return {"station": "shredder", "text": "Shred %s's box" % p.to, "action": {"type": "shred", "package_id": p.id}}
+	for p in packages:
+		var nx := _ship_next(p)
+		if nx != "" and nx != "bin":
+			return {"station": "shipping", "text": "Finish packing #%d" % p.id, "action": {"type": nx, "package_id": p.id}}
 	if copier.status == "broken" and not copier.sign:
 		return {"station": "self_serve", "text": "Fix the self-serve copier", "action": {"type": "fix_copier"}}
 	if card_reader == "down":
@@ -1852,6 +1861,10 @@ func offers(station: String) -> Array:
 				if j.status == "printed" and j.machine == "wide" and (workflow == null or workflow.get("job_id", -1) != j.id):
 					out.append({"label": "Cut order #%d off the roll" % j.id, "req": {"type": "trim", "job_id": j.id}})
 		"shipping":
+			for p in packages:
+				var nx := _ship_next(p)
+				if nx != "" and nx != "bin" and (workflow == null or workflow.get("package_id", -1) != p.id):
+					out.append({"label": "Finish packing #%d (%s)" % [p.id, p.to], "req": {"type": nx, "package_id": p.id}})
 			if truck.status == "waiting":
 				if not _binned().is_empty():
 					out.append({"label": "Hand the bin to the driver (%d)" % _binned().size(), "req": {"type": "hand_off"}})
@@ -1938,6 +1951,12 @@ func can_start(req: Dictionary) -> String:
 		"shred":
 			var p: Variant = pkg(req.get("package_id", -1))
 			return "" if p != null and p.kind == "shred" and p.status == "paid" else "Nothing to shred."
+		"pack", "tape_shut", "tape", "weigh", "label":
+			var p: Variant = pkg(req.get("package_id", -1))
+			if p == null:
+				return "No package."
+			var nx := _ship_next(p)
+			return "" if nx == type or (type == "tape_shut" and nx == "pack") else "That's not next for this package."
 	return "That isn't something to do right now."
 
 
@@ -2067,6 +2086,9 @@ func _open_workflow_for(req: Dictionary) -> void:
 			workflow = {"kind": "take_order", "job_id": j.id, "customer_id": j.customer_id, "done": [], "started_at": time}
 		"shred":
 			workflow = {"kind": "shredding", "package_id": req.package_id, "done": [], "started_at": time}
+		"pack", "tape_shut", "tape", "weigh", "label":
+			var p: Dictionary = pkg(req.package_id)
+			workflow = {"kind": "ship", "package_id": p.id, "customer_id": p.customer_id, "done": [], "started_at": time}
 		"open_message":
 			var m: Dictionary = msg(req.message_id)
 			if m.kind == "web_order" and job(m.job_id) != null and job(m.job_id).status == "unread":
@@ -2320,7 +2342,6 @@ func _ring_up(t: Dictionary, c: Variant, j: Variant, p: Variant) -> void:
 			p.status = "paid"
 		else:
 			stats.shipments += 1
-			_judge(c, p.get("q", -1.0), p.price)
 		leave(c, "served")
 
 

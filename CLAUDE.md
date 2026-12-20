@@ -19,6 +19,9 @@ TypeScript prototype and its docs, due for deletion: don't build on them, and do
 - **No math, no busywork.** The register works out totals and change. Progression skills can remove friction
   (orders and labels that fill themselves in).
 - **Always one obvious thing to do.** The next station glows with an arrow and a few words.
+- **One visit per area.** A job's steps in the same place happen back to back; no walking back and forth. Shipping
+  is: talk and charge at the counter (they leave), then pack, tape, weigh, label and bin at the bench. Only go back
+  to the counter when you have to hand something over (pickups, packages, passport photos).
 - **Pixel art** per `ART_DIRECTION.md`: 2x pixels, 3/4 top-down, plum outlines, a 34-color palette.
 
 ## How it's built (`godot/`)

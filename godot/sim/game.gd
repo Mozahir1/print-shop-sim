@@ -194,7 +194,7 @@ func end_day(s: Sim) -> Dictionary:
 				break
 	var keep_packages := []
 	for p in s.packages:
-		if p.status in ["labeled", "scanned", "binned"] or (p.kind == "shred" and p.status == "paid"):
+		if p.status in ["labeled", "scanned", "binned"] or (p.kind == "shred" and p.status == "paid") or (p.kind == "ship" and p.paid):
 			keep_packages.append(p.duplicate(true))
 		elif p.kind == "held" and (p.status == "held" or p.status == "found"):
 			var cp: Dictionary = p.duplicate(true)

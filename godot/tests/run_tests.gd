@@ -123,6 +123,31 @@ func run_tests() -> void:
 	check(ss.pkg(shc.package_id).status == "shredded", "shredded")
 	# new print kinds route to the right machines
 	check(Orders.machine_for({"media": "banner"}) == "wide" and Orders.machine_for({"media": "transfer"}) == "printer", "banners on the wide-format, transfers on the printer")
+	# shipping: charge at the counter, then everything at the bench in one visit
+	var sh := Sim.create(41, {})
+	sh.director.enabled = false
+	sh.listen = false
+	var ship_c := sh.spawn_customer("ship")
+	sh.next_please()
+	sh.start_task({"type": "talk"})
+	sh.tick(1.1)
+	sh.start_task({"type": "respond", "choice": "take"})
+	sh.tick(2)
+	var order: Array = []
+	var stations: Array = []
+	var guard2 := 0
+	while sh.workflow != null and guard2 < 20:
+		guard2 += 1
+		var st := sh.current_step()
+		if st.is_empty():
+			break
+		order.append(st.type)
+		stations.append(st.station)
+		sh.start_task(sh._req_for(st))
+		sh.tick(6)
+	check(order == ["ring_up", "pack", "tape", "weigh", "label", "bin"], "shipping order: ring up, then pack, tape, weigh, label, bin (%s)" % [order])
+	check(stations.slice(1).all(func(x): return x == "shipping"), "after ringing up, every step is at the shipping bench")
+	check(ship_c.state == "gone" and sh.pkg(ship_c.package_id).status == "binned", "they leave after paying; the box ends up in the bin")
 	# progression: profit and XP at the end of a day, buying, learning, and what the perks do
 	var gp := Game.create(31)
 	var day1 := gp.start_day()

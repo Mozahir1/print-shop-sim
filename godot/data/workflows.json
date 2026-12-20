@@ -696,11 +696,11 @@
       "steps": [
         "talk",
         "respond",
+        "ring_up",
         "pack",
         "tape",
         "weigh",
         "label",
-        "ring_up",
         "bin"
       ]
     },
