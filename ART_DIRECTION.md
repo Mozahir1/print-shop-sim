@@ -21,7 +21,7 @@ you could play with your brain off: nothing busy, nothing dark, everything reada
 - **People: 16x24 art pixels,** big head (8x8), small body, 4 directions (down, up, left, right) and 3 frames
   (stand, step, step). Customers vary by skin, hair, hair style, shirt and pants, drawn from the palette.
   You wear the shop's blue polo and a red apron.
-- **Text stays out of the art.** Labels and numbers are drawn by the game, so sprites never need redrawing for a
+- **Text stays out of the art** (except the logo and the shop's sign). Labels and numbers are drawn by the game, so sprites never need redrawing for a
   wording change.
 
 ## Palette (34 colors)
@@ -64,6 +64,9 @@ that file (or remove it from the generator). The game only cares about the file 
 | `chair`, `plant`, `door` | 14x16, 14x22, 50x8 | Waiting-area chair, plant, front door |
 | `bag`, `box`, `sign` | 8x10, 10x9, 14x10 | Pickup bag, package, out of order sign |
 | `person_player`, `person_0` ... `person_15` | 54x104 sheets | 18x26 cells: 3 frames across, 4 directions down (down, up, left, right) |
+| `title_shop`, `title_house_a`, `title_house_b` | 212x162, 132x124, 112x142 | The title screen's street: your shop, and the neighbours |
+| `title_skyline`, `title_cloud`, `title_lamp`, `title_tree` | 160x64, 64x22, 20x76, 48x64 | The rest of the street |
+| `title_logo` | 300x80 | The logo's letters in white; the game prints them in cyan, magenta, yellow and black |
 | `icon_*` | 24x24 | The computer's apps (`orders`, `email`, `web`, `devices`) and the picture tiles: color, sides, paper, finishing, shipping service; `icon_star`, `icon_star_empty`, `icon_done` and `icon_todo` are 12x12 |
 | `ui_window`, `ui_wallpaper` | 24x24, 32x32 | The computer's window frame and its desktop |
 | `ui_panel`, `ui_button`, `ui_note` | 24x24, 12x12, 16x16 | 9-slice UI frames (buttons are grey and tinted by the game) |

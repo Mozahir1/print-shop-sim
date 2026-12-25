@@ -5,7 +5,6 @@ extends RefCounted
 ## Coworkers aren't in the Godot prototype yet.
 
 const VERSION := 1
-const SAVE_PATH := "user://save.json"
 
 var base_seed := 0
 var day := 1
@@ -272,16 +271,27 @@ static func from_dict(d: Dictionary) -> Game:
 	return g
 
 
+## Tests, bots and screenshot scripts (anything run with --script) keep their own files, so they can never touch the
+## player's save.
+static func is_test_run() -> bool:
+	var loop := Engine.get_main_loop()
+	return loop != null and loop.get_script() != null
+
+
+static func save_path() -> String:
+	return "user://test_save.json" if is_test_run() else "user://save.json"
+
+
 func save() -> void:
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(to_dict()))
 
 
 static func load_saved() -> Game:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path()):
 		return null
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(save_path(), FileAccess.READ)
 	var parsed: Variant = JSON.parse_string(f.get_as_text())
 	if not parsed is Dictionary:
 		return null
@@ -289,5 +299,5 @@ static func load_saved() -> Game:
 
 
 static func clear_save() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	if FileAccess.file_exists(save_path()):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path()))

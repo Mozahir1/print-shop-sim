@@ -72,6 +72,7 @@ func _ready() -> void:
 	dev_label.position = Vector2(16, 600)
 	dev_label.visible = false
 	ui.add_child(dev_label)
+	Settings.load_saved()
 	_show_title()
 
 
@@ -251,20 +252,19 @@ func _overlay(lines: Array, buttons: Array) -> void:
 func _show_title() -> void:
 	screen = "title"
 	sim = null
-	var saved := Game.load_saved()
-	var buttons: Array = [["New game", func(): _new_game()]]
-	if saved != null and not saved.fired:
-		var resume := func():
-			game = saved
-			_start_day()
-		buttons.push_front(["Continue (day %d)" % saved.day, resume])
-	_overlay([
-		["Print Shop Sim", 40, Color("#ffca28")],
-		["You own a little print and ship shop. Customers come in and you do their jobs by hand: cut posters, staple handouts, press T-shirts, snap passport photos, feed the shredder.", 19],
-		["Good work earns tips. Every day's profit buys better equipment, and experience levels up your skills. Keep corporate happy: three strikes and they pull your franchise.", 17, Color("#b0bec5")],
-		["Walk: click or tap the floor, or WASD / arrows.  Use a station: click it, or stand at it and press E.  The glowing station with the arrow is what to do next.", 16, Color("#90a4ae")],
-		["Space pauses. 1, 2, 3 set the speed. Esc steps back.", 16, Color("#90a4ae")],
-	], buttons)
+	_clear_overlay()
+	close_panel()
+	var title := Title.new()
+	title.main = self
+	var found := Game.load_saved()
+	title.saved = found if found != null and not found.fired else null
+	ui.add_child(title)
+	overlay = title
+
+
+func resume(from: Game) -> void:
+	game = from
+	_start_day()
 
 
 func _new_game() -> void:

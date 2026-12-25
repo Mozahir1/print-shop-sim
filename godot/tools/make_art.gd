@@ -45,6 +45,7 @@ func _initialize() -> void:
 	people()
 	ui()
 	icons()
+	title()
 	print("made %d sprites: %s" % [made.size(), ", ".join(made)])
 	quit()
 
@@ -934,3 +935,193 @@ func icons() -> void:
 		rect(2, 9, 3, 2, c)
 		rect(7, 9, 3, 2, c)
 		icon("star" if full else "star_empty")
+
+
+# =====================================================================================================
+# the title screen: the street, your shop, and the logo
+# =====================================================================================================
+
+## 5x7 letters, for signs and the logo (the only words that live in the art).
+const GLYPHS := {
+	"P": ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."],
+	"R": ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+	"I": ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"],
+	"N": ["#...#", "##..#", "##..#", "#.#.#", "#..##", "#..##", "#...#"],
+	"T": ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+	"S": [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
+	"H": ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+	"O": [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+	"M": ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"],
+	"E": ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
+	"&": [".##..", "#..#.", "#..#.", ".##..", "#.#.#", "#..#.", ".##.#"],
+}
+
+
+func words(x: int, y: int, text: String, k: int, c: Color, bold := 0) -> void:
+	for ch in text:
+		if GLYPHS.has(ch):
+			for r in 7:
+				for q in 5:
+					if GLYPHS[ch][r][q] == "#":
+						rect(x + q * k, y + r * k, k + bold, k + bold, c)
+		x += 6 * k
+
+
+## Puts a sprite that's already been made onto this one.
+func paste(name: String, x: int, y: int, from := Rect2i()) -> void:
+	var other := Image.load_from_file(ProjectSettings.globalize_path("res://art/%s.png" % name))
+	var r := from if from.size != Vector2i.ZERO else Rect2i(Vector2i.ZERO, other.get_size())
+	img.blend_rect(other, r, Vector2i(x, y))
+
+
+func bricks(x: int, y: int, w: int, h: int, c: Color, mortar: Color) -> void:
+	rect(x, y, w, h, c)
+	for r in range(0, h, 4):
+		hl(x, y + r + 3, w, mortar)
+		for q in range(4 if (r / 4) % 2 == 0 else 0, w, 8):
+			vl(x + q, y + r, mini(3, h - r), mortar)
+
+
+## A sash window: lit (someone's up) or dark.
+func window(x: int, y: int, w: int, h: int, lit: bool) -> void:
+	rect(x - 2, y - 2, w + 4, h + 4, C.white)
+	rect(x - 3, y + h + 2, w + 6, 2, C.grey_l)
+	rect(x, y, w, h, C.yellow if lit else C.blue_d)
+	if lit:
+		rect(x, y, 4, h, C.orange_l)
+		rect(x + w - 4, y, 4, h, C.orange_l)
+	else:
+		line(x + 3, y + w - 4, x + w - 5, y + 4, C.blue)
+		line(x + 5, y + w - 4, x + w - 3, y + 4, C.blue)
+	hl(x, y + h / 2, w, C.white)
+
+
+func title() -> void:
+	shop_front()
+	house("title_house_a", 132, 124, C.wood_p, C.wood_p.lerp(C.wood_l, 0.5), C.teal, [true, false, false])
+	house("title_house_b", 112, 142, C.teal, C.teal_d, C.orange, [false, true])
+	# far-off rooftops, one flat color
+	canvas(160, 64)
+	var far := C.blue_l.lerp(C.purple_l, 0.45)
+	for b in [[0, 26, 26], [24, 12, 22], [46, 34, 30], [74, 18, 18], [92, 28, 34], [124, 6, 14], [138, 24, 22]]:
+		rect(b[0], b[1], b[2], 64 - b[1], far)
+		for yy in range(b[1] + 5, 60, 7):
+			for xx in range(b[0] + 4, b[0] + b[2] - 4, 6):
+				if (xx * 3 + yy) % 5 != 0:
+					rect(xx, yy, 2, 3, far.lerp(C.yellow_l, 0.45))
+	save("title_skyline")
+	canvas(64, 22)
+	for e in [[18, 14, 14, 7], [32, 9, 14, 9], [46, 14, 14, 7]]:
+		ellipse(e[0], e[1], e[2], e[3], C.white)
+	rect(8, 16, 48, 5, C.white)
+	for x in range(8, 56):
+		if img.get_pixel(x, 19).a > 0.5:
+			px(x, 19, C.grey_l)
+			px(x, 20, C.grey_l)
+	save("title_cloud")
+	canvas(20, 76)
+	rect(9, 14, 3, 58, C.dark)
+	rect(6, 70, 9, 5, C.dark)
+	rect(4, 4, 13, 11, C.yellow_l)
+	rect(3, 2, 15, 3, C.dark)
+	rect(4, 14, 13, 2, C.dark)
+	outline()
+	save("title_lamp")
+	canvas(48, 64)
+	rect(21, 40, 6, 22, C.wood_d)
+	ellipse(24, 24, 21, 20, C.green)
+	ellipse(17, 17, 10, 9, C.green_l)
+	ellipse(33, 32, 9, 8, C.green_d)
+	outline()
+	save("title_tree")
+	# the logo: white letters, so the game can lay them down one ink at a time
+	canvas(300, 80)
+	words(0, 0, "PRINT SHOP", 5, C.white, 2)
+	words(0, 42, "SIM", 5, C.white, 2)
+	save("title_logo")
+
+
+## Next door: a plain building with its shutters down.
+func house(name: String, w: int, h: int, wall: Color, mortar: Color, trim: Color, lit: Array) -> void:
+	canvas(w, h)
+	bricks(4, 8, w - 8, h - 8, wall, mortar)
+	rect(1, 1, w - 2, 7, trim)
+	hl(1, 1, w - 2, trim.lerp(C.white, 0.4))
+	var gap := (w - 8) / lit.size()
+	for i in lit.size():
+		window(4 + i * gap + gap / 2 - 9, 20, 18, 24, lit[i])
+	rect(10, h - 62, w - 20, 8, trim)
+	for x in range(10, w - 10, 8):
+		rect(x, h - 54, 4, 4, trim)
+	rect(14, h - 46, w - 28, 45, C.grey)
+	for y in range(h - 44, h - 2, 4):
+		hl(14, y, w - 28, C.grey_d)
+	rect(w / 2 - 4, h - 7, 8, 3, C.dark)
+	outline()
+	save(name)
+
+
+func shop_front() -> void:
+	canvas(212, 162)
+	var mortar: Color = C.red_d.lerp(C.ink, 0.35)
+	bricks(5, 10, 202, 151, C.red_d, mortar)
+	# the roof edge
+	rect(1, 1, 210, 9, C.wood_l)
+	hl(1, 1, 210, C.wood_p)
+	hl(1, 9, 210, C.wood_d)
+	for x in range(6, 206, 10):
+		rect(x, 6, 5, 3, C.wood)
+	for i in 3:
+		window(26 + i * 68, 19, 24, 24, i == 1)
+	# the sign
+	rect(10, 52, 192, 24, C.ink)
+	rect(12, 54, 188, 20, C.blue_d)
+	frame(13, 55, 186, 18, C.blue)
+	words(35, 58, "PRINT & SHIP", 2, C.yellow_l)
+	# the shop window, and what's in it
+	rect(13, 94, 108, 58, C.wood_d)
+	rect(16, 97, 102, 52, C.yellow_l)
+	rect(16, 134, 102, 15, C.wood_l)
+	hl(16, 134, 102, C.wood)
+	paste("printer", 18, 92 + 4)
+	rect(76, 102, 22, 16, C.white)
+	frame(76, 102, 22, 16, C.dark)
+	rect(79, 105, 16, 5, C.teal)
+	rect(79, 111, 16, 4, C.orange)
+	paste("plant", 101, 120)
+	rect(74, 131, 26, 4, C.wood)
+	rect(74, 135, 26, 14, C.wood_d)
+	paste("register", 72, 110)
+	rect(66, 97, 2, 52, C.wood_d)
+	line(20, 124, 44, 100, C.white)
+	line(22, 124, 46, 100, C.white)
+	# the door
+	rect(132, 92, 40, 69, C.wood_d)
+	rect(135, 95, 34, 66, C.wood)
+	rect(139, 99, 26, 40, C.blue_l)
+	line(142, 134, 160, 104, C.white)
+	line(144, 134, 162, 104, C.white)
+	rect(139, 144, 26, 12, C.wood_d)
+	rect(162, 141, 3, 5, C.yellow)
+	# a poster by the door
+	rect(180, 100, 22, 30, C.paper)
+	rect(182, 102, 18, 14, C.purple)
+	rect(184, 106, 14, 2, C.white)
+	rect(184, 110, 9, 2, C.yellow)
+	hl(183, 120, 16, C.grey)
+	hl(183, 123, 12, C.grey)
+	# stone along the bottom
+	for r in [[5, 9], [121, 11], [172, 35]]:
+		rect(r[0], 152, r[1], 9, C.grey_d)
+		hl(r[0], 152, r[1], C.grey)
+	rect(14, 152, 107, 9, C.grey_d)
+	hl(14, 152, 107, C.grey)
+	# the awning
+	for i in 20:
+		var c: Color = C.red if i % 2 == 0 else C.white
+		rect(6 + i * 10, 77, 10, 13, c)
+		rect(7 + i * 10, 90, 8, 2, c)
+		hl(6 + i * 10, 77, 10, c.lerp(C.white, 0.4))
+	hl(6, 88, 200, C.red_d)
+	outline()
+	save("title_shop")

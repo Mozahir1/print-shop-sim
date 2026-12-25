@@ -36,7 +36,7 @@ TypeScript prototype and its docs, due for deletion: don't build on them, and do
 | `data/*.json` | All text: tagged lines picked by situation (`Lines.pick_line`), plus `workflows.json` step definitions |
 | `view/` | `main.gd` (controller, clock pacing, top bar, sticky-note rail, dialogue box, between-day screens incl. "Shop and skills"), `world.gd` (the shop in sprites, depth-sorted; walking on `AStarGrid2D`; people with walk cycles; machine status on the machines), `station_panel.gd` (each station's panel; `_game_for()` picks a step's mini-game, `_mount()` pixelates it), `art.gd` (sprites, pixel UI styles), `minigames/` |
 | `art/`, `tools/` | Sprites drawn in code by `tools/make_art.gd`; hand-drawn PNGs replace them by name. `tools/contact_sheet.gd` puts them all on one image |
-| `tests/` | `run_tests.gd` (sim + progression, `-- --batch N` balance), `minigames_test.gd`, `panel_test.gd`, `computer_test.gd` (presses the computer's real buttons), `ui_smoke.gd` (a whole day through the real scene), `shots.gd` and `peek.gd` (screenshots; need a window) |
+| `tests/` | `run_tests.gd` (sim + progression, `-- --batch N` balance), `minigames_test.gd`, `panel_test.gd`, `computer_test.gd` (presses the computer's real buttons), `title_test.gd` (the menu), `ui_smoke.gd` (a whole day through the real scene), `shots.gd` and `peek.gd` (screenshots; need a window) |
 
 Key ideas:
 - **One way to act:** `Sim.next_please()`, `can_start(req)`, `start_task(req)`, `go_home()`, for the player, bots
@@ -56,6 +56,10 @@ Key ideas:
   off, and the button lists what's left. Paper comes first because it settles other rows (`Orders.ONE_SIDED`,
   `FIXED_FINISHING`): never ask for something the customer didn't mention. `run_tests.gd` checks every order kind for
   gaps, so a new kind has to say everything its form asks.
+- **The title screen** (`view/title.gd`) draws its own street scene and holds the menu; `main._show_title()` makes it.
+  `view/settings.gd` keeps what isn't part of a save (full screen).
+- **Tests never touch the player's save:** anything run with `--script` uses `user://test_save.json`
+  (`Game.save_path()`). Keep it that way: an earlier smoke test used to overwrite the real one.
 - **Store reviews:** some customers leave one as they go (`Sim._maybe_review`, `Cfg.REVIEWS`, text in
   `data/reviews.json`); stars follow how the visit went. Past ones are in `Game.reviews`. They're only for reading so
   far: the rating doesn't change anything.
@@ -65,7 +69,7 @@ Key ideas:
 ## Commands (from `godot/`, `G=/Applications/Godot.app/Contents/MacOS/Godot`)
 
 - Play: `$G --path .` (or open `project.godot` in the editor, F5)
-- Tests: `$G --headless --script res://tests/run_tests.gd`, then `minigames_test.gd`, `panel_test.gd`, `computer_test.gd`,
+- Tests: `$G --headless --script res://tests/run_tests.gd`, then `minigames_test.gd`, `panel_test.gd`, `computer_test.gd`, `title_test.gd`,
   `ui_smoke.gd` the same way
 - Screenshots: `$G --path . --script res://tests/shots.gd` (to `playtest/godot-v3/`), `shots_computer.gd` (every
   computer screen, to `playtest/godot-v5/`);
