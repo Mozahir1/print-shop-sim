@@ -21,6 +21,21 @@ func _process(_dt: float) -> bool:
 		main.game.day = 4
 		main._show_upgrades()
 		return false
+	if frames == 3 and OS.get_cmdline_user_args().has("checkout"):
+		main._new_game()
+		main._clear_overlay()
+		main.screen = "play"
+		var cs: Sim = main.sim
+		cs.director.enabled = false
+		cs.spawn_customer("ship")
+		cs.next_please()
+		cs.start_task({"type": "talk"})
+		cs.tick(1.1)
+		cs.start_task({"type": "respond", "choice": "take"})
+		cs.tick(3)
+		return false
+	if frames == 100 and OS.get_cmdline_user_args().has("checkout"):
+		main.open_panel("counter")
 	if frames == 3:
 		main._new_game()
 		main._clear_overlay()

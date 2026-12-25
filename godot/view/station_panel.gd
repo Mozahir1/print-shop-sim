@@ -174,7 +174,13 @@ func _build(s: Sim) -> void:
 	v.add_child(body)
 	# Busy: just the progress.
 	if s.task != null:
-		body.add_child(_label("%s..." % str(s.task.doing).capitalize(), 20))
+		var doing := "%s..." % str(s.task.doing).capitalize()
+		if s.task.type in Sim.CHECKOUT:
+			var who: Variant = s.cust(s.task.get("customer_id", -1))
+			doing = "Checking out %s" % who.name if who != null else "Checking out"
+			if s.amount_due() > 0 and s.task.type != "hand_over":
+				doing += "   %s" % Lines.money(s.amount_due())
+		body.add_child(_label(doing, 20))
 		progress = ProgressBar.new()
 		progress.custom_minimum_size = Vector2(0, 26)
 		progress.show_percentage = false
@@ -794,24 +800,4 @@ func _game_for(s: Sim, req: Dictionary) -> MiniGame:
 			return HoldRelease.new({"style": "reset", "no_over": true, "zone": [0.6, 1.0], "thing": "Card reader", "say": "Hold the reset button until it's in the green"})
 		"restart_router":
 			return HoldRelease.new({"style": "reset", "no_over": true, "zone": [0.6, 1.0], "thing": "Router", "say": "Hold the power button until it's in the green"})
-		"ring_up", "manual_ring_up":
-			# The register works out the total and the change; you just take the money.
-			var due := s.amount_due()
-			var total := {"look": "register", "rect": Rect2(330, 40, 240, 80), "label": "Total %s" % Lines.money(due)}
-			if c != null and c.pays == "cash":
-				var given := Sim.cash_given(due)
-				var change := given - due
-				var screen := total.duplicate()
-				screen.label = "Total %s. Change %s" % [Lines.money(due), Lines.money(change)]
-				var items: Array = [{"look": "cash", "label": Lines.money(given), "at": Vector2(120, 210), "size": Vector2(110, 54), "to": Rect2(340, 150, 220, 110), "say": "Put their %s in the drawer" % Lines.money(given), "target": "Drawer", "pop": "Ka-ching"}]
-				if change > 0:
-					items.append({"look": "cash", "label": Lines.money(change), "at": Vector2(450, 205), "size": Vector2(90, 46), "to": Rect2(30, 60, 200, 110), "say": "Hand them their %s change" % Lines.money(change), "target": "Their hand", "pop": "Thanks"})
-				return DragSeq.new({"scenery": [screen, {"look": "slot", "rect": Rect2(340, 150, 220, 110)}, {"look": "hand", "rect": Rect2(30, 60, 200, 110), "label": "Their hand"}], "items": items})
-			if req.type == "manual_ring_up":
-				return DragSeq.new({
-					"scenery": [total, {"look": "machine", "rect": Rect2(360, 150, 180, 100), "label": "Card imprinter (the old way)"}],
-					"items": [{"look": "card", "at": Vector2(120, 200), "size": Vector2(96, 60), "to": Rect2(360, 140, 180, 120), "say": "Run their card through the imprinter", "target": "Imprinter", "pop": "Ka-chunk"}]})
-			return DragSeq.new({
-				"scenery": [total, {"look": "reader", "rect": Rect2(390, 150, 120, 110), "label": "Card reader"}],
-				"items": [{"look": "card", "at": Vector2(120, 200), "size": Vector2(96, 60), "to": Rect2(380, 140, 140, 130), "say": "Tap their card on the reader", "target": "Reader", "pop": "Beep. Approved"}]})
 	return null

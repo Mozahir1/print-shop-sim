@@ -24,6 +24,8 @@ const CHORES := [
 	"clear_jam", "load_paper", "fix_copier", "out_of_order_sign", "fix_card_reader", "restart_router",
 	"hand_off", "let_truck_go", "bin", "usher_out",
 ]
+## Steps that run by themselves once you're at the counter: nothing to click, just a couple of seconds.
+const CHECKOUT := ["ring_up", "manual_ring_up", "hand_over"]
 const WORKFLOW_LABEL := {
 	"counter": "Someone at the counter", "take_order": "Take an order", "inbox": "A web order",
 	"collect_finish": "Collect and finish", "pickup": "Order pickup", "ship": "Ship a package",
@@ -1706,13 +1708,13 @@ static func _ship_next(p: Dictionary) -> String:
 func _ring_up_step() -> Dictionary:
 	var c: Variant = cust(workflow.get("customer_id", -1))
 	if c != null and c.pays == "card" and card_reader == "down":
-		return _step("manual_ring_up", {"alts": ["fix_card_reader"], "hint": "The card reader's down. Ring up by hand"})
+		return _step("manual_ring_up", {"alts": ["fix_card_reader"], "hint": "The card reader's down. Check them out by hand"})
 	if c != null and c.pays == "card" and card_reader == "restarting":
-		return _step("manual_ring_up", {"hint": "The reader's restarting. Wait, or ring up by hand"})
+		return _step("manual_ring_up", {"hint": "The reader's restarting. Check them out by hand"})
 	return _step("ring_up")
 
 
-## What the customer at the counter owes on this workflow (cents), and what they hand you if it's cash.
+## What the customer at the counter owes on this workflow (cents).
 func amount_due() -> int:
 	if workflow == null:
 		return 0
@@ -1725,13 +1727,6 @@ func amount_due() -> int:
 	if p != null:
 		return p.charge
 	return 0
-
-
-static func cash_given(due: int) -> int:
-	for bill in [500, 1000, 2000, 5000, 10000]:
-		if bill >= due:
-			return bill
-	return int(ceil(due / 10000.0)) * 10000
 
 
 ## Where to go next and what to do there: the one obvious thing. {station, text, action} or {}.
@@ -2327,17 +2322,18 @@ func _apply(t: Dictionary) -> void:
 func _ring_up(t: Dictionary, c: Variant, j: Variant, p: Variant) -> void:
 	if c == null:
 		return
-	# (The register works out the total and the change. No math at the counter.)
 	if workflow.kind == "pickup":
 		_hand_over(c, j, null)
 	elif workflow.kind == "passport":
 		revenue += Cfg.PASSPORT_CENTS
+		emit("paid", {"cents": Cfg.PASSPORT_CENTS})
 		stats.passports += 1
 		_judge(c, _avg(workflow.get("q", [])), Cfg.PASSPORT_CENTS)
 		leave(c, "served")
 	elif p != null:
 		p.paid = true
 		revenue += p.price
+		emit("paid", {"cents": p.charge})
 		if p.kind == "shred":
 			p.status = "paid"
 		else:
@@ -2381,6 +2377,8 @@ func _hand_over(c: Variant, j: Variant, p: Variant) -> void:
 		leave(c, "served")
 		return
 	revenue += j.price
+	if not j.prepaid:
+		emit("paid", {"cents": j.price})
 	if j.kind == "business":
 		stats.business_won += 1
 	_judge(c, job_quality(j), j.price, j.id)

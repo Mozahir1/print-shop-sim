@@ -96,7 +96,7 @@ func _process(_dt: float) -> bool:
 			main.open_dialogue()
 			return false
 		var name: String = "10_" + step.type
-		if step.type in ["finish", "ring_up"]:
+		if step.type == "finish":
 			var j: Variant = s.job(req.get("job_id", -1))
 			var c: Variant = s.cust(req.get("customer_id", -1))
 			name += "_" + (j.spec.finishing if j != null and step.type == "finish" else (c.pays if c != null else ""))

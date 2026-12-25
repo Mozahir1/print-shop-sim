@@ -455,9 +455,19 @@ func open_panel(st: String) -> void:
 	if screen != "play" or not dialogue.is_empty():
 		return
 	panel_station = st
+	_auto_checkout()
 	panel.open(st)
 	world.stop()
 	world.player = World.STATIONS[st].stand
+
+
+## Checkout isn't something you do, it just happens: at the counter with their order, it runs by itself.
+func _auto_checkout() -> void:
+	if panel_station != "counter" or paused or sim.task != null or not dialogue.is_empty():
+		return
+	var step := sim.current_step()
+	if step.get("type", "") in Sim.CHECKOUT:
+		sim.start_task(sim._req_for(step))
 
 
 func close_panel() -> void:
@@ -562,6 +572,7 @@ func _process(dt: float) -> void:
 		world.move(dir, dt)
 	sim.tick(_rate() * dt)
 	_drain_events()
+	_auto_checkout()
 	if sim.over:
 		_end_day()
 		return
@@ -593,6 +604,8 @@ func _drain_events() -> void:
 				toast("\"%s\"" % e.text, Color("#cfd8dc"))
 			"task_done":
 				_after_task(e.type)
+			"paid":
+				world.float_text(world.player - Vector2(0, 62), "+%s" % Lines.money(e.cents), Color("#a3d07a"))
 			"judged":
 				var good: bool = e.good
 				world.float_text(world.player - Vector2(0, 36), e.text, Color("#ffd54f") if good else Color("#ef5350"))
@@ -608,6 +621,8 @@ func _after_task(type: String) -> void:
 	var step := sim.current_step()
 	if panel.visible and not step.is_empty() and step.station != panel_station:
 		close_panel()
+	elif type in Sim.CHECKOUT and step.is_empty() and sim.line().is_empty():
+		close_panel()  # (all done, and nobody's next)
 
 
 func _update_hud() -> void:

@@ -16,7 +16,10 @@ TypeScript prototype and its docs, due for deletion: don't build on them, and do
 - **Turn your brain off.** Easy to do okay, a little care to do great; never hard. A bad result still finishes the
   job, perfect earns a tip. When something feels hard, make it easier (grommets were too hard once). Stapling is
   where the owner likes it. Difficulty knobs: `Cfg.MINIGAMES`.
-- **No math, no busywork.** The register works out totals and change. Progression skills can remove friction
+- **Checkout isn't gameplay.** At the counter with their order it runs by itself in about 2 seconds
+  (`Sim.CHECKOUT`, started by `main._auto_checkout()`): no clicking, no swiping cards, no cash, no typing totals.
+  Mini-games are for making things, not for paperwork.
+- **No math, no busywork.** Progression skills can remove friction
   (orders and labels that fill themselves in).
 - **Always one obvious thing to do.** The next station glows with an arrow and a few words.
 - **One visit per area.** A job's steps in the same place happen back to back; no walking back and forth. Shipping

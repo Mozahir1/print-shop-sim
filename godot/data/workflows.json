@@ -34,49 +34,31 @@
       "station": "counter",
       "held": "bag",
       "pose": "reach",
-      "duration": 1,
+      "duration": 2,
       "thought": "Here you go.",
-      "doing": "handing over an order",
-      "block": "drag",
-      "hint": "Hand it over",
-      "hands": [
-        {
-          "drag": "held",
-          "to": "customer",
-          "say": "Pick up their order",
-          "put": "Hand it to them"
-        }
-      ]
+      "doing": "handing it over",
+      "block": "wait",
+      "hint": "Hand it over"
     },
     "ring_up": {
       "station": "counter",
       "held": "bag",
       "pose": "type",
-      "duration": 2,
+      "duration": 3,
       "thought": "Ring it up.",
-      "doing": "ringing someone up",
-      "block": "number",
-      "hint": "Ring up",
-      "hands": [
-        {
-          "pay": true
-        }
-      ]
+      "doing": "checking someone out",
+      "block": "wait",
+      "hint": "Check them out"
     },
     "manual_ring_up": {
       "station": "counter",
       "held": "pen",
       "pose": "write",
-      "duration": 4,
+      "duration": 5,
       "thought": "Write the card number down.",
-      "doing": "ringing someone up by hand",
-      "block": "number",
-      "hint": "Ring up by hand",
-      "hands": [
-        {
-          "pay": true
-        }
-      ]
+      "doing": "checking someone out by hand",
+      "block": "wait",
+      "hint": "Check them out by hand"
     },
     "make_good": {
       "station": "counter",

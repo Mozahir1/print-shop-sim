@@ -73,15 +73,23 @@ func _run() -> void:
 		if g2 != null:
 			g2.complete(1.0)
 			check(await moved_on(s, step_type), "%s moves on once finished" % step_type)
-	# Finish with that customer (ring them up), so the next part starts with free hands.
-	var guard := 0
-	while s.workflow != null and guard < 20:
-		guard += 1
-		var st := s.current_step()
-		if st.is_empty():
-			break
-		s.start_task(s._req_for(st))
-		s.tick(5)
+	# Checkout runs by itself: step up to the counter and touch nothing.
+	check(s.current_step().get("type", "") == "ring_up", "next is checkout")
+	var before: int = s.revenue
+	main.speed_i = 0
+	main.close_panel()
+	main.open_panel("counter")
+	check(s.task != null and s.task.type == "ring_up", "checkout starts by itself")
+	await frames(2)
+	check(main.panel.game == null, "checkout has nothing to do by hand")
+	var started := Time.get_ticks_msec()
+	while s.workflow != null and Time.get_ticks_msec() - started < 10000:
+		await process_frame
+	var took := (Time.get_ticks_msec() - started) / 1000.0
+	check(took > 0.5 and took < 4.0, "checkout takes a couple of seconds at 1x (%.1f)" % took)
+	print("checkout took %.1f s at 1x" % took)
+	check(s.revenue > before, "and they paid")
+	check(not main.panel.visible, "the panel closes when nobody's next")
 	check(s.workflow == null, "passport customer done")
 	# A chore from a station's own button: clear a jam.
 	s.printer.status = "jammed"
