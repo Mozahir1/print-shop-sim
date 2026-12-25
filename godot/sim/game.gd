@@ -26,6 +26,9 @@ var level := 1
 var skill_points := 0
 var owned: Array = []  # equipment ids
 var skills: Array = []  # skill ids
+var look := Looks.default_look()  # how you look
+var shop := Looks.default_shop()  # how the shop looks: its name, colors, and what's standing where
+var decor_owned: Array = ["plant"]  # decorations you've bought (each can go in as many spots as you like)
 var reviews: Array = []  # store reviews from past days, oldest first (today's are in Sim.reviews)
 
 
@@ -84,6 +87,25 @@ func buy(id: String) -> String:
 		if e.id == id:
 			cash -= e.cost
 			owned.append(id)
+	return ""
+
+
+## Puts a decoration in a spot, buying it first if it's not yours yet. "" clears the spot. Returns why not, or "".
+func decorate(spot: String, id: String) -> String:
+	if not Looks.SPOTS.has(spot):
+		return "Pick a spot first."
+	if id == "":
+		shop.decor.erase(spot)
+		return ""
+	var it := Looks.item(id)
+	if it.is_empty():
+		return "No such thing."
+	if not id in decor_owned:
+		if cash < it.cost:
+			return "Not enough cash."
+		cash -= it.cost
+		decor_owned.append(id)
+	shop.decor[spot] = id
 	return ""
 
 
@@ -257,7 +279,7 @@ func to_dict() -> Dictionary:
 		"heat": heat, "write_ups": write_ups, "flags": flags, "morning": morning, "causes": causes,
 		"rewards": rewards, "fired": fired, "ending": ending, "results": results,
 		"cash": cash, "xp": xp, "level": level, "skill_points": skill_points, "owned": owned, "skills": skills,
-		"reviews": reviews,
+		"reviews": reviews, "look": look, "shop": shop, "decor_owned": decor_owned,
 	}
 
 
@@ -265,9 +287,11 @@ static func from_dict(d: Dictionary) -> Game:
 	if d.get("version", 0) != VERSION:
 		return null
 	var g := Game.new()
-	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results", "cash", "xp", "level", "skill_points", "owned", "skills", "reviews"]:
+	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results", "cash", "xp", "level", "skill_points", "owned", "skills", "reviews", "look", "shop", "decor_owned"]:
 		if d.has(k):
 			g.set(k, d[k])
+	g.look = Looks.fill_look(g.look)
+	g.shop = Looks.fill_shop(g.shop)
 	return g
 
 
@@ -279,7 +303,9 @@ static func is_test_run() -> bool:
 
 
 static func save_path() -> String:
-	return "user://test_save.json" if is_test_run() else "user://save.json"
+	if is_test_run():
+		return OS.get_temp_dir().path_join("print_shop_test_%d.json" % OS.get_process_id())  # (one each: tests run side by side)
+	return "user://save.json"
 
 
 func save() -> void:

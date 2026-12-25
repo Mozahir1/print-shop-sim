@@ -267,6 +267,26 @@ func resume(from: Game) -> void:
 	_start_day()
 
 
+## A new shop starts with you: how you look, and what the place is called.
+func new_shop() -> void:
+	game = Game.create(int(Time.get_unix_time_from_system()) % 100000)
+	turned_away_once = false
+	sim = null
+	_show_customize(true)
+
+
+func _show_customize(first := false) -> void:
+	screen = "customize"
+	_clear_overlay()
+	close_panel()
+	var c := Customize.new()
+	c.main = self
+	c.first = first
+	ui.add_child(c)
+	overlay = c
+
+
+## Straight to day 1, with the usual looks (tests use this).
 func _new_game() -> void:
 	game = Game.create(int(Time.get_unix_time_from_system()) % 100000)
 	turned_away_once = false
@@ -275,6 +295,7 @@ func _new_game() -> void:
 
 func _start_day() -> void:
 	sim = game.start_day()
+	world.dress(game)
 	world.vis.clear()
 	world.player = Vector2(340, 300)
 	world.stop()
@@ -285,7 +306,7 @@ func _start_day() -> void:
 		if not m.read:
 			unread += 1
 	var lines: Array = [
-		["Day %d" % sim.day, 36, Color("#ffca28")],
+		["Day %d at %s" % [sim.day, Looks.shop_name(game.shop)], 36, Color("#ffca28")],
 		["9:00 AM. Corporate seems %s." % Sim.manager_mood(sim.manager.heat), 20],
 		["Cash %s   Level %d" % [Lines.money(game.cash), game.level], 18, Color("#a3d07a")],
 	]
@@ -298,7 +319,7 @@ func _start_day() -> void:
 	var open_shop := func():
 		_clear_overlay()
 		screen = "play"
-	_overlay(lines, [["Open the shop", open_shop]])
+	_overlay(lines, [["Open the shop", open_shop], ["Change the look", func(): _show_customize(true)]])
 
 
 func _end_day() -> void:
@@ -358,7 +379,7 @@ func _show_upgrades() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
-	v.add_child(_label("Your shop", 34, Color("#f2cf5b")))
+	v.add_child(_label(Looks.shop_name(game.shop), 34, Color("#f2cf5b")))
 	var bar := "Cash %s     Level %d (%d / %d XP)     Skill points: %d" % [Lines.money(game.cash), game.level, game.xp, game.xp_to_next(), game.skill_points]
 	v.add_child(_label(bar, 20, Color("#a3d07a")))
 	var cols := HBoxContainer.new()
@@ -367,10 +388,15 @@ func _show_upgrades() -> void:
 	cols.add_child(_upgrade_column("Equipment (buy with cash)", Cfg.EQUIPMENT, true))
 	cols.add_child(_upgrade_column("Skills (one point each)", Cfg.SKILLS, false))
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
 	var go := _button("Open the shop: day %d" % game.day, func(): _start_day(), Color("#5f9e4a"))
 	go.custom_minimum_size = Vector2(300, 52)
 	go.add_theme_font_size_override("font_size", 20)
 	row.add_child(go)
+	var looks := _button("Decorate and dress up", func(): _show_customize(), Color("#7a52a3"))
+	looks.custom_minimum_size = Vector2(300, 52)
+	looks.add_theme_font_size_override("font_size", 20)
+	row.add_child(looks)
 	v.add_child(row)
 
 
@@ -418,7 +444,7 @@ func _show_ending() -> void:
 		[e.message, 18, Color("#cfd8dc")],
 		["\"%s\"" % e.mc, 18, Color("#b0bec5")],
 		["You ran the shop for %s and reached level %d." % [Lines.plural(game.day, "day"), game.level], 18],
-	], [["New game", func(): _new_game()], ["Title", func(): _show_title()]])
+	], [["New shop", func(): new_shop()], ["Title", func(): _show_title()]])
 
 
 # =====================================================================================================

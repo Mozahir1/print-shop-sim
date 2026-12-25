@@ -62,6 +62,9 @@ that file (or remove it from the generator). The game only cares about the file 
 | `backdrop`, `camera` | 40x26, 12x22 | Photo corner |
 | `truck` | 80x18 | The carrier truck, side view |
 | `chair`, `plant`, `door` | 14x16, 14x22, 50x8 | Waiting-area chair, plant, front door |
+| `floor_walnut`, `floor_grey`, `floor_carpet`, `tile_*`, `counter_*`, `chair_*` | as the originals | The other floors, counters and chairs you can pick |
+| `rug_*` | 108x66 | Rugs, under the line |
+| `decor_*` | up to 34x46 | Decorations for the shop |
 | `bag`, `box`, `sign` | 8x10, 10x9, 14x10 | Pickup bag, package, out of order sign |
 | `person_player`, `person_0` ... `person_15` | 54x104 sheets | 18x26 cells: 3 frames across, 4 directions down (down, up, left, right) |
 | `title_shop`, `title_house_a`, `title_house_b` | 212x162, 132x124, 112x142 | The title screen's street: your shop, and the neighbours |

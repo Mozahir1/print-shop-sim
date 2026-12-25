@@ -48,6 +48,9 @@ heat press with a timer, a heavy-duty shredder, a photo light, a reliable card r
 points (orders and labels that fill themselves in, quick hands, more patient customers, bigger tips, steadier
 timing).
 
+Make it yours, too: pick your look (skin, hair, clothes, a cap or shades), name the shop, choose floors, counters,
+chairs, rugs and walls, and buy decorations to put around the place (there's a cat).
+
 ## For developers
 
 `CLAUDE.md` explains how it's built; `ART_DIRECTION.md` is the art style guide. Tests run headless:

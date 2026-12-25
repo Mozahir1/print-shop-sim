@@ -42,6 +42,7 @@ func _initialize() -> void:
 	camera()
 	truck()
 	props()
+	decor()
 	people()
 	ui()
 	icons()
@@ -160,31 +161,21 @@ func save(name: String) -> void:
 # =====================================================================================================
 
 func tiles() -> void:
-	# Wood planks behind the counter: long boards (a tile is 64 wide, one seam a row), soft seams, grain streaks.
-	canvas(64, 16)
-	rect(0, 0, 64, 16, C.wood_l)
-	var seam: Color = C.wood_l.lerp(C.wood, 0.4)
-	var grain: Color = C.wood_l.lerp(C.wood, 0.18)
-	var hi: Color = C.wood_l.lerp(C.wood_p, 0.45)
-	var seams := [41, 9, 55, 25]
-	for i in 4:
-		var y := i * 4
-		hl(0, y + 3, 64, seam)
-		vl(seams[i], y, 3, seam)
-		hl((seams[i] + 6) % 64, y + 1, 9, grain)
-		hl((seams[i] + 30) % 64, y + 2, 6, grain)
-		hl((seams[i] + 20) % 64, y, 4, hi)
-	save("floor_wood")
-	# Customer side: big cream tiles with grout.
+	boards("floor_wood", C.wood_l, C.wood, C.wood_p)
+	boards("floor_walnut", C.wood, C.wood_d, C.wood_l)
+	boards("floor_grey", C.grey, C.grey_d, C.grey_l)
+	# carpet: no boards, just a weave
 	canvas(16, 16)
-	rect(0, 0, 16, 16, C.tile_a)
-	rect(0, 0, 8, 8, C.tile_b.lerp(C.tile_a, 0.5))
-	rect(8, 8, 8, 8, C.tile_b.lerp(C.tile_a, 0.5))
-	hl(0, 15, 16, C.tile_b)
-	vl(15, 0, 16, C.tile_b)
-	px(3, 3, C.white)
-	px(11, 11, C.white)
-	save("floor_tile")
+	rect(0, 0, 16, 16, C.blue_d.lerp(C.shadow, 0.35))
+	for k in 32:
+		px((k * 5) % 16, (k * 7 + k / 16) % 16, C.blue_d.lerp(C.blue, 0.4))
+	save("floor_carpet")
+	# Customer side: big cream tiles with grout.
+	big_tiles("floor_tile", C.tile_a, C.tile_b.lerp(C.tile_a, 0.5), C.tile_b, C.white)
+	big_tiles("tile_check", C.white, C.shadow, C.grey, C.white)
+	big_tiles("tile_mint", C.teal_l.lerp(C.white, 0.72), C.teal_l.lerp(C.white, 0.5), C.teal_l.lerp(C.white, 0.3), C.white)
+	big_tiles("tile_rose", C.red_l.lerp(C.white, 0.78), C.red_l.lerp(C.white, 0.6), C.red_l.lerp(C.white, 0.42), C.white)
+	big_tiles("tile_slate", C.grey, C.grey.lerp(C.grey_d, 0.4), C.grey_d, C.grey_l)
 	# The back lot: asphalt.
 	canvas(16, 16)
 	rect(0, 0, 16, 16, C.grey_d)
@@ -194,17 +185,54 @@ func tiles() -> void:
 	save("backlot")
 
 
+## Long boards (a tile is 64 wide, one seam a row), soft seams, grain streaks.
+func boards(name: String, c: Color, dark: Color, light: Color) -> void:
+	canvas(64, 16)
+	rect(0, 0, 64, 16, c)
+	var seam := c.lerp(dark, 0.4)
+	var grain := c.lerp(dark, 0.18)
+	var hi := c.lerp(light, 0.45)
+	var seams := [41, 9, 55, 25]
+	for i in 4:
+		var y := i * 4
+		hl(0, y + 3, 64, seam)
+		vl(seams[i], y, 3, seam)
+		hl((seams[i] + 6) % 64, y + 1, 9, grain)
+		hl((seams[i] + 30) % 64, y + 2, 6, grain)
+		hl((seams[i] + 20) % 64, y, 4, hi)
+	save(name)
+
+
+func big_tiles(name: String, a: Color, b: Color, grout: Color, glint: Color) -> void:
+	canvas(16, 16)
+	rect(0, 0, 16, 16, a)
+	rect(0, 0, 8, 8, b)
+	rect(8, 8, 8, 8, b)
+	hl(0, 15, 16, grout)
+	vl(15, 0, 16, grout)
+	px(3, 3, glint)
+	px(11, 11, glint)
+	save(name)
+
+
 func counter() -> void:
+	counter_in("counter", C.wood_p, C.yellow_l, C.wood_l, C.wood, C.wood_d)
+	counter_in("counter_walnut", C.wood_l, C.wood_p, C.wood, C.wood_d, C.dark)
+	counter_in("counter_white", C.white, C.paper, C.grey_l, C.grey_l, C.grey)
+	counter_in("counter_teal", C.white, C.paper, C.grey_l, C.teal, C.teal_d)
+
+
+func counter_in(name: String, top: Color, edge: Color, lip: Color, front: Color, dark: Color) -> void:
 	canvas(16, 24)
-	rect(0, 0, 16, 8, C.wood_p)
-	hl(0, 0, 16, C.yellow_l)
-	hl(0, 7, 16, C.wood_l)
-	rect(0, 8, 16, 14, C.wood)
-	hl(0, 8, 16, C.wood_d)
-	frame(2, 11, 12, 8, C.wood_d)
-	hl(3, 12, 10, C.wood_l)
-	rect(0, 22, 16, 2, C.wood_d)
-	save("counter")
+	rect(0, 0, 16, 8, top)
+	hl(0, 0, 16, edge)
+	hl(0, 7, 16, lip)
+	rect(0, 8, 16, 14, front)
+	hl(0, 8, 16, dark)
+	frame(2, 11, 12, 8, dark)
+	hl(3, 12, 10, lip)
+	rect(0, 22, 16, 2, dark)
+	save(name)
 
 
 # =====================================================================================================
@@ -474,16 +502,24 @@ func truck() -> void:
 	save("truck")
 
 
-func props() -> void:
-	# waiting chair
+func chair(name: String, c: Color, light: Color, dark: Color) -> void:
 	canvas(16, 18)
-	rect(2, 1, 12, 6, C.blue)
-	hl(2, 1, 12, C.blue_l)
-	block(2, 7, 12, 4, 2, C.blue_l, C.blue, C.blue_d)
+	rect(2, 1, 12, 6, c)
+	hl(2, 1, 12, light)
+	block(2, 7, 12, 4, 2, light, c, dark)
 	vl(3, 13, 4, C.dark)
 	vl(12, 13, 4, C.dark)
 	outline()
-	save("chair")
+	save(name)
+
+
+func props() -> void:
+	# waiting chairs
+	chair("chair", C.blue, C.blue_l, C.blue_d)
+	chair("chair_red", C.red, C.red_l, C.red_d)
+	chair("chair_green", C.green, C.green_l, C.green_d)
+	chair("chair_yellow", C.yellow, C.yellow_l, C.orange)
+	chair("chair_purple", C.purple, C.purple_l, C.blue_d)
 	# plant
 	canvas(16, 24)
 	block(4, 15, 8, 2, 6, C.orange_l, C.orange, C.red_d)
@@ -526,6 +562,123 @@ func props() -> void:
 
 
 # =====================================================================================================
+# things you can put in your shop, and rugs
+# =====================================================================================================
+
+func decor() -> void:
+	canvas(20, 38)  # a big leafy plant
+	block(5, 28, 10, 2, 7, C.grey_l, C.white, C.grey)
+	vl(9, 14, 15, C.green_d)
+	vl(10, 14, 15, C.wood_d)
+	for e in [[10, 6, 4, 5], [5, 11, 4, 5], [15, 12, 4, 5], [7, 19, 5, 4], [14, 21, 4, 4]]:
+		ellipse(e[0], e[1], e[2], e[3], C.green)
+		ellipse(e[0] - 1, e[1] - 1, e[2] - 2, e[3] - 2, C.green_l)
+	outline()
+	save("decor_big_plant")
+	canvas(16, 40)  # a floor lamp
+	for y in 9:
+		rect(5 - y / 2, 2 + y, 6 + (y / 2) * 2, 1, C.yellow_l if y < 7 else C.yellow)
+	vl(7, 11, 24, C.dark)
+	vl(8, 11, 24, C.grey_d)
+	rect(3, 35, 10, 3, C.dark)
+	outline()
+	save("decor_lamp")
+	canvas(32, 18)  # a low table with magazines
+	block(1, 5, 30, 6, 3, C.wood_l, C.wood, C.wood_d)
+	rect(3, 14, 3, 3, C.wood_d)
+	rect(26, 14, 3, 3, C.wood_d)
+	rect(5, 4, 8, 5, C.red)
+	hl(6, 5, 5, C.white)
+	rect(10, 6, 8, 4, C.blue_l)
+	hl(11, 7, 4, C.white)
+	rect(21, 4, 7, 5, C.yellow)
+	hl(22, 6, 4, C.purple)
+	outline()
+	save("decor_table")
+	canvas(18, 36)  # a water cooler
+	rect(5, 1, 8, 4, C.blue)
+	rect(4, 4, 10, 9, C.blue_l)
+	vl(5, 5, 7, C.white)
+	block(2, 13, 14, 3, 19, C.grey_l, C.white, C.grey)
+	rect(4, 19, 3, 3, C.blue)
+	rect(10, 19, 3, 3, C.red)
+	rect(4, 24, 10, 2, C.grey_d)
+	outline()
+	save("decor_cooler")
+	canvas(16, 32)  # a gumball machine
+	rect(5, 1, 6, 2, C.red_d)
+	ellipse(8, 9, 6.5, 6.5, C.blue_l.lerp(C.white, 0.6))
+	for k in 14:
+		var gum: Color = [C.red, C.yellow, C.green, C.purple, C.orange][k % 5]
+		rect(3 + (k * 4) % 9, 8 + (k * 3) % 6, 2, 2, gum)
+	px(5, 5, C.white)
+	rect(3, 15, 10, 8, C.red)
+	hl(3, 15, 10, C.red_l)
+	rect(6, 18, 4, 3, C.grey_l)
+	rect(6, 23, 4, 6, C.grey_d)
+	rect(3, 28, 10, 3, C.red_d)
+	outline()
+	save("decor_gumball")
+	canvas(34, 34)  # a fish tank on a stand
+	rect(1, 2, 32, 2, C.dark)
+	rect(2, 4, 30, 14, C.blue_l)
+	rect(2, 4, 30, 2, C.white)
+	rect(2, 15, 30, 3, C.yellow)
+	vl(7, 9, 7, C.green)
+	vl(8, 11, 5, C.green_l)
+	vl(27, 8, 8, C.green)
+	rect(18, 12, 5, 4, C.grey)
+	block(1, 18, 32, 2, 13, C.wood_l, C.wood, C.wood_d)
+	vl(17, 21, 9, C.wood_d)
+	outline()
+	save("decor_fish")
+	canvas(24, 18)  # a cat, loafing on a cushion
+	ellipse(12, 13, 11, 4, C.purple)
+	ellipse(12, 12, 9.5, 3, C.purple_l)
+	ellipse(13, 9, 8, 4.5, C.orange)
+	rect(3, 5, 8, 6, C.orange)
+	rect(3, 3, 2, 2, C.orange)
+	rect(9, 3, 2, 2, C.orange)
+	px(5, 7, C.ink)
+	px(8, 7, C.ink)
+	px(6, 9, C.red_l)
+	for x in [13, 16, 19]:
+		vl(x, 5, 3, C.orange_l)
+	outline()
+	save("decor_cat")
+	canvas(28, 46)  # a vending machine
+	block(1, 1, 26, 3, 41, C.red_l, C.red, C.red_d)
+	rect(3, 7, 15, 25, C.dark)
+	for r in 4:
+		for q in 4:
+			rect(4 + q * 3 + q / 2, 9 + r * 6, 2, 4, [C.yellow, C.blue_l, C.green_l, C.orange_l][(q + r) % 4])
+		hl(3, 13 + r * 6, 15, C.grey_d)
+	rect(20, 8, 5, 6, C.ink)
+	hl(21, 9, 3, C.green_l)
+	for r in 3:
+		hl(20, 17 + r * 2, 5, C.white)
+	rect(4, 35, 13, 5, C.ink)
+	rect(2, 43, 24, 2, C.dark)
+	outline()
+	save("decor_vending")
+	for r in [["rug_red", C.red_d, C.red, C.yellow], ["rug_blue", C.blue_d, C.blue, C.white], ["rug_green", C.green_d, C.green, C.yellow_l], ["rug_purple", C.blue_d, C.purple, C.purple_l]]:
+		canvas(108, 66)
+		rect(2, 0, 104, 66, r[1])
+		rect(5, 3, 98, 60, r[2])
+		frame(9, 7, 90, 52, r[3])
+		for k in 11:
+			rect(14 + k * 8, 11, 3, 3, r[3])
+			rect(14 + k * 8, 52, 3, 3, r[3])
+		for k in 7:
+			hl(54 - k * 4, 33 - 6 + k, k * 8 + 1, r[1])
+			hl(54 - k * 4, 33 + 6 - k, k * 8 + 1, r[1])
+		for y in range(1, 66, 3):  # the fringe
+			hl(0, y, 2, r[3])
+			hl(106, y, 2, r[3])
+		save(r[0])
+
+
+# =====================================================================================================
 # people
 # =====================================================================================================
 
@@ -536,127 +689,17 @@ const PANTS := ["blue_d", "dark", "wood_d"]
 
 
 func people() -> void:
-	person("person_player", {"skin": "skin1", "hair": "wood_d", "style": 0, "shirt": "blue", "pants": "dark", "apron": true})
+	person("person_player", {"skin": "skin1", "hair": "wood_d", "style": 0, "shirt": "blue", "pants": "dark", "apron": "red"})
 	for i in 16:
 		person("person_%d" % i, {
 			"skin": SKINS[i % 4], "hair": HAIRS[(i * 5 + i / 4) % HAIRS.size()], "style": (i * 7 + i / 3) % 3,
-			"shirt": SHIRTS[(i * 3) % SHIRTS.size()], "pants": PANTS[(i / 2) % PANTS.size()], "apron": false,
+			"shirt": SHIRTS[(i * 3) % SHIRTS.size()], "pants": PANTS[(i / 2) % PANTS.size()], "apron": "none",
 		})
 
 
-## A sheet of 18x26 cells: frames across (stand, step, step), directions down the sheet (down, up, left, right).
 func person(name: String, look: Dictionary) -> void:
-	canvas(54, 104)
-	for dir in 3:
-		for f in 3:
-			_draw_person(f * 18 + 1, dir * 26 + 1, dir, f, look)
-	# right = left, mirrored
-	var left := img.get_region(Rect2i(0, 52, 54, 26))
-	for f in 3:
-		var cell := left.get_region(Rect2i(f * 18, 0, 18, 26))
-		cell.flip_x()
-		img.blit_rect(cell, Rect2i(0, 0, 18, 26), Vector2i(f * 18, 78))
-	# outline each cell (outline() works on the whole sheet; cells have a pixel of padding)
-	outline()
+	img = PersonArt.sheet(look)
 	save(name)
-
-
-func _draw_person(ox: int, oy: int, dir: int, f: int, look: Dictionary) -> void:
-	var skin: Color = C[look.skin]
-	var hair: Color = C[look.hair]
-	var shirt: Color = C[look.shirt]
-	var shirt_d := shirt.darkened(0.25)
-	var pants: Color = C[look.pants]
-	var shoe: Color = C.dark
-	var step := 0 if f == 0 else (1 if f == 1 else -1)
-	var bob := 0 if f == 0 else -1
-	var y0 := oy + bob
-	# legs and shoes
-	if dir == 2:
-		# side view: front and back leg
-		rect(ox + 6 + step, oy + 17, 3, 5, pants)
-		rect(ox + 7 - step, oy + 17, 3, 5, pants.darkened(0.2))
-		rect(ox + 6 + step, oy + 22, 4, 2, shoe)
-		rect(ox + 7 - step, oy + 22, 3, 2, shoe)
-	else:
-		var l := maxi(0, step)
-		var r := maxi(0, -step)
-		rect(ox + 5, oy + 17, 3, 5 - l, pants)
-		rect(ox + 8, oy + 17, 3, 5 - r, pants)
-		rect(ox + 5, oy + 22 - l, 3, 2, shoe)
-		rect(ox + 8, oy + 22 - r, 3, 2, shoe)
-	# body
-	if dir == 2:
-		rect(ox + 5, y0 + 10, 6, 7, shirt)
-		vl(ox + 10, y0 + 10, 7, shirt_d)
-		# one arm, swinging
-		rect(ox + 7 - step, y0 + 11, 2, 4, shirt_d)
-		rect(ox + 7 - step, y0 + 15, 2, 1, skin)
-		if look.apron:
-			rect(ox + 5, y0 + 11, 2, 7, C.red)
-	else:
-		rect(ox + 4, y0 + 10, 8, 7, shirt)
-		vl(ox + 11, y0 + 10, 7, shirt_d)
-		hl(ox + 4, y0 + 16, 8, shirt_d)
-		rect(ox + 3, y0 + 11 + maxi(0, step), 1, 4, shirt_d)
-		rect(ox + 12, y0 + 11 + maxi(0, -step), 1, 4, shirt_d)
-		px(ox + 3, y0 + 15 + maxi(0, step), skin)
-		px(ox + 12, y0 + 15 + maxi(0, -step), skin)
-		if look.apron and dir == 0:
-			rect(ox + 5, y0 + 11, 6, 8, C.red)
-			vl(ox + 5, y0 + 10, 1, C.red)
-			vl(ox + 10, y0 + 10, 1, C.red)
-			hl(ox + 6, y0 + 13, 4, C.red_d)
-		elif look.apron:
-			hl(ox + 4, y0 + 13, 8, C.red)
-		if dir == 0 and not look.apron:
-			px(ox + 7, y0 + 10, shirt_d)
-			px(ox + 8, y0 + 10, shirt_d)
-	# head
-	if dir == 2:
-		rect(ox + 5, y0 + 2, 7, 8, skin)
-		px(ox + 4, y0 + 6, skin)
-		px(ox + 6, y0 + 6, C.ink)
-		vl(ox + 11, y0 + 3, 6, skin.darkened(0.12))
-	else:
-		rect(ox + 4, y0 + 2, 8, 8, skin)
-		vl(ox + 11, y0 + 3, 6, skin.darkened(0.12))
-		if dir == 0:
-			px(ox + 6, y0 + 6, C.ink)
-			px(ox + 9, y0 + 6, C.ink)
-			px(ox + 5, y0 + 8, skin.lerp(C.red_l, 0.35))
-			px(ox + 10, y0 + 8, skin.lerp(C.red_l, 0.35))
-	_hair(ox, y0, dir, look.style, hair)
-
-
-func _hair(ox: int, y0: int, dir: int, style: int, hair: Color) -> void:
-	var hi := hair.lightened(0.25)
-	match style:
-		0:  # short
-			rect(ox + 4, y0 + 1, 8, 3, hair)
-			if dir == 1:
-				rect(ox + 4, y0 + 1, 8, 7, hair)
-			elif dir == 2:
-				rect(ox + 7, y0 + 1, 5, 6, hair)
-			else:
-				vl(ox + 4, y0 + 3, 2, hair)
-				vl(ox + 11, y0 + 3, 2, hair)
-		1:  # long
-			rect(ox + 4, y0 + 1, 8, 3, hair)
-			if dir == 1:
-				rect(ox + 3, y0 + 1, 10, 11, hair)
-			elif dir == 2:
-				rect(ox + 7, y0 + 1, 5, 10, hair)
-			else:
-				rect(ox + 3, y0 + 2, 2, 9, hair)
-				rect(ox + 11, y0 + 2, 2, 9, hair)
-		2:  # big and round
-			ellipse(ox + 8, y0 + 3, 5.5, 3.5, hair)
-			if dir == 1:
-				ellipse(ox + 8, y0 + 5, 5.5, 5, hair)
-			elif dir == 2:
-				ellipse(ox + 10, y0 + 4, 3.5, 4.5, hair)
-	hl(ox + 6, y0 + 1, 3, hi)
 
 
 # =====================================================================================================

@@ -685,7 +685,7 @@ func _stars(n: int) -> HBoxContainer:
 func _web(s: Sim) -> void:
 	var address := PanelContainer.new()
 	address.add_theme_stylebox_override("panel", _card_style(Color.WHITE))
-	address.add_child(_text("shopreviews.example / your-print-shop", 14, SOFT))
+	address.add_child(_text("shopreviews.example / %s" % Looks.shop_name(main.game.shop).to_lower().replace(" ", "-"), 14, SOFT))
 	body.add_child(address)
 	if s.wifi.down:
 		body.add_child(_text("No internet.", 24, INK))
@@ -693,14 +693,14 @@ func _web(s: Sim) -> void:
 		return
 	var all: Array = main.game.reviews + s.reviews
 	if all.is_empty():
-		body.add_child(_text("Your Print Shop", 26, INK))
+		body.add_child(_text(Looks.shop_name(main.game.shop), 26, INK))
 		body.add_child(_text("No reviews yet. Some customers leave one after they've been in.", 16, SOFT, 680))
 		return
 	# The big number, and how many of each.
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 30)
 	var left := VBoxContainer.new()
-	left.add_child(_text("Your Print Shop", 24, INK))
+	left.add_child(_text(Looks.shop_name(main.game.shop), 24, INK))
 	var score := HBoxContainer.new()
 	score.add_theme_constant_override("separation", 10)
 	score.add_child(_text("%.1f" % Sim.rating(all), 34, INK))

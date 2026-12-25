@@ -77,7 +77,10 @@ func _show_menu() -> void:
 		var stars := "" if saved.reviews.is_empty() else ",  %.1f stars" % Sim.rating(saved.reviews)
 		var about := PanelContainer.new()
 		about.add_theme_stylebox_override("panel", Art.panel_style(1.0, 7))
-		about.add_child(_text("Level %d,  %s in cash%s" % [saved.level, Lines.money(saved.cash), stars], 15, Color("#f2cf5b")))
+		var words := "Level %d,  %s in cash%s" % [saved.level, Lines.money(saved.cash), stars]
+		if saved.shop.name.strip_edges() != "":
+			words = "%s\n%s" % [Looks.shop_name(saved.shop), words]
+		about.add_child(_text(words, 15, Color("#f2cf5b")))
 		v.add_child(about)
 	var fresh := _menu_button(v, "new", "New shop", _new_shop, Color("#5f9e4a") if saved == null else Color("#5a4e66"))
 	if first == null:
@@ -97,7 +100,7 @@ func _fullscreen_text() -> String:
 
 func _new_shop() -> void:
 	if saved == null:
-		main._new_game()
+		main.new_shop()
 		return
 	var v := _card()
 	v.add_child(_text("Start a new shop?", 24, Color("#f2cf5b")))
@@ -105,7 +108,7 @@ func _new_shop() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
-	_menu_button(row, "yes", "Start over", func(): main._new_game(), Color("#c97a3a"), 195)
+	_menu_button(row, "yes", "Start over", func(): main.new_shop(), Color("#c97a3a"), 195)
 	_menu_button(row, "back", "Keep my shop", _show_menu, Color("#5f9e4a"), 195).grab_focus.call_deferred()
 
 

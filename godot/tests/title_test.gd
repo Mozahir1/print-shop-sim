@@ -68,7 +68,10 @@ func _run() -> void:
 	await press("back")
 	check(title().buttons.has("new"), "Back goes back to the menu")
 	await press("new")
-	check(main.screen == "day_start" and main.game.day == 1, "New shop starts day 1 straight away")
+	check(main.screen == "customize" and main.game.day == 1, "New shop starts with making it yours")
+	main.overlay.buttons.done.pressed.emit()
+	await frames(2)
+	check(main.screen == "day_start", "and Done opens day 1")
 	# With a shop to go back to.
 	var g := Game.create(5)
 	g.day = 6

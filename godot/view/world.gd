@@ -1,8 +1,8 @@
 class_name World
 extends Node2D
-## The top-down shop: floor, stations, customers, and you. Everything is drawn with shapes and text, so the game
-## plays fully with no art (sprites can replace each station's rect later). Walking uses a grid path so tap/click
-## to move works on mobile too.
+## The top-down shop: floor, stations, furniture, customers, and you, in sprites drawn back to front. Walking uses a
+## grid path, so click or tap to move works, and customers go around things too. Anything standing on the floor is
+## solid: add new furniture through _solids(), not just to the drawing.
 
 signal arrived(station: String)
 
@@ -32,6 +32,10 @@ const STATIONS := {
 const TALK_SPOT := Vector2(340, 482)
 const PHOTO_SPOT := Vector2(920, 540)
 const DOOR := Vector2(430, 760)
+const INSIDE := Vector2(430, 694)  # just inside the door: where a customer's path starts and ends
+const FEET := 12.0  # how far below a person's position their feet are
+const CHAIRS := 5
+const CHAIR_BASE := 674.0  # where the waiting chairs stand
 
 var main: Node
 var astar := AStarGrid2D.new()
@@ -48,6 +52,9 @@ var moving := 0.0
 var player_dir := 1  # 0 down, 1 up, 2 left, 3 right
 var cdir := {}  # customer id -> facing
 var cmoving := {}  # customer id -> walking right now
+var cpath := {}  # customer id -> {goal, pts}: the way there
+var shop := Looks.default_shop()  # how the shop looks
+var player_sheet: Texture2D = null  # how you look
 
 
 func _ready() -> void:
@@ -58,19 +65,54 @@ func _ready() -> void:
 	astar.offset = ORIGIN + Vector2(CELL, CELL) / 2.0
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.update()
-	var blocks: Array = [COUNTER_L, COUNTER_R]
+	dress(null)
+
+
+## Puts on a game's look: yours, and the shop's. Call it again whenever either changes.
+func dress(game: Game) -> void:
+	shop = Looks.fill_shop(game.shop if game != null else {})
+	player_sheet = PersonArt.texture(Looks.fill_look(game.look if game != null else {}))
+	_build_grid()
+
+
+## A chair, by number: the middle of its base.
+static func chair_at(i: int) -> Vector2:
+	return Vector2(50 + 46 * i, CHAIR_BASE)
+
+
+## Small things that stand on the floor: [middle of the base, how wide it is there]. Nobody walks through these.
+func _solids() -> Array:
+	var out := [[Vector2(844, 522), 28.0]]  # the camera
+	for i in CHAIRS:
+		out.append([chair_at(i), 28.0])
+	for spot in shop.decor:
+		out.append([Looks.SPOTS[spot], float(Looks.item(shop.decor[spot]).w)])
+	return out
+
+
+## Where a person's position can't be, for something with this base: their body's width either side, and their feet
+## (which are lower than their position) neither on it nor in it.
+static func _keep_out(base: Vector2, wide: float) -> Rect2:
+	return Rect2(base.x - wide / 2.0 - PLAYER_R, base.y - 16.0 - FEET, wide + PLAYER_R * 2.0, 20.0)
+
+
+func _build_grid() -> void:
+	var blocks: Array = [COUNTER_L.grow(PLAYER_R), COUNTER_R.grow(PLAYER_R)]
 	for k in STATIONS:
 		if k != "counter" and k != "door":
-			blocks.append(STATIONS[k].rect)
+			blocks.append(STATIONS[k].rect.grow(PLAYER_R))
+	for thing in _solids():
+		blocks.append(_keep_out(thing[0], thing[1]))
 	var inner := FLOOR.grow(-PLAYER_R)
 	for x in astar.region.size.x:
 		for y in astar.region.size.y:
 			var p := ORIGIN + Vector2(x * CELL + CELL / 2.0, y * CELL + CELL / 2.0)
 			var solid := not inner.has_point(p)
 			for r in blocks:
-				if r.grow(PLAYER_R).has_point(p):
+				if r.has_point(p):
 					solid = true
 			astar.set_point_solid(Vector2i(x, y), solid)
+	cpath.clear()
 
 
 func _cell(p: Vector2) -> Vector2i:
@@ -111,23 +153,32 @@ func walk_to_station(station: String) -> void:
 func walk_to(p: Vector2, goal := "") -> void:
 	var from := _cell(player)
 	var to := _cell(p)
-	if not astar.is_in_boundsv(to) or astar.is_point_solid(to):
+	if not astar.is_in_boundsv(to):
 		return
+	var exact := not astar.is_point_solid(to)
+	if not exact:
+		to = _nearest_free(to)  # (clicked on something solid: walk up to it)
 	if astar.is_point_solid(from):
 		from = _nearest_free(from)
 	path = astar.get_point_path(from, to)
 	path_goal = goal
-	if path.size() > 0:
+	if path.size() > 0 and exact:
 		path[path.size() - 1] = p
 
 
 func _nearest_free(c: Vector2i) -> Vector2i:
-	for r in range(1, 6):
+	for r in range(1, 12):
+		var best := c
+		var best_d := INF
 		for dx in range(-r, r + 1):
 			for dy in range(-r, r + 1):
 				var n := c + Vector2i(dx, dy)
-				if astar.is_in_boundsv(n) and not astar.is_point_solid(n):
-					return n
+				var d := Vector2(dx, dy).length()
+				if d < best_d and astar.is_in_boundsv(n) and not astar.is_point_solid(n):
+					best = n
+					best_d = d
+		if best_d < INF:
+			return best
 	return c
 
 
@@ -237,22 +288,60 @@ func _move_customers(dt: float) -> void:
 		if target == null:
 			if vis.has(c.id):
 				var from: Vector2 = vis[c.id]
-				vis[c.id] = from.move_toward(DOOR, 200 * dt)
+				_walk_customer(c.id, DOOR, 200 * dt)
 				cmoving[c.id] = true
 				cdir[c.id] = _dir_of(vis[c.id] - from) if from != vis[c.id] else 0
 				if vis[c.id].distance_to(DOOR) < 2:
 					vis.erase(c.id)
+					cpath.erase(c.id)
 			continue
 		if not vis.has(c.id):
 			vis[c.id] = DOOR
 		var before: Vector2 = vis[c.id]
-		vis[c.id] = before.move_toward(target, 220 * dt)
+		_walk_customer(c.id, target, 220 * dt)
 		var moved: Vector2 = vis[c.id] - before
 		cmoving[c.id] = moved.length() > 0.3
 		if moved.length() > 0.3:
 			cdir[c.id] = _dir_of(moved)
 		else:
 			cdir[c.id] = _rest_dir(s, c)
+
+
+## Takes a customer a step along their way to a spot, around whatever's in between.
+func _walk_customer(id: int, target: Vector2, far: float) -> void:
+	var way: Dictionary = cpath.get(id, {})
+	if way.is_empty() or way.goal.distance_to(target) > 1.0:
+		way = {"goal": target, "pts": _route(vis[id], target)}
+		cpath[id] = way
+	while far > 0.0 and not way.pts.is_empty():
+		var next: Vector2 = way.pts[0]
+		var d: float = vis[id].distance_to(next)
+		vis[id] = vis[id].move_toward(next, far)
+		far -= d
+		if far >= 0.0:
+			way.pts.pop_front()
+
+
+func _route(from: Vector2, to: Vector2) -> Array:
+	var pts: Array = []
+	var a := from
+	if from.y > INSIDE.y + 4:  # (coming in)
+		pts.append(INSIDE)
+		a = INSIDE
+	var b := INSIDE if to.y > INSIDE.y + 4 else to  # (or going out)
+	var ca := _cell(a)
+	var cb := _cell(b)
+	if astar.is_point_solid(ca):
+		ca = _nearest_free(ca)
+	if astar.is_point_solid(cb):
+		cb = _nearest_free(cb)
+	var mid := astar.get_point_path(ca, cb)
+	for i in range(1, mid.size() - 1):
+		pts.append(mid[i])
+	pts.append(b)
+	if b != to:
+		pts.append(to)
+	return pts
 
 
 static func _dir_of(v: Vector2) -> int:
@@ -295,8 +384,6 @@ const PLACES := {
 	"photo": [["backdrop", Vector2(878, 504)], ["camera", Vector2(830, 522)]],
 	"door": [["door", Vector2(378, 718)]],
 }
-const PLANTS := [Vector2(30, 478), Vector2(952, 704)]
-const CHAIRS := 5
 
 
 func _text(pos: Vector2, text: String, size := 14, color := Color.WHITE, width := -1.0, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
@@ -331,22 +418,29 @@ func _tiles(name: String, r: Rect2) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-func _person(sheet: String, feet: Vector2, dir: int, frame: int, modulate := Color.WHITE) -> void:
-	draw_set_transform(Vector2.ZERO)
-	_shadow(feet, 13)
-	var tex := Art.tex(sheet)
-	var dst := Rect2(feet - Vector2(Art.CELL.x, Art.CELL.y * 2 - 4), Art.CELL * Art.SCALE)
-	if tex != null:
-		draw_texture_rect_region(tex, dst, Art.person_frame(dir, frame), modulate)
-	else:
+func _person(tex: Texture2D, feet: Vector2, dir: int, frame: int, seated := false) -> void:
+	if tex == null:
 		draw_circle(feet - Vector2(0, 18), 14, Color("#5d8bb8"))
+		return
+	var src := Art.person_frame(dir, frame)
+	var dst := Rect2(feet - Vector2(Art.CELL.x, Art.CELL.y * 2 - 4), Art.CELL * Art.SCALE)
+	if seated:
+		# Sitting: everything above the knees comes down a bit, over the seat, and the shins stay where they are.
+		var up := Rect2(src.position, Vector2(src.size.x, 19))
+		var down := Rect2(src.position + Vector2(0, 21), Vector2(src.size.x, 5))
+		draw_texture_rect_region(tex, Rect2(dst.position + Vector2(0, 42), down.size * Art.SCALE), down)
+		draw_texture_rect_region(tex, Rect2(dst.position + Vector2(0, 6), up.size * Art.SCALE), up)
+		return
+	_shadow(feet, 13)
+	draw_texture_rect_region(tex, dst, src)
 
 
+## The shadow under something, so it sits on the floor instead of floating over it.
 func _shadow(at: Vector2, w: float) -> void:
 	var pts := PackedVector2Array()
 	for k in 16:
 		var a := k * TAU / 16.0
-		pts.append(at + Vector2(cos(a) * w, sin(a) * w * 0.35))
+		pts.append(at + Vector2(cos(a) * w, sin(a) * minf(w * 0.35, 9.0)))
 	draw_colored_polygon(pts, Color(0.17, 0.14, 0.2, 0.28))
 
 
@@ -355,16 +449,20 @@ func _draw() -> void:
 	# The back lot, the walls, the floors.
 	_tiles("backlot", Rect2(0, 64, 980, 30))
 	draw_rect(Rect2(0, 64, 980, 3), Color("#3d3447"))
-	draw_rect(FLOOR.grow(8), Color("#3d3447"))
-	draw_rect(Rect2(FLOOR.position.x - 8, FLOOR.position.y - 8, FLOOR.size.x + 16, 4), Color("#5a4e66"))
-	_tiles("floor_wood", Rect2(FLOOR.position, Vector2(FLOOR.size.x, COUNTER_Y - FLOOR.position.y)))
-	_tiles("floor_tile", Rect2(FLOOR.position.x, COUNTER_Y, FLOOR.size.x, FLOOR.end.y - COUNTER_Y))
+	var wall: Color = Looks.COLORS[shop.wall]
+	draw_rect(FLOOR.grow(8), wall)
+	draw_rect(Rect2(FLOOR.position.x - 8, FLOOR.position.y - 8, FLOOR.size.x + 16, 4), wall.lightened(0.2))
+	_tiles(Looks.FLOORS[shop.floor], Rect2(FLOOR.position, Vector2(FLOOR.size.x, COUNTER_Y - FLOOR.position.y)))
+	_tiles(Looks.TILES[shop.tile], Rect2(FLOOR.position.x, COUNTER_Y, FLOOR.size.x, FLOOR.end.y - COUNTER_Y))
 	# the back door to the lot
 	draw_rect(Rect2(600, 92, 64, 10), Color("#b5825a"))
-	if s == null:
-		return
-	var sug := s.suggested()
-	_draw_truck(s)
+	if shop.rug != "none":
+		_sprite(Looks.RUGS[shop.rug], Vector2(292, 648))
+	# (While you're decorating it's just the shop: no work going on.)
+	var busy: bool = s != null and main.screen != "customize"
+	var sug: Dictionary = s.suggested() if busy else {}
+	if busy:
+		_draw_truck(s)
 	# Everything that stands on the floor, back to front.
 	var things: Array = []  # [y, kind, data]
 	for k in PLACES:
@@ -372,29 +470,35 @@ func _draw() -> void:
 			things.append([p[1].y, "sprite", [p[0], p[1], k]])
 	things.append([COUNTER_L.end.y, "counter", null])
 	for i in CHAIRS:
-		things.append([668.0 - 2.0, "chair", Vector2(50 + 46 * i, 668)])
-	for p in PLANTS:
-		things.append([p.y, "plant", p])
-	for c in s.customers:
-		if vis.has(c.id):
-			things.append([vis[c.id].y, "customer", c])
-	things.append([player.y, "player", null])
+		things.append([CHAIR_BASE, "prop", [Looks.CHAIRS[shop.chairs], chair_at(i)]])
+	for spot in shop.decor:
+		things.append([Looks.SPOTS[spot].y, "prop", [Looks.item(shop.decor[spot]).art, Looks.SPOTS[spot]]])
+	if busy:
+		for c in s.customers:
+			if vis.has(c.id):
+				things.append([vis[c.id].y + FEET, "customer", c])
+	things.append([player.y + FEET, "player", null])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for th in things:
 		match th[1]:
 			"sprite":
+				if th[2][0] != "door":
+					var wide := Art.size_of(th[2][0]).x
+					_shadow(th[2][1] + Vector2(wide / 2.0, -2), wide * 0.5)
 				_sprite(th[2][0], th[2][1])
 			"counter":
 				_draw_counter()
-			"chair":
-				_sprite("chair", th[2] + Vector2(-16, 6))
-			"plant":
-				_sprite("plant", th[2] - Vector2(16, 0))
+			"prop":
+				_draw_prop(th[2][0], th[2][1])
 			"customer":
 				_draw_customer(s, th[2], vis[th[2].id])
 			"player":
 				_draw_player(s)
+	if main.screen == "customize":
+		return
 	# What the machines are up to, on top.
+	if s == null:
+		return
 	for k in PLACES:
 		_draw_status(s, k)
 	for k in STATIONS:
@@ -441,12 +545,31 @@ func _bounds(k: String) -> Rect2:
 	return r
 
 
+## Furniture, by the middle of its base, with its shadow.
+func _draw_prop(art: String, base: Vector2) -> void:
+	var size := Art.size_of(art)
+	_shadow(base + Vector2(0, -2), size.x * 0.46)
+	_sprite(art, base - Vector2(size.x / 2.0, 0))
+	var at := base - Vector2(size.x / 2.0, size.y)
+	match art:
+		"decor_fish":  # a fish, there and back
+			var lap := fmod(t * 0.25, 2.0)
+			var x := roundf((lap if lap < 1.0 else 2.0 - lap) * 17.0) * 2.0
+			draw_rect(Rect2(at + Vector2(10 + x, 18), Vector2(8, 4)), Color("#e07a35"))
+			draw_rect(Rect2(at + Vector2(8 + x if lap < 1.0 else 18 + x, 16), Vector2(2, 8)), Color("#e07a35"))
+		"decor_cat":  # a tail, and a slow blink
+			var up := 2.0 if fmod(t, 2.4) < 1.2 else 0.0
+			draw_rect(Rect2(at + Vector2(40, 10 - up), Vector2(4, 8)), Color("#e07a35"))
+			if fmod(t, 5.0) < 0.6:
+				draw_rect(Rect2(at + Vector2(10, 14), Vector2(8, 2)), Color("#e07a35"))
+
+
 func _draw_counter() -> void:
-	var tex := Art.tex("counter")
+	var tex := Art.tex(Looks.COUNTERS[shop.counter])
 	for seg in [COUNTER_L, COUNTER_R]:
 		var r: Rect2 = seg
 		if tex != null:
-			_tiles("counter", Rect2(r.position.x, r.end.y - 48, r.size.x, 48))
+			_tiles(Looks.COUNTERS[shop.counter], Rect2(r.position.x, r.end.y - 48, r.size.x, 48))
 		else:
 			draw_rect(r, Color("#8d6e63"))
 	_sprite("register", Vector2(STATIONS.counter.stand.x - 32, COUNTER_Y + 18))
@@ -605,7 +728,7 @@ func _draw_customer(s: Sim, c: Dictionary, p0: Vector2) -> void:
 	var walking: bool = cmoving.get(c.id, false)
 	var frame := (1 + int(t * 8.0 + c.id) % 2) if walking else 0
 	var dir: int = cdir.get(c.id, 1)
-	_person(Art.customer_sheet(c.id), p + Vector2(0, 12), dir, frame)
+	_person(Art.tex(Art.customer_sheet(c.id)), p + Vector2(0, FEET), dir, frame, c.state == "waiting" and not walking and p0.y > 660)
 	# how they're doing, over their head
 	if c.state in ["line", "talking", "waiting"]:
 		var col: Color = STAGE_COLOR.get(c.stage, Color.WHITE)
@@ -615,11 +738,11 @@ func _draw_customer(s: Sim, c: Dictionary, p0: Vector2) -> void:
 	if c.job_id != -1:
 		tag += " #%d" % c.job_id
 	if c.state == "line" and not walking:
-		_text(p + Vector2(15, -6), tag, 11, Color("#2b2333"), 120, HORIZONTAL_ALIGNMENT_LEFT)
+		_name_tag(p + Vector2(17, -6), tag, false)
 	elif c.state == "talking":
-		_text(p + Vector2(0, 27), tag, 11, Color("#2b2333"))
+		_name_tag(p + Vector2(0, 27), tag, true)
 	elif c.job_id != -1 and not walking:
-		_text(p + Vector2(0, 27), "#%d" % c.job_id, 11, Color("#2b2333"))
+		_name_tag(p + Vector2(0, 27), "#%d" % c.job_id, true)
 	if c.said != null and c.said_at != null and s.time - c.said_at < 6 and c.state != "gone":
 		var w := minf(260.0, font.get_string_size(c.said, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 14)
 		var box := Rect2(p.x - w / 2, p.y - 74, w, 22)
@@ -630,13 +753,21 @@ func _draw_customer(s: Sim, c: Dictionary, p0: Vector2) -> void:
 		_text(Vector2(box.position.x + 7, box.position.y + 16), c.said, 13, Color("#2b2333"), w - 10, HORIZONTAL_ALIGNMENT_LEFT)
 
 
+## A name on a little card, so it reads over any floor.
+func _name_tag(at: Vector2, text: String, centered: bool) -> void:
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var left := at.x - (wide / 2.0 if centered else 0.0)
+	draw_rect(Rect2(left - 3, at.y - 11, wide + 6, 15), Color(0.95, 0.94, 0.9, 0.85))
+	draw_string(font, Vector2(left, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#2b2333"))
+
+
 func _draw_player(s: Sim) -> void:
 	var frame := (1 + int(t * 8.0) % 2) if moving > 0.5 else 0
 	var p := player
-	if s.task != null:
+	if s != null and s.task != null:
 		p.y -= absf(sin(t * 14.0)) * 2.0  # busy hands
-	_person("person_player", p + Vector2(0, 12), player_dir, frame)
-	if s.task != null and s.task.duration > 0:
+	_person(player_sheet, p + Vector2(0, FEET), player_dir, frame)
+	if s != null and s.task != null and s.task.duration > 0:
 		var f := clampf(s.task.elapsed / s.task.duration, 0, 1)
 		draw_rect(Rect2(player.x - 24, player.y - 52, 48, 8), Color("#2b2333"))
 		draw_rect(Rect2(player.x - 22, player.y - 50, 44 * f, 4), Color("#f2cf5b"))
