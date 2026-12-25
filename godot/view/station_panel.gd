@@ -14,7 +14,8 @@ var progress: ProgressBar
 var body: VBoxContainer
 var holding: Dictionary = {}  # {bar, req, t}
 var turn_away_armed := false
-var reading: Variant = null  # a message open on the computer
+var computer: Computer = null  # the computer's screen, while you're at it
+var pc := Computer.fresh_state()  # what's open on it (survives rebuilds, and walking away mid-form)
 var game: MiniGame = null  # the hands-on job being played, if any
 var pending: Variant = null  # a chore or job picked from this station's buttons, being played before it starts
 
@@ -28,11 +29,19 @@ func _ready() -> void:
 func open(st: String) -> void:
 	station = st
 	sig = ""
-	reading = null
 	pending = null
 	turn_away_armed = false
 	visible = true
+	# The computer's a whole screen; everything else is a panel.
+	var pc_open := st == "computer"
+	custom_minimum_size = Vector2.ZERO if pc_open else Vector2(640, 0)
+	position = Vector2(48, 78) if pc_open else Vector2(170, 92)
+	add_theme_stylebox_override("panel", Art.panel_style(1.0, 12 if pc_open else 18))
+	if pc_open:
+		pc.app = ""
+		pc.step = ""
 	_rebuild()
+	reset_size()
 
 
 func close() -> void:
@@ -41,6 +50,9 @@ func close() -> void:
 	holding = {}
 	pending = null
 	game = null
+	computer = null
+	for ch in get_children():
+		ch.queue_free()  # (so the next station doesn't open at this one's size)
 
 
 func _process(dt: float) -> void:
@@ -49,9 +61,16 @@ func _process(dt: float) -> void:
 	var s: Sim = main.sim
 	if s == null:
 		return
+	if station == "computer":
+		Computer.route(s, pc)
 	var now := _signature(s)
 	if now != sig:
 		_rebuild()
+	if size != get_combined_minimum_size():
+		reset_size()  # (shrink back after something bigger, like the computer)
+	if computer != null:
+		computer.live(s)
+		return
 	if status_label:
 		status_label.text = _status(s)
 	if progress and s.task != null:
@@ -66,17 +85,17 @@ func _process(dt: float) -> void:
 
 
 func _signature(s: Sim) -> String:
-	var parts := [station, s.task.type if s.task != null else "", reading != null, pending]
+	var parts := [station, s.task.type if s.task != null else "", pc.app if station == "computer" else "", pending]
 	var step := s.current_step()
 	parts.append(step.get("type", ""))
 	# While a hands-on job is being played, only a change of step rebuilds (so it isn't reset under your hands).
 	if game != null and is_instance_valid(game) and not game.sent:
 		return str(parts)
+	if station == "computer":
+		return str(parts) + Computer.signature(s, pc)
 	parts.append(str(s.workflow.get("customer_id", -1)) + "/" + str(s.workflow.get("job_id", -1)) if s.workflow != null else "")
 	for o in s.offers(station):
 		parts.append(o.label + str(o.get("why", "")))
-	if station == "computer":
-		parts.append(s.messages.size())
 	if station == "door":
 		parts.append(s.closed)
 	return str(parts)
@@ -123,17 +142,6 @@ func _grow(c: Control) -> Control:
 	return c
 
 
-func _option(items: Array, labels: Array, selected: Variant) -> OptionButton:
-	var o := OptionButton.new()
-	o.add_theme_font_size_override("font_size", 18)
-	for i in items.size():
-		o.add_item(labels[i], i)
-	var at := items.find(selected)
-	o.select(maxi(0, at))
-	o.custom_minimum_size = Vector2(220, 40)
-	return o
-
-
 func _spin(lo: int, hi: int, value: int) -> SpinBox:
 	var sp := SpinBox.new()
 	sp.min_value = lo
@@ -160,6 +168,14 @@ func _build(s: Sim) -> void:
 	for ch in get_children():
 		ch.queue_free()
 	progress = null
+	computer = null
+	status_label = null
+	if station == "computer":
+		Computer.route(s, pc)
+		computer = Computer.new()
+		add_child(computer)
+		computer.setup(self, pc)
+		return
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	add_child(v)
@@ -203,8 +219,6 @@ func _build(s: Sim) -> void:
 	elif not step.is_empty():
 		body.add_child(_label("You're in the middle of something: %s." % s.workflow_label().to_lower(), 17, Color("#ffcc80")))
 		body.add_child(_button("Go: %s (%s)" % [step.hint, Sim.STATION_LABEL[step.station]], func(): main.go_to(step.station), "plain"))
-	if station == "computer":
-		_inbox(s)
 	if station == "door":
 		if s.closed:
 			body.add_child(_label("It's after 5:00. You can go home.", 18))
@@ -230,7 +244,7 @@ func _build(s: Sim) -> void:
 			body.add_child(b)
 			if o.has("why"):
 				body.add_child(_label(o.why, 14, Color("#90a4ae")))
-	if not here and others.is_empty() and station != "computer" and station != "door":
+	if not here and others.is_empty() and station != "door":
 		body.add_child(_label("Nothing to do here right now.", 18, Color("#90a4ae")))
 
 
@@ -274,17 +288,6 @@ func _status(s: Sim) -> String:
 				if j.status == "bagged":
 					bags += 1
 			return "Bags waiting: %d. Packages: %d of %d slots." % [bags, s._shelf_count(), Cfg.SHIPPING.shelf_max]
-		"computer":
-			var unread := 0
-			for m in s.messages:
-				if not m.read:
-					unread += 1
-			var line := "Inbox: %d unread." % unread
-			if s.card_reader != "ok":
-				line += " Card reader: %s." % ("down" if s.card_reader == "down" else "restarting")
-			if s.wifi.down:
-				line += " Wi-Fi: %s." % ("restarting" if s.wifi.restarting else "down")
-			return line
 		"counter":
 			var line := "In line: %d." % s.line().size()
 			if s.card_reader != "ok":
@@ -314,8 +317,6 @@ func _build_step(s: Sim, step: Dictionary) -> void:
 			body.add_child(_button("Hear them out", func(): main.open_dialogue(), "do"))
 		"respond":
 			_respond(s, req)
-		"enter_order":
-			_order_form(s, req)
 		"fetch_bag", "find_package":
 			_pick(s, req, step.type == "find_package")
 		"label":
@@ -488,48 +489,6 @@ func _respond(s: Sim, req: Dictionary) -> void:
 	body.add_child(_button("What was that?", func(): main.ask_again(), "plain"))
 
 
-func _order_form(s: Sim, req: Dictionary) -> void:
-	var j: Dictionary = s.job(req.job_id)
-	var c: Variant = s.cust(j.customer_id)
-	var skilled: bool = s.perks.get("auto_order", false)
-	var prefill: bool = j.channel == "web" or skilled
-	if j.channel == "web":
-		body.add_child(_label("Web order: the form's filled in from the website.", 16, Color("#b3e5fc")))
-	elif skilled:
-		body.add_child(_label("Filled in for you (Order entry skill). Just send it in.", 16, Color("#a3d07a")))
-	else:
-		_transcript(s, c)
-	var spec: Dictionary = j.asked if prefill else {"copies": 1, "color": "bw", "duplex": false, "media": "letter", "finishing": "none"}
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 8)
-	var copies := _spin(1, 5000, spec.copies)
-	var color := _option(["bw", "color"], ["B&W", "Color"], spec.color)
-	var sides := _option([false, true], ["Single-sided", "Double-sided"], spec.duplex)
-	var media_labels: Array = []
-	for m in Orders.MEDIA:
-		media_labels.append(Orders.MEDIA_LABEL[m])
-	var media := _option(Orders.MEDIA, media_labels, spec.media)
-	var fin_labels: Array = []
-	for f in Orders.FINISHINGS:
-		fin_labels.append(Orders.FINISHING_LABEL[f])
-	var finishing := _option(Orders.FINISHINGS, fin_labels, spec.finishing)
-	for pair in [["Copies", copies], ["Color", color], ["Sides", sides], ["Paper", media], ["Finishing", finishing]]:
-		grid.add_child(_label(pair[0], 18, Color("#eceff1"), false))
-		grid.add_child(pair[1])
-	body.add_child(grid)
-	body.add_child(_label("Pages per copy: %d (from their file)" % j.asked.originals, 15, Color("#90a4ae")))
-	var submit := func():
-		var r := req.duplicate()
-		r.entry = {
-			"copies": int(copies.value), "color": ["bw", "color"][color.selected], "duplex": sides.selected == 1,
-			"media": Orders.MEDIA[media.selected], "finishing": Orders.FINISHINGS[finishing.selected],
-		}
-		main.act(r)
-	body.add_child(_button("Enter the order", submit, "do"))
-
-
 func _pick(s: Sim, req: Dictionary, packages: bool) -> void:
 	var c: Dictionary = s.cust(req.customer_id)
 	body.add_child(_label("%s is here for %s." % [c.name, ("package #%d" % c.package_id) if packages else ("order #%d" % c.job_id)], 17))
@@ -571,7 +530,11 @@ func _label_form(s: Sim, req: Dictionary) -> void:
 	if skilled:
 		body.add_child(_label("Filled in for you (Label pro skill).", 16, Color("#a3d07a")))
 	var weight := _spin(0, 200, p.weight if skilled else 0)
-	var service := _option(Orders.SERVICES, [Orders.SERVICE_LABEL.ground, Orders.SERVICE_LABEL.two_day, Orders.SERVICE_LABEL.overnight], p.service if skilled else "ground")
+	var picked := {"service": p.service if skilled else "ground"}
+	var kinds := []
+	for k in Orders.SERVICES:
+		kinds.append([k, k, Orders.SERVICE_LABEL[k]])
+	var service := Computer.tiles(kinds, picked.service, func(id): picked.service = id, 110)
 	grid.add_child(_label("Weight (lb)", 18, Color("#eceff1"), false))
 	grid.add_child(weight)
 	grid.add_child(_label("Service", 18, Color("#eceff1"), false))
@@ -579,7 +542,7 @@ func _label_form(s: Sim, req: Dictionary) -> void:
 	body.add_child(grid)
 	var submit := func():
 		var r := req.duplicate()
-		r.label = {"weight": int(weight.value), "service": Orders.SERVICES[service.selected]}
+		r.label = {"weight": int(weight.value), "service": picked.service}
 		main.act(r)
 	body.add_child(_button("Print the label", submit, "do"))
 
@@ -620,36 +583,6 @@ func _pack(s: Sim, req: Dictionary) -> void:
 	body.add_child(row)
 	body.add_child(note)
 	body.add_child(paper_row)
-
-
-func _inbox(s: Sim) -> void:
-	body.add_child(HSeparator.new())
-	body.add_child(_label("Email", 20, Color("#ffca28")))
-	if reading != null:
-		body.add_child(_label("From %s: %s" % [reading.from, reading.subject], 17, Color("#ffe082")))
-		body.add_child(_label(reading.body, 16))
-		var back := func():
-			reading = null
-			sig = ""
-		body.add_child(_button("Back to the inbox", back, "plain"))
-		return
-	var shown := 0
-	for i in range(s.messages.size() - 1, -1, -1):
-		var m: Dictionary = s.messages[i]
-		if shown >= 6:
-			break
-		shown += 1
-		var text := "%s%s: %s" % ["" if m.read else "NEW  ", m.from, m.subject]
-		if m.kind == "web_order":
-			body.add_child(_label(text + ("" if m.read else "  (open it above)"), 15))
-		else:
-			var open_it := func():
-				m.read = true
-				reading = m
-				sig = ""
-			body.add_child(_button(text, open_it, "plain"))
-	if shown == 0:
-		body.add_child(_label("Nothing in the inbox.", 16, Color("#90a4ae")))
 
 
 # ---------------------------------------------------------------------------------------------------

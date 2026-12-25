@@ -148,6 +148,50 @@ func run_tests() -> void:
 	check(order == ["ring_up", "pack", "tape", "weigh", "label", "bin"], "shipping order: ring up, then pack, tape, weigh, label, bin (%s)" % [order])
 	check(stations.slice(1).all(func(x): return x == "shipping"), "after ringing up, every step is at the shipping bench")
 	check(ship_c.state == "gone" and sh.pkg(ship_c.package_id).status == "binned", "they leave after paying; the box ends up in the bin")
+	# every order gives you everything the form asks for: what they said, or the paper settles it
+	var gaps := []
+	for kind in Cfg.PRINT_KINDS:
+		for n in 25:
+			var os := Sim.create(900 + n, {})
+			os.listen = false
+			var oc := os.spawn_customer(kind)
+			var oj := os.create_job(oc, "counter", false, 1, 300.0)
+			var spoken := " ".join(os.request_lines(oc))
+			var w := os.order_words(oj)
+			for f in Orders.ENTRY_FIELDS:
+				var settled: bool = (f == "duplex" and oc.spec.media in Orders.ONE_SIDED and not oc.spec.duplex) or (f == "finishing" and Orders.FIXED_FINISHING.get(oc.spec.media, "") == oc.spec.finishing)
+				if not w.has(f) and not settled:
+					gaps.append("%s: %s" % [kind, f])
+				elif w.has(f) and not spoken.contains(w[f]):
+					gaps.append("%s: %s isn't what they said" % [kind, f])
+			if oc.spec.copies > 1 and not w.copies.contains(str(oc.spec.copies)):
+				gaps.append("%s: no number in \"%s\"" % [kind, w.copies])
+			oc.kind = "order_pickup"  # (they come back for it before it's entered)
+			if os.order_words(oj) != w:
+				gaps.append("%s: the words are lost when they come back" % kind)
+	check(gaps.is_empty(), "no order is missing information %s" % [gaps.slice(0, 5)])
+	# store reviews: they add up over days, and the stars follow the visit
+	var gr := Game.create(77)
+	for d in 4:
+		var rs := gr.start_day()
+		Bot.new("smart").play_day(rs)
+		gr.end_day(rs)
+	check(gr.reviews.size() >= 5 and gr.reviews.size() <= Cfg.REVIEWS.keep, "customers leave reviews (%d in 4 days)" % gr.reviews.size())
+	check(Sim.rating(gr.reviews) >= 3.5, "good work gets a good rating (%.1f)" % Sim.rating(gr.reviews))
+	check(gr.reviews.all(func(r): return r.text != "..." and r.text != "" and r.stars >= 1 and r.stars <= 5), "every review says something")
+	var gb := Game.create(77)
+	for d in 2:
+		var rs := gb.start_day()
+		Bot.new("ignore").play_day(rs)
+		gb.end_day(rs)
+	var texts := gr.reviews.map(func(r): return r.text)
+	var repeats := 0
+	for i in range(1, texts.size()):
+		if texts[i] in texts.slice(maxi(0, i - 5), i):
+			repeats += 1
+	check(repeats == 0, "reviews don't repeat each other (%d did)" % repeats)
+	check(Sim.rating(gb.reviews) < 2.5, "ignoring people gets a bad rating (%.1f)" % Sim.rating(gb.reviews))
+	check(Game.from_dict(Lines.ints(JSON.parse_string(JSON.stringify(gr.to_dict())))).reviews.size() == gr.reviews.size(), "reviews save")
 	# progression: profit and XP at the end of a day, buying, learning, and what the perks do
 	var gp := Game.create(31)
 	var day1 := gp.start_day()

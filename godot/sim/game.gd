@@ -27,6 +27,7 @@ var level := 1
 var skill_points := 0
 var owned: Array = []  # equipment ids
 var skills: Array = []  # skill ids
+var reviews: Array = []  # store reviews from past days, oldest first (today's are in Sim.reviews)
 
 
 static func create(seed_value: int) -> Game:
@@ -43,6 +44,7 @@ func start_day() -> Sim:
 	return Sim.create(day_seed(), {
 		"day": day, "next_id": next_id, "customers": carried.customers, "jobs": carried.jobs,
 		"packages": carried.packages, "heat": heat, "flags": flags, "morning": morning, "perks": perks(),
+		"said_lately": reviews.slice(-12).map(func(r): return r.text),
 	})
 
 
@@ -156,6 +158,8 @@ func end_day(s: Sim) -> Dictionary:
 	flags = next_flags
 	var result := {"day": s.day, "outcome": outcome, "clean": clean}
 	result.merge(_earn(s))
+	reviews.append_array(s.reviews.duplicate(true))
+	reviews = reviews.slice(maxi(0, reviews.size() - Cfg.REVIEWS.keep))
 	results.append(result)
 	if outcome == "fired":
 		fired = true
@@ -178,6 +182,8 @@ func end_day(s: Sim) -> Dictionary:
 		if cj.status == "queued" or cj.status == "printing":
 			cj.status = "entered"
 			cj.sheets_printed = 0.0
+		if cj.status == "unread":
+			cj.status = "new"  # (its email doesn't carry over: tomorrow it's in Orders, ready to enter)
 		if cj.due_day <= s.day:
 			cj.due_day = s.day + 1
 		var span: Array = Cfg.FLAGS.morning_at
@@ -239,6 +245,7 @@ static func report(s: Sim, result: Dictionary) -> Dictionary:
 		"late": s.stats.late_orders, "turned_away": s.stats.turned_away, "failures": failures,
 		"tone": tone, "verdict": verdict, "home": home,
 		"undone": wh.get("left_undone", []), "clean": result.clean,
+		"reviews": s.reviews.size(), "stars": Sim.rating(s.reviews),
 		"profit": result.get("profit", 0), "xp": result.get("xp", 0), "levels": result.get("levels", 0),
 	}
 
@@ -251,6 +258,7 @@ func to_dict() -> Dictionary:
 		"heat": heat, "write_ups": write_ups, "flags": flags, "morning": morning, "causes": causes,
 		"rewards": rewards, "fired": fired, "ending": ending, "results": results,
 		"cash": cash, "xp": xp, "level": level, "skill_points": skill_points, "owned": owned, "skills": skills,
+		"reviews": reviews,
 	}
 
 
@@ -258,7 +266,7 @@ static func from_dict(d: Dictionary) -> Game:
 	if d.get("version", 0) != VERSION:
 		return null
 	var g := Game.new()
-	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results", "cash", "xp", "level", "skill_points", "owned", "skills"]:
+	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results", "cash", "xp", "level", "skill_points", "owned", "skills", "reviews"]:
 		if d.has(k):
 			g.set(k, d[k])
 	return g

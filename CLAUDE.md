@@ -21,6 +21,7 @@ TypeScript prototype and its docs, due for deletion: don't build on them, and do
   Mini-games are for making things, not for paperwork.
 - **No math, no busywork.** Progression skills can remove friction
   (orders and labels that fill themselves in).
+- **Pictures, not menus.** Choices are icon tiles (`Computer.tiles()`), never drop-downs.
 - **Always one obvious thing to do.** The next station glows with an arrow and a few words.
 - **One visit per area.** A job's steps in the same place happen back to back; no walking back and forth. Shipping
   is: talk and charge at the counter (they leave), then pack, tape, weigh, label and bin at the bench. Only go back
@@ -35,7 +36,7 @@ TypeScript prototype and its docs, due for deletion: don't build on them, and do
 | `data/*.json` | All text: tagged lines picked by situation (`Lines.pick_line`), plus `workflows.json` step definitions |
 | `view/` | `main.gd` (controller, clock pacing, top bar, sticky-note rail, dialogue box, between-day screens incl. "Shop and skills"), `world.gd` (the shop in sprites, depth-sorted; walking on `AStarGrid2D`; people with walk cycles; machine status on the machines), `station_panel.gd` (each station's panel; `_game_for()` picks a step's mini-game, `_mount()` pixelates it), `art.gd` (sprites, pixel UI styles), `minigames/` |
 | `art/`, `tools/` | Sprites drawn in code by `tools/make_art.gd`; hand-drawn PNGs replace them by name. `tools/contact_sheet.gd` puts them all on one image |
-| `tests/` | `run_tests.gd` (sim + progression, `-- --batch N` balance), `minigames_test.gd`, `panel_test.gd`, `ui_smoke.gd` (a whole day through the real scene), `shots.gd` and `peek.gd` (screenshots; need a window) |
+| `tests/` | `run_tests.gd` (sim + progression, `-- --batch N` balance), `minigames_test.gd`, `panel_test.gd`, `computer_test.gd` (presses the computer's real buttons), `ui_smoke.gd` (a whole day through the real scene), `shots.gd` and `peek.gd` (screenshots; need a window) |
 
 Key ideas:
 - **One way to act:** `Sim.next_please()`, `can_start(req)`, `start_task(req)`, `go_home()`, for the player, bots
@@ -47,15 +48,27 @@ Key ideas:
   (`sim.perks`: printer speed, work speed, patience, tips, no card-reader failures) and read by the view (mini-game
   zones, the cutter rail, auto-filled forms, walk speed). New upgrade = an entry in `Cfg.EQUIPMENT`/`SKILLS` plus
   reading its perk where it applies. Profit is 30% of sales (`Cfg.PROGRESSION`).
+- **The computer** (`view/computer.gd`) is a desktop with four apps: Orders (the list, and the order form in icon
+  tiles), Email (web orders are taken here), Web (your store reviews), Devices (card reader and router resets). Mid-order
+  it opens on the app you need. `StationPanel.pc` keeps the open app and a half-filled form across rebuilds.
+- **The order form never leaves you guessing.** The work is reading and tapping; the information is always there. Each
+  row shows what the customer said about it, in their words (`Sim.order_words()`). Nothing starts picked, rows check
+  off, and the button lists what's left. Paper comes first because it settles other rows (`Orders.ONE_SIDED`,
+  `FIXED_FINISHING`): never ask for something the customer didn't mention. `run_tests.gd` checks every order kind for
+  gaps, so a new kind has to say everything its form asks.
+- **Store reviews:** some customers leave one as they go (`Sim._maybe_review`, `Cfg.REVIEWS`, text in
+  `data/reviews.json`); stars follow how the visit went. Past ones are in `Game.reviews`. They're only for reading so
+  far: the rating doesn't change anything.
 - **Deterministic:** seeded streams per system, keyed rolls for reactions. Money is integer cents everywhere
   (catalog prices too). Time is game minutes (9:00 AM to 5:00 PM is 480).
 
 ## Commands (from `godot/`, `G=/Applications/Godot.app/Contents/MacOS/Godot`)
 
 - Play: `$G --path .` (or open `project.godot` in the editor, F5)
-- Tests: `$G --headless --script res://tests/run_tests.gd`, then `minigames_test.gd`, `panel_test.gd`,
+- Tests: `$G --headless --script res://tests/run_tests.gd`, then `minigames_test.gd`, `panel_test.gd`, `computer_test.gd`,
   `ui_smoke.gd` the same way
-- Screenshots: `$G --path . --script res://tests/shots.gd` (to `playtest/godot-v3/`);
+- Screenshots: `$G --path . --script res://tests/shots.gd` (to `playtest/godot-v3/`), `shots_computer.gd` (every
+  computer screen, to `playtest/godot-v5/`);
   `$G --path . --script res://tests/peek.gd -- out.png [shop]`
 - Art: `$G --headless --script res://tools/make_art.gd && $G --headless --import`
 - After adding a `class_name` script, run `$G --headless --import` once.
@@ -68,6 +81,7 @@ Key ideas:
 - The station panel rebuilds itself when the sim changes; a mini-game must survive until it reports back
   (`StationPanel._signature` holds still while `game.sent` is false). Calling `main.act()` directly skips that path,
   so `panel_test.gd` plays games through the real panel.
+- A window that's covered doesn't redraw: call `RenderingServer.force_draw()` before saving a screenshot.
 - The headless display is 64x64: tests that push real mouse events only mean something in a window.
 
 ## Working with the owner

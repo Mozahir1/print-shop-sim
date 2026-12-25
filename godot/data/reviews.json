@@ -1,0 +1,368 @@
+{
+  "lines": [
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "text": "Quick, friendly enough, and it came out right."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "text": "Did exactly what I asked. That's rarer than you'd think."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "text": "In and out. Would print again."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "text": "The person at the counter looked tired but my order was great."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "poster",
+      "text": "My poster came out so nice I bought a frame."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "poster",
+      "text": "Edges are perfectly straight. I checked with a ruler."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "banner",
+      "text": "Best banner on the block. People actually came to the opening."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "banner",
+      "text": "The grommets didn't pop out in the wind. Five stars for grommets."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "tshirt",
+      "text": "The whole family wore the shirts. Even Uncle Ray."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "tshirt",
+      "text": "Washed it three times and the print is still on there."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "passport_photos",
+      "text": "First passport photo I don't hate."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "passport_photos",
+      "text": "They waited for me to stop blinking. Patient people."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "shredding",
+      "text": "Ten years of tax papers, gone. I feel lighter."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "shredding",
+      "text": "Very satisfying shredder. I could hear it from the door."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "ship",
+      "text": "Boxed it up right in front of me. Easy."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "ship",
+      "text": "I hate shipping things. This was fine."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "large_job",
+      "text": "Handouts were stapled, stacked and ready when they said."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "large_job",
+      "text": "Made me look prepared for my meeting. I was not."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "business_cards",
+      "text": "Handed out my new cards all week."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "business_cards",
+      "text": "The cards are thick. I feel important."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "large_format",
+      "text": "Huge print, no creases."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "large_format",
+      "text": "Rolled up nice and tight. Fit in my car."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "business",
+      "text": "We order all our brochures here now."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "business",
+      "text": "Big order, on time, no drama."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "dropoff",
+      "text": "Dropped it off in under a minute."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "package_pickup",
+      "text": "My package was right where they said it would be."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "self_serve_help",
+      "text": "The copier fought me. They won."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "ok",
+      "text": "It was fine."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "ok",
+      "text": "Got what I needed. Eventually."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "ok",
+      "text": "Three stars. It's a print shop. It printed."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "ok",
+      "text": "Not bad. The chairs are blue."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "text": "Wouldn't go back unless I had to print something."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "text": "Not great. The plant was nice."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "wrong_order",
+      "text": "Got my order and it wasn't what I asked for."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "wrong_order",
+      "text": "I said one thing, they printed another."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "late",
+      "text": "It wasn't ready when they said it would be."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "late",
+      "text": "\"Ready at two,\" they said. It was not ready at two."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "smudged",
+      "text": "My copies were smudged. They knew."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "unfinished",
+      "text": "They handed it over half finished."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "sloppy",
+      "text": "Looked like it was cut with a spoon."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "sloppy",
+      "text": "I've seen neater work from my nephew. He's four."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "walked_out",
+      "text": "Waited forever, then left. Nobody noticed."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "walked_out",
+      "text": "I stood there so long I read the whole carpet. There is no carpet."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "turned_away",
+      "text": "They told me no. At a print shop. About printing."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "turned_away",
+      "text": "Sent me away without a reason."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "ignored",
+      "text": "Looked right at me and did something else."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "bad",
+      "about": "ignored",
+      "text": "I said hello twice."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "self_serve_help",
+      "text": "I broke the self-serve copier. They were nice about it."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "dropoff",
+      "text": "They scanned it, I left. Perfect."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "package_pickup",
+      "text": "Found my package fast. It was behind six others."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "text": "Printed what I needed. Smells like toner in a good way."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "text": "Easy parking, straight cuts."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "ok",
+      "text": "Perfectly average. I mean that kindly."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "ok",
+      "text": "It took a minute but it got done."
+    }
+  ]
+}

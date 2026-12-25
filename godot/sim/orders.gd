@@ -6,6 +6,9 @@ extends RefCounted
 
 const MEDIA := ["letter", "legal", "tabloid", "cardstock", "business_card", "large_format", "banner", "transfer"]
 const FINISHINGS := ["none", "staple", "cut", "laminate", "grommets", "press"]
+## Some papers settle the rest: these only print on one side, and these only go with one kind of finishing.
+const ONE_SIDED := ["large_format", "banner", "transfer"]
+const FIXED_FINISHING := {"banner": "grommets", "transfer": "press", "business_card": "none", "large_format": "none"}
 const ENTRY_FIELDS := ["copies", "color", "media", "duplex", "finishing"]
 const BOXES := ["small", "medium", "large"]
 const SERVICES := ["ground", "two_day", "overnight"]

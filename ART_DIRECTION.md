@@ -64,6 +64,8 @@ that file (or remove it from the generator). The game only cares about the file 
 | `chair`, `plant`, `door` | 14x16, 14x22, 50x8 | Waiting-area chair, plant, front door |
 | `bag`, `box`, `sign` | 8x10, 10x9, 14x10 | Pickup bag, package, out of order sign |
 | `person_player`, `person_0` ... `person_15` | 54x104 sheets | 18x26 cells: 3 frames across, 4 directions down (down, up, left, right) |
+| `icon_*` | 24x24 | The computer's apps (`orders`, `email`, `web`, `devices`) and the picture tiles: color, sides, paper, finishing, shipping service; `icon_star`, `icon_star_empty`, `icon_done` and `icon_todo` are 12x12 |
+| `ui_window`, `ui_wallpaper` | 24x24, 32x32 | The computer's window frame and its desktop |
 | `ui_panel`, `ui_button`, `ui_note` | 24x24, 12x12, 16x16 | 9-slice UI frames (buttons are grey and tinted by the game) |
 
 The mini-games draw themselves (shapes in the palette) at half resolution so they come out pixelated too, with

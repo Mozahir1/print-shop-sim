@@ -35,6 +35,12 @@ is what to do next. Space pauses, 1 to 3 set the speed, Esc steps back, G goes h
 | Shredding | Feed the bundles in without overheating the motor |
 | Drop-offs, pickups, self-serve help | Quick ones |
 
+## The shop computer
+
+Click an app: **Orders** (every open order, and a form where you tap pictures of the paper and finishing), **Email**
+(web orders come in here), **Web** (what customers say about your shop, in stars), **Devices** (reset the card reader or
+the Wi-Fi).
+
 ## Progress
 
 Between days: buy equipment with your profit (a faster printer, a straight-edge cutter, an electric stapler, a

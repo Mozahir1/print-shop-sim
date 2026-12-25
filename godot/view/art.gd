@@ -94,3 +94,22 @@ static func style_button(b: Button, color: Color) -> void:
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_outline_color", Color("#2b2333"))
 	b.add_theme_constant_override("outline_size", 4)
+
+
+## A light computer window.
+static func window_style(margin := 0) -> StyleBox:
+	var t := tex("ui_window")
+	if t == null:
+		var f := StyleBoxFlat.new()
+		f.bg_color = Color("#f7f5ee")
+		f.set_content_margin_all(margin + 2)
+		return f
+	var sb := StyleBoxTexture.new()
+	sb.texture = t
+	sb.set_texture_margin_all(6)
+	sb.set_content_margin_all(margin + 2)
+	return sb
+
+
+static func icon(name: String) -> Texture2D:
+	return tex("icon_" + name)

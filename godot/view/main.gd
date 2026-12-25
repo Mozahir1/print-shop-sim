@@ -330,6 +330,8 @@ func _end_day() -> void:
 		lines.append(["Corporate's verdict: " + r.verdict, 20, Color("#ffca28")])
 	var earned := "Profit %s (your cash: %s)   XP +%d" % [Lines.money(r.profit), Lines.money(game.cash), r.xp]
 	lines.append([earned, 20, Color("#a3d07a")])
+	if r.reviews > 0:
+		lines.append(["%s today, %.1f stars on average." % [Lines.plural(r.reviews, "new review"), r.stars], 18, Color("#f2cf5b")])
 	if r.levels > 0:
 		lines.append(["Level up! You're level %d. A skill point to spend." % game.level, 20, Color("#f2cf5b")])
 	if game.fired:
@@ -592,6 +594,8 @@ func _drain_events() -> void:
 				toast(e.text, Color("#ffcc80"))
 			"message":
 				toast("New email: %s" % e.subject, Color("#e1bee7"))
+			"review":
+				toast("New %d-star review" % e.stars, Color("#f2cf5b"))
 			"truck_arrived":
 				toast("The carrier truck is here.", Color("#b3e5fc"))
 			"closed":

@@ -183,6 +183,9 @@ const FINISHING_PRICE := {"staple": 0, "cut_per_250_sheets": 150, "laminate_shee
 const PRINT_KINDS := ["quick_copies", "large_job", "poster", "business", "business_cards", "large_format", "banner", "tshirt"]
 
 
+## Store reviews: how many customers bother to write one. The stars come from how their visit went (Sim._maybe_review).
+const REVIEWS := {"chance": 0.45, "keep": 60}
+
 # ---------- progression: you own the shop ----------
 
 ## What you keep of a day's sales after rent, paper and payroll, and how experience works.

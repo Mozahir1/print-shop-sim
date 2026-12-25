@@ -74,6 +74,8 @@ var next_overtime_line := 0.0
 var rng: Dictionary = {}
 var events: Array = []
 var listen := true
+var reviews: Array = []  # today's store reviews: {name, stars, text, day, at, seen}
+var said_lately: Array = []  # the last few reviews' words, so they don't repeat
 var perks: Dictionary = {}  # what your equipment and skills do (Game.perks())
 var steps: Dictionary = {}
 
@@ -89,6 +91,7 @@ func setup(seed_value: int, opts: Dictionary) -> void:
 	day = opts.get("day", 1)
 	next_id = opts.get("next_id", 1)
 	perks = opts.get("perks", {})
+	said_lately = opts.get("said_lately", []).duplicate()
 	steps = Lines.data("workflows").steps
 	for stream in ["director", "paper", "events", "shelf", "business", "smudge"]:
 		rng[stream] = Rng.new(Rng.hash_keys([seed_value, stream]))
@@ -452,26 +455,52 @@ func request_lines(c: Dictionary) -> Array:
 		lines.push_front(Lines.say(Lines.pool("customers"), "trait", {"trait": c.trait}, c.id))
 	if scene != "" and scene != "missing_order":
 		return lines
+	for said in _spoken(c, "order_pickup" if scene == "missing_order" else c.kind):
+		lines.append(said[1])
+	return lines
+
+
+## The details a customer gives for a kind of request, in their words: [[dialogue field, line]].
+func _spoken(c: Dictionary, kind: String) -> Array:
 	var d: Dictionary = Lines.data("dialogue")
 	var spec: Dictionary = c.spec if c.spec != null else {}
-	var ref := "package #%d" % c.package_id if c.kind == "package_pickup" else "order #%d" % c.job_id
+	var ref := "package #%d" % c.package_id if kind == "package_pickup" else "order #%d" % c.job_id
 	var vars := {
 		"copies": spec.get("copies", 0), "item": spec.get("item", ""), "originals": spec.get("originals", 0),
 		"needBy": Lines.clock(c.need_by) if c.need_by != null else "", "name": c.name, "ref": ref,
 		"weight": c.weight,
 	}
 	var fields: Array = []
-	if scene == "missing_order":
-		fields = d.order.order_pickup
-	elif d.order.has(c.kind):
-		fields = d.order[c.kind]
-	elif is_print_kind(c.kind):
+	if d.order.has(kind):
+		fields = d.order[kind]
+	elif is_print_kind(kind):
 		fields = d.order.print
+	var out := []
 	for i in fields.size():
 		var f: String = fields[i]
 		var variants: Array = d.lines[f].get(_dialogue_key(c, f), d.lines[f].values()[0])
-		lines.append(Lines.fill(variants[(c.id + i) % variants.size()], vars))
-	return lines
+		out.append([f, Lines.fill(variants[(c.id + i) % variants.size()], vars)])
+	return out
+
+
+## What the customer said about each row of the order form: {copies, color, duplex, media, finishing}, the same words
+## they used at the counter (even if they've left, or come back asking where it is). A row they never mentioned isn't
+## in it: the paper decides those (Orders.ONE_SIDED, Orders.FIXED_FINISHING). Web orders have none.
+func order_words(j: Dictionary) -> Dictionary:
+	var c: Variant = cust(j.customer_id)
+	if c == null or c.spec == null or not is_print_kind(j.kind):
+		return {}
+	var out := {}
+	for said in _spoken(c, j.kind):
+		match said[0]:
+			"quantity", "cards", "prints", "shirts":
+				out["copies"] = said[1]
+			"color", "duplex", "media", "finishing":
+				out[said[0]] = said[1]
+	if not out.has("media"):
+		# (what they asked for up front says it: "Can you put this on some T-shirts?")
+		out["media"] = Lines.say(Lines.pool("customers"), "request", {"request": j.kind}, c.id)
+	return out
 
 
 func _dialogue_key(c: Dictionary, f: String) -> String:
@@ -610,6 +639,7 @@ func leave(c: Dictionary, outcome: String) -> void:
 	if outcome == "left" and j != null and j.status != "picked_up":
 		printer.queue.erase(j.id)
 	on_leave(c, outcome == "left")
+	_maybe_review(c)
 	emit("customer_left", {"customer_id": c.id, "mood": mood_of(c), "outcome": outcome})
 
 
@@ -924,6 +954,58 @@ func _complaint_about(c: Dictionary) -> Dictionary:
 	elif c.ignored > 0:
 		key = "ignored"
 	return {"key": key, "job": j.id} if j != null else {"key": key}
+
+
+## 1 to 5, from how their visit went: great work is a 5, an angry customer a 1 or 2.
+func review_stars(c: Dictionary) -> int:
+	var coin := Rng.keyed([day_seed, "review-stars", c.id])
+	var work: String = c.get("work", "")
+	if c.outcome == "turned_away" or c.outcome == "left":
+		return 1 if coin < 0.6 else 2  # (they came for nothing)
+	match mood_of(c):
+		"angry":
+			return 1 if coin < 0.6 else 2
+		"neutral":
+			return 2 if work == "sloppy" else 3
+	if work == "great":
+		return 5
+	return 5 if coin < 0.5 else 4
+
+
+## Some customers write a store review on the way out (a keyed roll, so it never shifts anything else).
+func _maybe_review(c: Dictionary) -> void:
+	if c.outcome == "closed" or c.outcome == "balked":
+		return
+	if Rng.keyed([day_seed, "review", c.id]) >= Cfg.REVIEWS.chance:
+		return
+	var stars := review_stars(c)
+	var j: Variant = job(c.job_id)
+	var tags := {"stars": "good" if stars >= 4 else ("ok" if stars == 3 else "bad")}
+	if stars >= 4:
+		tags["request"] = j.kind if j != null else c.kind
+	elif stars <= 2:
+		var about: String = _complaint_about(c).key
+		tags["about"] = "sloppy" if about == "general" and c.get("work", "") == "sloppy" else about
+	# Nobody writes what someone else just wrote: try another line for their order, then a general one.
+	var text := ""
+	for i in 8:
+		var t := tags if i < 3 else {"stars": tags.stars}
+		text = Lines.say(Lines.pool("reviews"), "review", t, c.id + i)
+		if not text in said_lately:
+			break
+	said_lately.append(text)
+	if said_lately.size() > 12:
+		said_lately.pop_front()
+	reviews.append({"name": c.name, "stars": stars, "text": text, "day": day, "at": time, "seen": false})
+	emit("review", {"stars": stars})
+
+
+## The average of some reviews, or 0 when there are none.
+static func rating(list: Array) -> float:
+	var total := 0.0
+	for r in list:
+		total += r.stars
+	return total / list.size() if not list.is_empty() else 0.0
 
 
 func _add_flag(kind: String, due_day: int, due_at: float, name: String) -> void:
@@ -2418,6 +2500,7 @@ func _judge(c: Dictionary, q: float, price: int, job_id := -1) -> void:
 	if q < 0:
 		return
 	if q < Cfg.QUALITY.sloppy_below:
+		c["work"] = "sloppy"
 		c.mood += Cfg.QUALITY.sloppy_mood
 		stats.sloppy_jobs += 1
 		customer_say(c, "sloppy")
@@ -2431,6 +2514,7 @@ func _judge(c: Dictionary, q: float, price: int, job_id := -1) -> void:
 		revenue += tip
 		stats.tips += tip
 		stats.great_jobs += 1
+		c["work"] = "great"
 		c.mood += Cfg.QUALITY.great_mood
 		customer_say(c, "impressed")
 		log_line("%s tipped %s." % [c.name, Lines.money(tip)])
