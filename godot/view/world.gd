@@ -37,6 +37,7 @@ const MACHINE_AT := {
 	"heat_press": {"station": "press"}, "shredder": {"station": "shredder"}, "camera": {"station": "photo"},
 	"card_machine": {"beside": "printer", "rect": Rect2(128, 50, 54, 62)},
 	"wide_printer": {"beside": "finishing", "rect": Rect2(360, 50, 72, 62)},
+	"sticker_cutter": {"on": "finishing"}, "coil_binder": {"on": "finishing"},  # (on the table: nothing to walk into)
 }
 const TALK_SPOT := Vector2(320, 316)
 const CASHIER_X := 222.0  # the second register, once you have a cashier
@@ -71,6 +72,8 @@ var svis := {}  # employee id -> Vector2
 var sdir := {}
 var smoving := {}
 var ssheet := {}
+var rsheet := {}  # regulars always look the same
+var bits: Array = []  # {pos, v, color, t}: confetti and coins
 
 
 func _ready() -> void:
@@ -102,6 +105,9 @@ func dress(game: Game, trying: Dictionary = {}) -> void:
 		var worn: Dictionary = m.look.duplicate()
 		worn.merge({"shirt": look.shirt, "pants": "dark", "apron": look.apron})
 		ssheet[m.id] = PersonArt.texture(worn)
+	if rsheet.is_empty():
+		for r in Lines.data("regulars").people:
+			rsheet[r.id] = PersonArt.texture(Looks.fill_look(r.look))
 	_build_grid()
 
 
@@ -265,12 +271,25 @@ func float_text(p: Vector2, text: String, color: Color) -> void:
 	floats.append({"pos": p, "text": text, "color": color, "t": 0.0})
 
 
+## A little burst where something went well.
+func burst(p: Vector2, colors: Array, n := 14) -> void:
+	for i in n:
+		bits.append({"pos": p, "v": Vector2(randf_range(-70, 70), randf_range(-150, -60)), "color": colors[i % colors.size()], "t": 0.0, "life": randf_range(0.5, 0.9)})
+
+
 func _process(dt: float) -> void:
 	t += dt
 	for f in floats:
 		f.t += dt
 	floats = floats.filter(func(f): return f.t < 1.8)
+	for b in bits:
+		b.t += dt
+		b.v.y += 260.0 * dt
+		b.pos += b.v * dt
+	bits = bits.filter(func(b): return b.t < b.life)
 	var step := player - last_player
+	if step.length() > 0.5 and int(t * 3.6) != int((t - dt) * 3.6):
+		Sfx.play("step")
 	moving = lerpf(moving, 1.0 if step.length() > 0.5 else 0.0, minf(1.0, dt * 10.0))
 	if step.length() > 0.5:
 		player_dir = _dir_of(step)
@@ -475,7 +494,7 @@ const STATION_FACE := {
 ## Where each station's sprites go: [art name, bottom-left corner on screen].
 const PLACES := {
 	"printer": [["printer", Vector2(10, 114)], ["card_machine", Vector2(126, 114)]],
-	"finishing": [["finish_table", Vector2(196, 114)], ["wide_printer", Vector2(358, 114)]],
+	"finishing": [["finish_table", Vector2(196, 114)], ["wide_printer", Vector2(358, 114)], ["sticker_cutter", Vector2(198, 68), 114.5], ["coil_binder", Vector2(282, 72), 114.5]],
 	"shipping": [["ship_bench", Vector2(444, 114)]],
 	"shelf": [["shelf", Vector2(562, 224)]],
 	"computer": [["desk", Vector2(372, 214)]],
@@ -574,7 +593,7 @@ func _draw() -> void:
 	if shop.rug != "none":
 		_sprite(Looks.RUGS[shop.rug], Vector2(212, 428))
 	for id in MACHINE_AT:  # (tape on the floor where a machine could go)
-		if not has_machine(id):
+		if not has_machine(id) and not MACHINE_AT[id].has("on"):
 			_tape(MACHINE_AT[id].rect if MACHINE_AT[id].has("rect") else STATIONS[MACHINE_AT[id].station].rect)
 	# (While you're decorating it's just the shop: no work going on.)
 	var busy: bool = s != null and main.screen != "customize"
@@ -585,7 +604,7 @@ func _draw() -> void:
 	var things: Array = []  # [y, kind, data]
 	for k in PLACES:
 		for p in _sprites_at(k):
-			things.append([p[1].y, "sprite", [p[0], p[1], k]])
+			things.append([p[2] if p.size() > 2 else p[1].y, "sprite", [p[0], p[1], k, p.size() > 2]])
 	things.append([COUNTER_L.end.y, "counter", null])
 	for i in CHAIRS:
 		things.append([CHAIR_BASE, "prop", [Looks.CHAIRS[shop.chairs], chair_at(i)]])
@@ -608,7 +627,7 @@ func _draw() -> void:
 	for th in things:
 		match th[1]:
 			"sprite":
-				if th[2][0] != "door":
+				if th[2][0] != "door" and not th[2][3]:
 					var wide := Art.size_of(th[2][0]).x
 					_shadow(th[2][1] + Vector2(wide / 2.0, -2), wide * 0.5)
 				_sprite(th[2][0], th[2][1])
@@ -632,6 +651,9 @@ func _draw() -> void:
 	for k in PLACES:
 		if has_station(k):
 			_draw_status(s, k)
+	_draw_light(s)
+	for b in bits:
+		draw_rect(Rect2(b.pos.round(), Vector2(4, 4)), Color(b.color, clampf((b.life - b.t) * 5.0, 0.0, 1.0)))
 	for f in floats:
 		var a: float = clampf(1.8 - f.t, 0.0, 1.0)
 		var p: Vector2 = f.pos - Vector2(0, f.t * 24.0)
@@ -657,6 +679,27 @@ func _draw() -> void:
 		draw_rect(box, Color("#2b2333"))
 		draw_rect(box.grow(-1.5), Color("#3d3447"))
 		_text(Vector2(box.position.x + 6, box.position.y + 13), label, 16, Color("#f2cf5b"), w, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+## The light through the day: a cool morning, plain noon, gold toward closing, blue after. Grey and wet when it rains.
+func _draw_light(s: Sim) -> void:
+	var f := s.time / s.close_at
+	var tint := Color(0.5, 0.69, 0.89, clampf(0.10 - f * 0.4, 0.0, 0.1))
+	if f > 0.6:
+		tint = Color(0.95, 0.55, 0.2, clampf((f - 0.6) * 0.3, 0.0, 0.12))
+	if s.closed:
+		tint = Color(0.18, 0.2, 0.48, clampf(0.12 + (f - 1.0) * 0.4, 0.12, 0.26))
+	var wet: bool = s.special.get("id", "") == "rain"
+	if wet and not s.closed:
+		tint = Color(0.3, 0.36, 0.5, 0.14)
+	draw_rect(Rect2(0, 0, SIZE.x + 1, SIZE.y + 1), tint)
+	if wet:  # (out in the lot, and puddles off everyone's shoes by the door)
+		for i in 40:
+			var x := fmod(i * 73.0 + t * 30.0, SIZE.x)
+			var y := fmod(i * 37.0 + t * 90.0, 22.0)
+			draw_rect(Rect2(x, y - 4, 1, 5), Color("#7fb0e3"))
+		for puddle in [[Vector2(300, 416), 12.0], [Vector2(342, 408), 8.0], [Vector2(318, 392), 6.0]]:
+			_shadow(puddle[0], puddle[1])
 
 
 ## The screen area a station's sprites cover (or its rect, if it has none).
@@ -700,7 +743,7 @@ func _draw_counter() -> void:
 		if tex != null:
 			_tiles(Looks.COUNTERS[shop.counter], Rect2(r.position.x, r.end.y - 48, r.size.x, 48))
 		else:
-			draw_rect(r, Color("#8d6e63"))
+			draw_rect(r, Color("#8f5f3e"))
 	_sprite("register", Vector2(STATIONS.counter.stand.x - 32, COUNTER_Y + 18))
 	if main.sim != null and main.sim._staffed("serve"):
 		_sprite("register", Vector2(CASHIER_X - 32, COUNTER_Y + 18))
@@ -869,6 +912,11 @@ func _draw_truck(_s: Sim) -> void:
 const STAGE_COLOR := {"fine": Color("#a3d07a"), "annoyed": Color("#f2cf5b"), "angry": Color("#c9474f"), "gone": Color("#c9474f")}
 
 
+func sheet_of(c: Dictionary) -> Texture2D:
+	var who: String = c.get("regular", "")
+	return rsheet[who] if rsheet.has(who) else Art.tex(Art.customer_sheet(c.id))
+
+
 func _draw_customer(s: Sim, c: Dictionary, p0: Vector2) -> void:
 	var p := p0
 	if c.stage == "angry":
@@ -876,19 +924,22 @@ func _draw_customer(s: Sim, c: Dictionary, p0: Vector2) -> void:
 	var walking: bool = cmoving.get(c.id, false)
 	var frame := (1 + int(t * 8.0 + c.id) % 2) if walking else 0
 	var dir: int = cdir.get(c.id, 1)
-	_person(Art.tex(Art.customer_sheet(c.id)), p + Vector2(0, FEET), dir, frame, c.state == "waiting" and not walking and p0.y > CHAIR_BASE - 8)
+	var who: String = c.get("regular", "")
+	_person(sheet_of(c), p + Vector2(0, FEET), dir, frame, c.state == "waiting" and not walking and p0.y > CHAIR_BASE - 8)
 	# how they're doing, over their head
 	if c.state in ["line", "talking", "waiting"]:
 		var col: Color = STAGE_COLOR.get(c.stage, Color.WHITE)
 		draw_rect(Rect2(p.x - 3, p.y - 46, 6, 6), Color("#2b2333"))
 		draw_rect(Rect2(p.x - 2, p.y - 45, 4, 4), col)
 	var tag: String = c.name
+	if who != "" and not walking and c.state != "gone":  # (someone you know)
+		draw_texture_rect(Art.icon("heart"), Rect2(p.x + 5, p.y - 49, 12, 12), false)
 	if c.job_id != -1:
 		tag += " #%d" % c.job_id
 	if c.state in ["talking", "staffed"]:
 		_name_tag(p + Vector2(0, 21), tag)
 	elif c.state == "line" and not walking:
-		_name_tag(p + Vector2(0, 21), "#%d" % c.job_id if c.job_id != -1 else c.name.get_slice(" ", 0))
+		_name_tag(p + Vector2(0, 21), "#%d" % c.job_id if c.job_id != -1 else (c.name if who != "" else c.name.get_slice(" ", 0)))
 	elif c.job_id != -1 and not walking:
 		_name_tag(p + Vector2(0, 5 if c.state == "waiting" and p0.y > CHAIR_BASE - 8 else 21), "#%d" % c.job_id)
 	if c.said != null and c.said_at != null and s.time - c.said_at < 6 and c.state != "gone":

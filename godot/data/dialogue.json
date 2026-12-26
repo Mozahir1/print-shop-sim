@@ -41,6 +41,11 @@
     ],
     "shredding": [
       "pounds"
+    ],
+    "stickers": [
+      "sheets",
+      "color",
+      "timing"
     ]
   },
   "lines": {
@@ -136,6 +141,10 @@
       "laminate": [
         "Laminated, please.",
         "Can you laminate it?"
+      ],
+      "coil": [
+        "Coil-bound, please, so it lies flat.",
+        "With a plastic coil down the side."
       ]
     },
     "timing": {
@@ -186,6 +195,15 @@
       "any": [
         "It's about {weight} pounds.",
         "Maybe {weight} pounds of paper."
+      ]
+    },
+    "sheets": {
+      "one": [
+        "Just the one sheet."
+      ],
+      "any": [
+        "{copies} sheets, please.",
+        "I need {copies} sheets of them."
       ]
     }
   }

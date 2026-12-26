@@ -86,16 +86,17 @@ func _show_menu() -> void:
 	if first == null:
 		first = fresh
 	_menu_button(v, "how", "How to play", _show_how)
-	_menu_button(v, "fullscreen", _fullscreen_text(), func():
-		Settings.set_fullscreen(not Settings.fullscreen)
-		buttons.fullscreen.text = _fullscreen_text())
+	_menu_button(v, "options", "Options", _show_options)
 	if not OS.has_feature("mobile") and not OS.has_feature("web"):
 		_menu_button(v, "quit", "Quit", func(): get_tree().quit())
 	first.grab_focus.call_deferred()
 
 
-func _fullscreen_text() -> String:
-	return "Full screen: %s" % ("on" if Settings.fullscreen else "off")
+func _show_options() -> void:
+	var v := _card()
+	v.add_child(_text("Options", 24, Color("#f2cf5b")))
+	v.add_child(Settings.controls(buttons))
+	_menu_button(v, "back", "Back", _show_menu, Color("#5f9e4a")).grab_focus.call_deferred()
 
 
 func _new_shop() -> void:
@@ -121,7 +122,9 @@ func _show_how() -> void:
 		["register", "Click a station to use it. The one with the arrow is what's next."],
 		["icon_cut", "Do the job by hand. Careful work earns a tip."],
 		["icon_star", "Sales buy machines and hire people. You need both as it gets busier."],
+		["icon_heart", "Regulars remember you. Good visits fill their hearts."],
 		["icon_email", "Keep corporate happy. Three strikes and you lose the shop."],
+		["icon_keys", "Save up %s and you can buy the shop from them." % Between.dollars(Cfg.BUYOUT)],
 	]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
@@ -142,7 +145,7 @@ func _show_how() -> void:
 		row.add_child(hold)
 		row.add_child(_text(line[1], 17, Color("#f2efe6"), 390))
 		v.add_child(row)
-	v.add_child(_text("Space pauses. 1, 2 and 3 set the speed. Esc steps back.", 15, Color("#9a97a8"), 460))
+	v.add_child(_text("Space stops the clock. 1, 2 and 3 set the speed. Esc is the menu.", 15, Color("#9a97a8"), 460))
 	_menu_button(v, "back", "Back", _show_menu, Color("#5f9e4a")).grab_focus.call_deferred()
 
 

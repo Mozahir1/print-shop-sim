@@ -363,6 +363,34 @@
       "moment": "review",
       "stars": "ok",
       "text": "It took a minute but it got done."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "stickers",
+      "text": "My laptop is now mostly stickers."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "stickers",
+      "text": "Clean edges. Nothing left to pick off."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "booklets",
+      "text": "It lies flat. You don't know how much I needed it to lie flat."
+    },
+    {
+      "speaker": "customer",
+      "moment": "review",
+      "stars": "good",
+      "request": "booklets",
+      "text": "Bound it like a real book. My mom cried a bit."
     }
   ]
 }

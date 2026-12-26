@@ -25,7 +25,7 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	var mood := Sim.manager_mood(heat)
-	var color: Color = {"calm": Color("#a3d07a"), "annoyed": Color("#f2cf5b"), "furious": Color("#ef5350")}[mood]
+	var color: Color = {"calm": Color("#a3d07a"), "annoyed": Color("#f2cf5b"), "furious": Color("#c9474f")}[mood]
 	draw_string(font, Vector2(0, 16), "Corporate: %s" % mood, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, color)
 	draw_rect(BAR.grow(2), Color("#2b2333"))
 	draw_rect(BAR, Color("#3d3447"))

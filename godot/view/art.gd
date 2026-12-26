@@ -94,6 +94,9 @@ static func style_button(b: Button, color: Color) -> void:
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_outline_color", Color("#2b2333"))
 	b.add_theme_constant_override("outline_size", 4)
+	if not b.has_meta("clicks"):
+		b.set_meta("clicks", true)
+		b.pressed.connect(func(): Sfx.play("click"))
 
 
 ## A light computer window.

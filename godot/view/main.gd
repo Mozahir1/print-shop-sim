@@ -4,7 +4,8 @@ extends Node2D
 ##
 ## Screen regions are fixed so nothing overlaps: top bar y 0-64, the shop x 0-980, the right rail x 980-1280.
 ## Controls: click or tap to walk (click a station to walk up to it), WASD / arrows to walk, E or Enter to use the
-## station you're at, Space to pause, 1-3 for speed, Esc to step back, G to go home after 5, backtick for dev.
+## station you're at, Space to stop the clock, 1-3 for speed, Esc to step back or for the menu, G to go home after 5,
+## backtick for dev. The cards over the shop (day start, report, pause, endings) are in between.gd.
 
 const RAIL_X := 980.0
 
@@ -43,10 +44,17 @@ var dlg_name: Label
 var dlg_text: Label
 var overlay: Control
 var dev_label: Label
+var cards: Between
+var pause_overlay: Control
+var streak_row: HBoxContainer
+var lbl_streak: Label
+var streak_was := 0
+var day_icon: TextureRect
+var lbl_yours: Label
 
 
 func _ready() -> void:
-	RenderingServer.set_default_clear_color(Color("#263238"))
+	RenderingServer.set_default_clear_color(Color("#2b2333"))
 	world = World.new()
 	world.main = self
 	add_child(world)
@@ -72,11 +80,13 @@ func _ready() -> void:
 	panel.position = Vector2(170, 92)
 	ui.add_child(panel)
 	_build_dialogue()
-	dev_label = _label("", 14, Color("#ffeb3b"))
+	dev_label = _label("", 14, Color("#f2cf5b"))
 	dev_label.position = Vector2(16, 600)
 	dev_label.visible = false
 	ui.add_child(dev_label)
 	Settings.load_saved()
+	Sfx.setup(self)
+	cards = Between.new(self)
 	_show_title()
 
 
@@ -84,7 +94,7 @@ func _ready() -> void:
 # building the screen
 # =====================================================================================================
 
-func _label(text: String, size := 18, color := Color("#eceff1")) -> Label:
+func _label(text: String, size := 18, color := Color("#f2efe6")) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
@@ -111,20 +121,37 @@ func _button(text: String, cb: Callable, color := Color("#5a4e66")) -> Button:
 
 func _build_top_bar() -> void:
 	var bar := Panel.new()
-	bar.add_theme_stylebox_override("panel", _box(Color("#102027")))
+	bar.add_theme_stylebox_override("panel", _box(Color("#2b2333")))
 	bar.position = Vector2.ZERO
 	bar.size = Vector2(1280, 64)
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	bar.custom_minimum_size = Vector2(0, 64)
 	ui.add_child(bar)
-	lbl_clock = _label("", 22, Color("#ffffff"))
+	lbl_clock = _label("", 22, Color("#f7f5ee"))
 	lbl_clock.position = Vector2(14, 4)
 	bar.add_child(lbl_clock)
 	meter = CorporateMeter.new()
 	meter.position = Vector2(326, 8)
 	meter.visible = false
 	bar.add_child(meter)
-	lbl_sales = _label("", 16, Color("#c5e1a5"))
+	day_icon = cards_icon("icon_rain", 28)
+	day_icon.position = Vector2(288, 6)
+	day_icon.mouse_filter = Control.MOUSE_FILTER_STOP
+	day_icon.visible = false
+	bar.add_child(day_icon)
+	lbl_yours = _label("All yours. Nobody to answer to.", 16, Color("#f2cf5b"))
+	lbl_yours.position = Vector2(326, 8)
+	lbl_yours.visible = false
+	bar.add_child(lbl_yours)
+	streak_row = HBoxContainer.new()
+	streak_row.position = Vector2(900, 3)
+	streak_row.add_theme_constant_override("separation", 3)
+	streak_row.add_child(cards_icon("icon_flame", 24))
+	lbl_streak = _label("", 18, Color("#f2a65a"))
+	streak_row.add_child(lbl_streak)
+	streak_row.visible = false
+	bar.add_child(streak_row)
+	lbl_sales = _label("", 16, Color("#a3d07a"))
 	lbl_sales.position = Vector2(590, 6)
 	bar.add_child(lbl_sales)
 	goal_bar = ProgressBar.new()
@@ -132,27 +159,20 @@ func _build_top_bar() -> void:
 	goal_bar.position = Vector2(800, 10)
 	goal_bar.size = Vector2(84, 14)
 	goal_bar.custom_minimum_size = Vector2(84, 14)
-	for part in [["background", Color("#3d3447")], ["fill", Color("#a3d07a")]]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = part[1]
-		if part[0] == "background":
-			sb.border_color = Color("#2b2333")
-			sb.set_border_width_all(2)
-			sb.set_expand_margin_all(2)
-		goal_bar.add_theme_stylebox_override(part[0], sb)
+	Between.style_bar(goal_bar, Color("#a3d07a"))
 	goal_bar.visible = false
 	bar.add_child(goal_bar)
-	lbl_doing = _label("", 15, Color("#b0bec5"))
+	lbl_doing = _label("", 15, Color("#c8c6d0"))
 	lbl_doing.position = Vector2(14, 38)
 	bar.add_child(lbl_doing)
 	var go_next := func():
 		var sug: Dictionary = sim.suggested() if sim != null else {}
 		if not sug.is_empty() and World.STATIONS.has(sug.station):
 			go_to(sug.station)
-	btn_next = _button("", go_next, Color("#5d4b00"))
+	btn_next = _button("", go_next, Color("#6b4630"))
 	btn_next.position = Vector2(590, 27)
 	btn_next.add_theme_font_size_override("font_size", 15)
-	btn_next.add_theme_color_override("font_color", Color("#ffca28"))
+	btn_next.add_theme_color_override("font_color", Color("#f2cf5b"))
 	bar.add_child(btn_next)
 	var x := 1012.0  # (clear of the longest "Next" button)
 	for i in 4:
@@ -170,16 +190,32 @@ func _build_top_bar() -> void:
 		bar.add_child(b)
 		speed_buttons.append(b)
 		x += 66 if i == 0 else 50
-	btn_home = _button("Go home", func(): act({"type": "go_home"}), Color("#2e7d32"))
+	var btn_menu := _button("Menu", func(): pause_menu())
+	btn_menu.position = Vector2(1206, 34)
+	btn_menu.custom_minimum_size = Vector2(62, 26)
+	btn_menu.add_theme_font_size_override("font_size", 14)
+	bar.add_child(btn_menu)
+	btn_home = _button("Go home", func(): act({"type": "go_home"}), Color("#5f9e4a"))
 	btn_home.position = Vector2(1120, 34)
 	btn_home.add_theme_font_size_override("font_size", 14)
 	btn_home.visible = false
 	bar.add_child(btn_home)
 
 
+func cards_icon(name: String, px: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = Art.tex(name)
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(px, px)
+	t.size = Vector2(px, px)
+	return t
+
+
 func _build_rail() -> void:
 	var rail := Panel.new()
-	rail.add_theme_stylebox_override("panel", _box(Color("#1c262b")))
+	rail.add_theme_stylebox_override("panel", _box(Color("#2b2333")))
 	rail.position = Vector2(RAIL_X, 64)
 	rail.size = Vector2(300, 656)
 	rail.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -190,17 +226,17 @@ func _build_rail() -> void:
 	v.size = Vector2(280, 640)
 	v.add_theme_constant_override("separation", 6)
 	rail.add_child(v)
-	v.add_child(_label("Sticky notes", 18, Color("#ffca28")))
+	v.add_child(_label("Sticky notes", 18, Color("#f2cf5b")))
 	rail_notes = VBoxContainer.new()
 	rail_notes.add_theme_constant_override("separation", 6)
 	v.add_child(rail_notes)
 	v.add_child(HSeparator.new())
-	lbl_thought = _label("", 15, Color("#cfd8dc"))
+	lbl_thought = _label("", 15, Color("#c8c6d0"))
 	lbl_thought.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_thought.custom_minimum_size = Vector2(280, 0)
 	v.add_child(lbl_thought)
 	v.add_child(HSeparator.new())
-	lbl_log = _label("", 13, Color("#90a4ae"))
+	lbl_log = _label("", 13, Color("#9a97a8"))
 	lbl_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_log.custom_minimum_size = Vector2(280, 0)
 	v.add_child(lbl_log)
@@ -218,13 +254,13 @@ func _build_dialogue() -> void:
 			advance_dialogue())
 	var v := VBoxContainer.new()
 	dlg.add_child(v)
-	dlg_name = _label("", 20, Color("#ffca28"))
+	dlg_name = _label("", 20, Color("#f2cf5b"))
 	v.add_child(dlg_name)
 	dlg_text = _label("", 22)
 	dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dlg_text.custom_minimum_size = Vector2(900, 60)
 	v.add_child(dlg_text)
-	v.add_child(_label("Click, Space or Enter for more.  The clock stops while they talk.", 14, Color("#90a4ae")))
+	v.add_child(_label("Click, Space or Enter for more.  The clock stops while they talk.", 14, Color("#9a97a8")))
 	ui.add_child(dlg)
 
 
@@ -238,40 +274,13 @@ func _clear_overlay() -> void:
 		overlay = null
 
 
-func _overlay(lines: Array, buttons: Array) -> void:
-	_clear_overlay()
-	close_panel()
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.75)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui.add_child(dim)
-	overlay = dim
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _box(Color("#1c262b"), 12))
-	p.position = Vector2(240, 70)
-	p.custom_minimum_size = Vector2(800, 0)
-	dim.add_child(p)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	p.add_child(v)
-	for l in lines:
-		var lab := _label(l[0], l[1], l[2] if l.size() > 2 else Color("#eceff1"))
-		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lab.custom_minimum_size = Vector2(770, 0)
-		v.add_child(lab)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	for b in buttons:
-		var btn := _button(b[0], b[1], Color("#2e7d32"))
-		btn.custom_minimum_size = Vector2(220, 52)
-		btn.add_theme_font_size_override("font_size", 20)
-		row.add_child(btn)
-	v.add_child(row)
-
-
 func _show_title() -> void:
 	screen = "title"
 	sim = null
+	streak_row.visible = false
+	day_icon.visible = false
+	lbl_yours.visible = false
+	Sfx.music("title")
 	meter.visible = false
 	goal_bar.visible = false
 	_clear_overlay()
@@ -324,44 +333,47 @@ func _start_day() -> void:
 	world.truck_x = 760.0
 	world.stop()
 	notes_sig = ""
+	panel.pc = Computer.fresh_state()  # (nothing half-typed from a day you left)
 	screen = "day_start"
 	last_mood = Sim.manager_mood(sim.manager.heat)
-	var unread := 0
-	for m in sim.messages:
-		if not m.read:
-			unread += 1
-	var lines: Array = [
-		["Day %d at %s" % [sim.day, Looks.shop_name(game.shop)], 36, Color("#ffca28")],
-		["Corporate wants %s in sales today. Expect about %s." % [Lines.money(sim.plan.goal).trim_suffix(".00"), Lines.plural(sim.plan.customers, "customer")], 20],
-	]
-	lines.append_array(_new_job_lines(sim.day, "New today"))
-	lines.append(["Cash %s   Level %d" % [Lines.money(game.cash), game.level], 18, Color("#a3d07a")])
-	if game.write_ups > 0:
-		var left: int = Cfg.HEAT.strikes - game.write_ups
-		lines.append(["Strikes from corporate: %d of %d. %s and you lose the shop." % [game.write_ups, Cfg.HEAT.strikes, "One more" if left == 1 else "%d more" % left], 18, Color("#ffab91")])
-	elif sim.day == 1:
-		lines.append(["Keep corporate happy: help people before they give up, and make your sales. Three strikes and you lose the shop.", 18, Color("#cfd8dc")])
-	if unread > 0:
-		lines.append(["%s waiting on the computer." % Lines.plural(unread, "email"), 18])
-	if sim.thought != null:
-		lines.append(["\"%s\"" % sim.thought.text, 18, Color("#cfd8dc")])
-	var open_shop := func():
-		_clear_overlay()
-		screen = "play"
-	_overlay(lines, [["Open the shop", open_shop], ["Buy and hire", func(): _show_upgrades()], ["Change the look", func(): _show_customize(true)]])
+	streak_was = sim.streak
+	Sfx.music("day")
+	_update_hud()
+	cards.day_card()
 
 
-## What starts on a day, and whether you can do it.
-func _new_job_lines(day: int, words: String) -> Array:
-	var out: Array = []
-	for kind in Cfg.new_jobs(day):
-		var need: String = Cfg.NEEDS.get(kind, "")
-		if need == "" or need in game.machines:
-			out.append(["%s: %s." % [words, Cfg.JOB_NAME[kind]], 20, Color("#7fb0e3")])
-		else:
-			var m := Cfg.entry(Cfg.MACHINE_SHOP, need)
-			out.append(["%s: %s. You need a %s (%s), or people will leave and corporate will hear about it." % [words, Cfg.JOB_NAME[kind], m.name.to_lower(), Lines.money(m.cost).trim_suffix(".00")], 20, Color("#f2a65a")])
-	return out
+func open_shop() -> void:
+	_clear_overlay()
+	screen = "play"
+	Sfx.play("door")
+
+
+## The menu over the shop: everything stops, wherever you were.
+func pause_menu() -> void:
+	if screen != "play" or pause_overlay != null:
+		return
+	pause_overlay = cards.pause_card()
+	ui.add_child(pause_overlay)
+	get_tree().paused = true
+
+
+func unpause() -> void:
+	get_tree().paused = false
+	if pause_overlay != null:
+		pause_overlay.queue_free()
+		pause_overlay = null
+
+
+## Leaves in the middle of a day: the shop's as it was this morning when you come back.
+func quit_day() -> void:
+	unpause()
+	_hide_dialogue()
+	_show_title()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not Game.is_test_run():
+		pause_menu()  # (you went to do something else: they'll wait)
 
 
 ## Saves, once there's a finished day to save. (A brand new shop doesn't replace your old one until then.)
@@ -380,40 +392,12 @@ func _end_day() -> void:
 	else:
 		game.save()
 	screen = "report"
-	var lines: Array = [
-		["End of day %d" % r.day, 34, Color("#ffca28")],
-		["Served %d   Late orders %d   Walked out %d   Turned away %d" % [r.served, r.late, r.left, r.turned_away], 18],
-		["Sales %s. Corporate wanted %s%s" % [r.revenue, r.goal, ". You made it!" if r.met else ", so you came up short."], 20, Color("#a3d07a") if r.met else Color("#ffab91")],
-	]
-	if r.home != "":
-		lines.append([r.home, 17, Color("#b0bec5")])
-	if r.failures.is_empty():
-		lines.append(["Nothing went wrong today.", 17, Color("#c5e1a5")])
-	else:
-		lines.append(["What went wrong:", 18, Color("#ffab91")])
-		for i in mini(6, r.failures.size()):
-			lines.append(["  " + r.failures[i], 16])
-		if r.failures.size() > 6:
-			lines.append(["  ...and %d more." % (r.failures.size() - 6), 16])
-	lines.append([r.tone, 18, Color("#cfd8dc")])
-	if result.outcome != "none":
-		lines.append(["%s %s" % [r.verdict, "That makes %d of %d." % [mini(game.write_ups, Cfg.HEAT.strikes), Cfg.HEAT.strikes] if result.outcome in ["write_up", "fired"] else ""], 20, Color("#ef8a7d") if result.outcome != "warning" else Color("#ffca28")])
-	if r.cleared:
-		lines.append(["Three good days in a row. Corporate took a strike back.", 20, Color("#a3d07a")])
-	var earned := "You have %s now.   XP +%d" % [Lines.money(game.cash), r.xp]
-	lines.append([earned, 20, Color("#a3d07a")])
-	if r.reviews > 0:
-		lines.append(["%s today, %.1f stars on average." % [Lines.plural(r.reviews, "new review"), r.stars], 18, Color("#f2cf5b")])
-	if r.levels > 0:
-		lines.append(["Level up! You're level %d. A skill point to spend." % game.level, 20, Color("#f2cf5b")])
-	if game.fired:
-		_overlay(lines, [["See what happens", func(): _show_ending()]])
-	else:
-		lines.append_array(_new_job_lines(game.day, "Tomorrow"))
-		_overlay(lines, [["Buy and hire", func(): _show_upgrades()], ["Quit to title", func(): _show_title()]])
+	if result.outcome in ["write_up", "fired"]:
+		Sfx.play("strike")
+	cards.report(result, r)
 
 
-const SHOP_TABS := [["staff", "People"], ["machines", "Machines"], ["equipment", "Equipment"], ["skills", "Skills"]]
+const SHOP_TABS := [["staff", "People"], ["machines", "Machines"], ["equipment", "Equipment"], ["skills", "Skills"], ["regulars", "Regulars"]]
 
 
 ## Between days: hire people, buy machines and equipment with cash, and spend skill points.
@@ -428,18 +412,26 @@ func _show_upgrades() -> void:
 	ui.add_child(dim)
 	overlay = dim
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _box(Color("#1c262b")))
+	p.add_theme_stylebox_override("panel", _box(Color("#2b2333")))
 	p.position = Vector2(40, 24)
 	p.custom_minimum_size = Vector2(1200, 672)
 	dim.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
-	v.add_child(_label(Looks.shop_name(game.shop), 32, Color("#f2cf5b")))
-	var bar := "Cash %s     Level %d (%d / %d XP)     Skill points: %d     Strikes: %d of %d" % [Lines.money(game.cash), game.level, game.xp, game.xp_to_next(), game.skill_points, game.write_ups, Cfg.HEAT.strikes]
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	var name_label := _label(Looks.shop_name(game.shop), 32, Color("#f2cf5b"))
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(name_label)
+	_buyout(top)
+	var bar := "Cash %s     Level %d (%d / %d XP)%s" % [Lines.money(game.cash), game.level, game.xp, game.xp_to_next(), "" if game.independent else "     Strikes: %d of %d" % [game.write_ups, Cfg.HEAT.strikes]]
 	v.add_child(_label(bar, 20, Color("#a3d07a")))
 	var plan := Cfg.day_plan(game.day)
-	v.add_child(_label("Day %d: about %s, and corporate wants %s in sales." % [game.day, Lines.plural(plan.customers, "customer"), Lines.money(plan.goal).trim_suffix(".00")], 18))
+	var sp := Cfg.entry(Cfg.SPECIALS, game.special)
+	var word := game.word_of_mouth()
+	var coming := maxi(3, roundi(plan.customers * sp.get("customers", 1.0) * word.get("customers", 1.0)))
+	v.add_child(_label("Day %d: about %s, %s %s in sales.%s" % [game.day, Lines.plural(coming, "customer"), "aim for" if game.independent else "and corporate wants", Lines.money(Cfg.goal_for(plan.goal, sp)).trim_suffix(".00"), "  %s: %s" % [sp.name, sp.text] if not sp.is_empty() else ""], 17))
 	for l in _new_job_lines(game.day, "New on day %d" % game.day) + _new_job_lines(game.day + 1, "And on day %d" % (game.day + 1)):
 		v.add_child(_label(l[0], 17, l[2]))
 	var tabs := HBoxContainer.new()
@@ -451,7 +443,7 @@ func _show_upgrades() -> void:
 			shop_tab = id
 			_show_upgrades()
 		var b := _button(x[1] + (" (%d)" % game.skill_points if id == "skills" and game.skill_points > 0 else ""), pick, Color("#c9a53a") if shop_tab == id else Color("#5a4e66"))
-		b.custom_minimum_size = Vector2(180, 42)
+		b.custom_minimum_size = Vector2(172, 42)
 		shop_buttons["tab:" + id] = b
 		tabs.add_child(b)
 	var grid := GridContainer.new()
@@ -460,8 +452,13 @@ func _show_upgrades() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(grid)
-	for it in {"staff": Cfg.STAFF, "machines": Cfg.MACHINE_SHOP, "equipment": Cfg.EQUIPMENT, "skills": Cfg.SKILLS}[shop_tab]:
-		grid.add_child(_shop_card(it))
+	if shop_tab == "regulars":
+		grid.columns = 3
+		for r in Lines.data("regulars").people:
+			grid.add_child(_regular_card(r))
+	else:
+		for it in {"staff": Cfg.STAFF, "machines": Cfg.MACHINE_SHOP, "equipment": Cfg.EQUIPMENT, "skills": Cfg.SKILLS}[shop_tab]:
+			grid.add_child(_shop_card(it))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	for b in [["open", "Open the shop: day %d" % game.day, func(): _start_day(), Color("#5f9e4a")], ["looks", "Decorate and dress up", func(): _show_customize(), Color("#7a52a3")]]:
@@ -471,6 +468,83 @@ func _show_upgrades() -> void:
 		shop_buttons[b[0]] = go
 		row.add_child(go)
 	v.add_child(row)
+
+
+## What a day starts, as lines for the shop screen: [words, size, color].
+func _new_job_lines(day: int, words: String) -> Array:
+	var out: Array = []
+	for kind in Cfg.new_jobs(day):
+		var need: String = Cfg.NEEDS.get(kind, "")
+		if need == "" or need in game.machines:
+			out.append(["%s: %s." % [words, Cfg.JOB_NAME[kind]], 17, Color("#7fb0e3")])
+		else:
+			var m := Cfg.entry(Cfg.MACHINE_SHOP, need)
+			out.append(["%s: %s. You need a %s (%s), or they'll leave." % [words, Cfg.JOB_NAME[kind], m.name.to_lower(), Lines.money(m.cost).trim_suffix(".00")], 17, Color("#f2a65a")])
+	return out
+
+
+## The thing you're saving for: the shop itself.
+func _buyout(into: Container) -> void:
+	if game.independent:
+		into.add_child(cards_icon("icon_keys", 40))
+		into.add_child(_label("You own this place.", 18, Color("#f2cf5b")))
+		return
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	into.add_child(v)
+	v.add_child(_label("Buy the shop from corporate: %s" % Lines.money(Cfg.BUYOUT).trim_suffix(".00"), 16, Color("#f2efe6")))
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(300, 14)
+	bar.value = 100.0 * game.cash / Cfg.BUYOUT
+	Between.style_bar(bar, Color("#f2cf5b"))
+	v.add_child(bar)
+	var why := game.can_buy_shop()
+	var b := _button("Buy it", func():
+		if game.buy_shop() == "":
+			_keep()
+			_show_won(), Color("#c9a53a") if why == "" else Color("#6e6a7c"))
+	b.disabled = why != ""
+	b.tooltip_text = why
+	b.custom_minimum_size = Vector2(110, 44)
+	shop_buttons["buyout"] = b
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(12, 0)
+	into.add_child(gap)
+	into.add_child(b)
+
+
+## Someone who keeps coming back: their hearts, and a bit about them once you've met.
+func _regular_card(r: Dictionary) -> Control:
+	var known: Dictionary = game.regulars.get(r.id, {})
+	var met := not known.is_empty()
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", Art.button_style(Color("#3d3447")))
+	card.custom_minimum_size = Vector2(380, 92)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	card.add_child(row)
+	var pic := cards.face(world.rsheet[r.id], 72)
+	if not met:
+		pic.modulate = Color(0.12, 0.1, 0.15)
+	row.add_child(pic)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 1)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(words)
+	var hearts: int = known.get("hearts", 0)
+	words.add_child(_label(r.name if met else "Someone you haven't met", 18, Color("#f2cf5b") if met else Color("#9a97a8")))
+	if met:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 1)
+		for i in Cfg.REGULARS.hearts:
+			line.add_child(cards_icon("icon_heart" if i < hearts else "icon_heart_empty", 24))
+		words.add_child(line)
+	var about := _label("%s %s" % [r.about, "A friend: patient, and always tips." if hearts >= Cfg.REGULARS.hearts else ""] if met else "Comes in for %s." % Cfg.JOB_NAME.get(r.kind, "quick copies").to_lower().replace("t-shirts", "T-shirts"), 13, Color("#c8c6d0"))
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size = Vector2(266, 0)
+	words.add_child(about)
+	return card
 
 
 ## One thing to hire, buy or learn: what it is, what it does, and a button.
@@ -524,6 +598,7 @@ func _shop_card(it: Dictionary) -> Control:
 	var get_it := func():
 		var err: String = game.hire(id) if shop_tab == "staff" else (game.learn(id) if shop_tab == "skills" else game.buy(id))
 		if err == "":
+			Sfx.play("paid")
 			_keep()
 			world.dress(game)
 		_show_upgrades()
@@ -561,23 +636,18 @@ func _shop_picture(it: Dictionary) -> Control:
 
 func _show_ending() -> void:
 	screen = "ending"
-	var e: Dictionary = game.ending
 	sim = null
 	world.vis.clear()
 	world.svis.clear()
-	var sold := 0
-	var served := 0
-	for r in game.results:
-		sold += r.get("earned", 0)
-		served += r.get("served", 0)
-	_overlay([
-		["You lost the shop", 44, Color("#ef5350")],
-		["Three strikes. Corporate pulled your franchise and changed the locks.", 22, Color("#ffab91")],
-		[e.text, 18],
-		[e.message, 17, Color("#cfd8dc")],
-		["\"%s\"" % e.mc, 17, Color("#b0bec5")],
-		["%s kept its doors open for %s, served %s and sold %s." % [Looks.shop_name(game.shop), Lines.plural(game.day, "day"), Lines.plural(served, "customer"), Lines.money(sold)], 20, Color("#f2cf5b")],
-	], [["New shop", func(): new_shop()], ["Title", func(): _show_title()]])
+	cards.lost()
+
+
+func _show_won() -> void:
+	screen = "won"
+	sim = null
+	world.vis.clear()
+	world.svis.clear()
+	cards.won()
 
 
 # =====================================================================================================
@@ -601,7 +671,7 @@ func act(req: Dictionary) -> void:
 		_:
 			err = sim.start_task(req)
 	if err != "":
-		toast(err, Color("#ffcc80"))
+		toast(err, Color("#f2a65a"))
 
 
 func go_to(station: String) -> void:
@@ -679,7 +749,7 @@ func _hide_dialogue() -> void:
 	dlg.visible = false
 
 
-func toast(text: String, color := Color("#ffffff")) -> void:
+func toast(text: String, color := Color("#f7f5ee")) -> void:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", _box(Color(0.05, 0.07, 0.09, 0.88), 6))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -745,35 +815,56 @@ func _drain_events() -> void:
 		match e.kind:
 			"customer_arrived":
 				var c: Variant = sim.cust(e.customer_id)
-				if c != null and panel_station != "counter":
-					toast(("%s is here for their order." % c.name) if e.get("ready", false) or c.kind == "order_pickup" else "Ding. %s walked in." % c.name, Color("#b3e5fc"))
+				Sfx.play("door")
+				if c != null and c.get("regular", "") != "" and c.kind != "order_pickup":
+					toast("%s is here!" % c.name, Color("#f2cf5b"))
+				elif c != null and panel_station != "counter":
+					toast(("%s is here for their order." % c.name) if e.get("ready", false) or c.kind == "order_pickup" else "Ding. %s walked in." % c.name, Color("#7fb0e3"))
 			"failure":
-				toast(e.text, Color("#ff8a80"))
+				toast(e.text, Color("#ef8a7d"))
+				Sfx.play("bad")
 			"bad_luck":
-				toast(e.text, Color("#ffcc80"))
+				Sfx.play("warn")
+				toast(e.text, Color("#f2a65a"))
 			"message":
-				toast("New email: %s" % e.subject, Color("#e1bee7"))
+				Sfx.play("mail")
+				toast("New email: %s" % e.subject, Color("#b18bd6"))
 			"review":
 				toast("New %d-star review" % e.stars, Color("#f2cf5b"))
 			"truck_arrived":
-				toast("The carrier truck is here.", Color("#b3e5fc"))
+				Sfx.play("truck")
+				toast("The carrier truck is here.", Color("#7fb0e3"))
 			"closed":
-				toast("5:00 PM. The door's locked.", Color("#ffca28"))
+				Sfx.play("closing")
+				toast("5:00 PM. The door's locked.", Color("#f2cf5b"))
 			"box_ripped":
-				toast("The box ripped. Pack it again.", Color("#ffcc80"))
+				Sfx.play("bad")
+				toast("The box ripped. Pack it again.", Color("#f2a65a"))
 			"paper_out":
-				toast("The printer's out of paper.", Color("#ffcc80"))
+				Sfx.play("warn")
+				toast("The printer's out of paper.", Color("#f2a65a"))
 			"caption":
-				toast("\"%s\"" % e.text, Color("#cfd8dc"))
+				toast("\"%s\"" % e.text, Color("#c8c6d0"))
 			"task_done":
 				_after_task(e.type)
 			"paid":
 				world.float_text(_where(e) - Vector2(0, 54), "+%s" % Lines.money(e.cents), Color("#a3d07a"))
+				Sfx.play("paid")
+			"heart":
+				toast("%s likes it here. +1 heart" % e.name, Color("#ef8a7d"))
+				var at: Vector2 = world.vis.get(e.customer_id, world.player)
+				world.float_text(at - Vector2(0, 60), "+1 heart", Color("#ef8a7d"))
+				world.burst(at - Vector2(0, 40), [Color("#c9474f"), Color("#ef8a7d")], 10)
+				Sfx.play("heart")
 			"judged":
 				var good: bool = e.good
-				world.float_text(_where(e) - Vector2(0, 34), e.text, Color("#ffd54f") if good else Color("#ef5350"))
-				if not good:
-					toast(e.text, Color("#ff8a80"))
+				world.float_text(_where(e) - Vector2(0, 34), e.text, Color("#f2cf5b") if good else Color("#c9474f"))
+				if good:
+					Sfx.play("tip", 1.0 + mini(sim.streak, 10) * 0.02)
+					world.burst(_where(e) - Vector2(0, 30), [Color("#f2cf5b"), Color("#fbe8a0"), Color("#f2a65a")])
+				else:
+					toast(e.text, Color("#ef8a7d"))
+					Sfx.play("bad")
 	sim.events.clear()
 
 
@@ -796,14 +887,15 @@ func _after_task(type: String) -> void:
 func _update_hud() -> void:
 	lbl_clock.text = "Day %d   %s%s" % [sim.day, Lines.clock(sim.time), "  closed" if sim.closed else ""]
 	var mood := Sim.manager_mood(sim.manager.heat)
-	meter.visible = true
+	meter.visible = not game.independent
+	lbl_yours.visible = game.independent
 	meter.heat = sim.manager.heat
 	meter.strikes = game.write_ups
 	if mood != last_mood:
 		if mood == "furious":
-			toast("Corporate is furious. End the day like this and it's a strike.", Color("#ff8a80"))
+			toast("Corporate is furious. End the day like this and it's a strike.", Color("#ef8a7d"))
 		elif mood == "annoyed" and last_mood == "calm":
-			toast("Corporate is getting annoyed with you.", Color("#ffcc80"))
+			toast("Corporate is getting annoyed with you.", Color("#f2a65a"))
 		last_mood = mood
 	lbl_sales.text = "Sales %s of %s" % [Lines.money(sim.revenue), Lines.money(sim.plan.goal).trim_suffix(".00")]
 	goal_bar.visible = true
@@ -820,6 +912,16 @@ func _update_hud() -> void:
 		var where: String = Sim.STATION_LABEL.get(sug.station, "Door")
 		btn_next.text = "Next: %s  (%s)" % [sug.text, where]
 	btn_home.visible = sim.closed
+	day_icon.visible = not sim.special.is_empty()
+	if day_icon.visible:
+		day_icon.texture = Art.icon(sim.special.icon)
+		day_icon.tooltip_text = "%s. %s" % [sim.special.name, sim.special.text]
+	streak_row.visible = sim.streak >= 2
+	lbl_streak.text = "%d great" % sim.streak if sim.streak < 100 else str(sim.streak)
+	if sim.streak != streak_was:
+		if sim.streak == 0 and streak_was >= 3:
+			toast("There goes your streak of %d." % streak_was, Color("#f2a65a"))
+		streak_was = sim.streak
 	for i in speed_buttons.size():
 		var on := (i == 0 and paused) or (i > 0 and not paused and speed_i == i - 1)
 		speed_buttons[i].modulate = Color(1, 0.85, 0.3) if on else Color(1, 1, 1)
@@ -850,28 +952,28 @@ func _update_notes() -> void:
 	for ch in rail_notes.get_children():
 		ch.queue_free()
 	if notes.is_empty():
-		rail_notes.add_child(_label("No orders yet.", 15, Color("#78909c")))
+		rail_notes.add_child(_label("No orders yet.", 15, Color("#9a97a8")))
 		return
 	for i in range(notes_page * per_page, mini(notes.size(), (notes_page + 1) * per_page)):
 		var n: Dictionary = notes[i]
-		var col := Color("#fff59d")
+		var col := Color("#fbe8a0")
 		if n.rank == 1:
-			col = Color("#a5d6a7")
+			col = Color("#a3d07a")
 		elif n.done:
-			col = Color("#e0e0e0")
+			col = Color("#c8c6d0")
 		elif n.late:
-			col = Color("#ef9a9a")
+			col = Color("#ef8a7d")
 		var p := PanelContainer.new()
 		var sb := _box(col, 3)
 		sb.set_content_margin_all(6)
 		p.add_theme_stylebox_override("panel", sb)
 		var v := VBoxContainer.new()
 		p.add_child(v)
-		var t := _label(n.text, 13, Color("#3e2723"))
+		var t := _label(n.text, 13, Color("#2b2333"))
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.custom_minimum_size = Vector2(264, 0)
 		v.add_child(t)
-		var nx := _label(("Done" if n.done else "Next: " + n.next), 13, Color("#1b5e20") if n.rank == 1 else Color("#5d4037"))
+		var nx := _label(("Done" if n.done else "Next: " + n.next), 13, Color("#3a6b3a") if n.rank == 1 else Color("#5a4e66"))
 		nx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nx.custom_minimum_size = Vector2(264, 0)
 		v.add_child(nx)
@@ -897,6 +999,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				if panel.visible:
 					close_panel()
+				else:
+					pause_menu()
 			KEY_E, KEY_ENTER, KEY_KP_ENTER:
 				if not dialogue.is_empty():
 					advance_dialogue()

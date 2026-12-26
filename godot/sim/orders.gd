@@ -4,11 +4,11 @@ extends RefCounted
 ## A spec is a Dictionary:
 ## {item, originals, copies, color: "bw"|"color", media, duplex: bool, finishing}
 
-const MEDIA := ["letter", "legal", "tabloid", "cardstock", "business_card", "large_format", "banner", "transfer"]
-const FINISHINGS := ["none", "staple", "cut", "laminate", "grommets", "press"]
+const MEDIA := ["letter", "legal", "tabloid", "cardstock", "business_card", "large_format", "banner", "transfer", "sticker"]
+const FINISHINGS := ["none", "staple", "cut", "laminate", "grommets", "press", "weed", "coil"]
 ## Some papers settle the rest: these only print on one side, and these only go with one kind of finishing.
-const ONE_SIDED := ["large_format", "banner", "transfer"]
-const FIXED_FINISHING := {"banner": "grommets", "transfer": "press", "business_card": "none", "large_format": "none"}
+const ONE_SIDED := ["large_format", "banner", "transfer", "sticker"]
+const FIXED_FINISHING := {"banner": "grommets", "transfer": "press", "sticker": "weed", "business_card": "none", "large_format": "none"}
 const ENTRY_FIELDS := ["copies", "color", "media", "duplex", "finishing"]
 const BOXES := ["small", "medium", "large"]
 const SERVICES := ["ground", "two_day", "overnight"]
@@ -16,13 +16,17 @@ const SERVICES := ["ground", "two_day", "overnight"]
 const MEDIA_LABEL := {
 	"letter": "Letter 8.5x11", "legal": "Legal 8.5x14", "tabloid": "Tabloid 11x17",
 	"cardstock": "Cardstock 8.5x11", "business_card": "Business cards", "large_format": "Large format 24x36",
-	"banner": "Vinyl banner 3x6 ft", "transfer": "Heat transfer (T-shirt)",
+	"banner": "Vinyl banner 3x6 ft", "transfer": "Heat transfer (T-shirt)", "sticker": "Sticker vinyl",
 }
 const PAPER := {
 	"letter": "letter", "legal": "legal", "tabloid": "11x17", "cardstock": "cardstock",
-	"business_card": "business cards", "large_format": "24x36", "banner": "vinyl", "transfer": "transfer",
+	"business_card": "business cards", "large_format": "24x36", "banner": "vinyl", "transfer": "transfer", "sticker": "sticker vinyl",
 }
-const FINISHING_LABEL := {"none": "No finishing", "staple": "Staple", "cut": "Cut", "laminate": "Laminate", "grommets": "Grommets", "press": "Heat press"}
+const FINISHING_LABEL := {"none": "No finishing", "staple": "Staple", "cut": "Cut", "laminate": "Laminate", "grommets": "Grommets", "press": "Heat press", "weed": "Peel", "coil": "Coil"}
+## What the step says, where the label isn't enough.
+const FINISHING_HINT := {"weed": "Peel the stickers", "coil": "Wind the coil on"}
+## Finishing and paper you need a machine for (Cfg.MACHINE_SHOP): the order form leaves out what you can't make.
+const NEEDS := {"business_card": "card_machine", "large_format": "wide_printer", "banner": "wide_printer", "transfer": "heat_press", "sticker": "sticker_cutter", "coil": "coil_binder"}
 const SERVICE_LABEL := {"ground": "Ground", "two_day": "2-day", "overnight": "Overnight"}
 const MACHINE_LABEL := {"printer": "the printer", "cards": "the card machine", "wide": "the wide-format printer"}
 
@@ -63,11 +67,13 @@ static func price_cents(spec: Dictionary) -> int:
 		return Cfg.BANNER_EACH[spec.color] * int(spec.copies)
 	if spec.media == "transfer":
 		return Cfg.TSHIRT_EACH[spec.color] * int(spec.copies)
+	if spec.media == "sticker":
+		return Cfg.STICKER_EACH[spec.color] * int(spec.copies)
 	var sheets := total_sheets(spec)
 	var cents: int = Cfg.PRICE_PER_SIDE[spec.color][side_size(spec.media)] * impressions(spec)
 	if spec.media == "cardstock":
 		cents += Cfg.CARDSTOCK_UPCHARGE * sheets
-	return cents + finishing_price(spec.finishing, sheets)
+	return cents + finishing_price(spec.finishing, sheets) + (Cfg.FINISHING_PRICE.coil_copy * int(spec.copies) if spec.finishing == "coil" else 0)
 
 
 static func finishing_price(f: String, sheets: int) -> int:
@@ -113,6 +119,8 @@ static func self_serve_blocker(spec: Dictionary) -> String:
 			return "That's a job for the wide-format printer, behind the counter."
 		"transfer":
 			return "T-shirts go on the heat press, behind the counter."
+		"sticker":
+			return "Stickers get cut and peeled, behind the counter."
 		"cardstock":
 			return "Self-serve only has plain paper."
 	if spec.finishing == "cut":
@@ -160,6 +168,8 @@ static func describe_quantity(spec: Dictionary) -> String:
 		return Lines.plural(spec.copies, "vinyl banner")
 	if spec.media == "transfer":
 		return Lines.plural(spec.copies, "custom T-shirt")
+	if spec.media == "sticker":
+		return Lines.plural(spec.copies, "sticker sheet")
 	return "%s of a %d-page %s" % [Lines.plural(spec.copies, "copy", "copies"), spec.originals, spec.item]
 
 
@@ -178,5 +188,5 @@ static func short_spec(spec: Dictionary) -> String:
 		parts.append("2-sided")
 	parts.append(PAPER[spec.media])
 	if spec.finishing != "none":
-		parts.append(spec.finishing)
+		parts.append(FINISHING_LABEL[spec.finishing].to_lower())
 	return ", ".join(parts)

@@ -17,7 +17,7 @@ const GOOD := Color("#3a6b3a")
 
 const PAPER_TILE := {
 	"letter": "Letter", "legal": "Legal", "tabloid": "11x17", "cardstock": "Cardstock",
-	"business_card": "Biz cards", "large_format": "24x36", "banner": "Banner", "transfer": "T-shirt",
+	"business_card": "Biz cards", "large_format": "24x36", "banner": "Banner", "transfer": "T-shirt", "sticker": "Stickers",
 }
 
 var panel: StationPanel
@@ -435,6 +435,9 @@ func _order_form(s: Sim, req: Dictionary) -> void:
 			st.draft[f] = j.asked[f] if filled else null
 	var d: Dictionary = st.draft
 	var words: Dictionary = {} if filled else s.order_words(j)
+	if d.media == null and not words.is_empty():
+		words = words.duplicate()
+		words.merge({"duplex": "", "finishing": ""})  # (what they didn't mention may not apply: the paper settles it)
 	# Who, when, and the file (already loaded: there's nothing to do about the pages).
 	var due := ("tomorrow, " if j.due_day > s.day else "") + Lines.clock(j.due_at)
 	body.add_child(_text("Order #%d for %s, due %s" % [j.id, c.name if c != null else "?", due], 17, INK))
@@ -447,8 +450,9 @@ func _order_form(s: Sim, req: Dictionary) -> void:
 	# The paper comes first: it decides which of the other rows there are.
 	var papers := []
 	for m in Orders.MEDIA:
-		papers.append([m, m, PAPER_TILE[m]])
-	_row_of("What it's on", "media", words, _tile_row("media", papers, d.media, func(id): _pick_media(id), 84), body)
+		if _can_make(s, m) or m == j.asked.media:
+			papers.append([m, m, PAPER_TILE[m]])
+	_row_of("What it's on", "media", words, _tile_row("media", papers, d.media, func(id): _pick_media(id), minf(84.0, 660.0 / papers.size())), body)
 	var one_sided: bool = d.media in Orders.ONE_SIDED
 	var mid := HBoxContainer.new()
 	mid.add_theme_constant_override("separation", 14)
@@ -463,7 +467,7 @@ func _order_form(s: Sim, req: Dictionary) -> void:
 	else:
 		_row_of("Sides", "duplex", words, _tile_row("duplex", [[false, "single", "1-sided"], [true, "double", "2-sided"]], d.duplex, func(id): _set_field("duplex", id), 84), low)
 	if d.media != null and Orders.FIXED_FINISHING.has(d.media):
-		var how: String = {"banner": "Banners always get grommets.", "transfer": "T-shirts always get the heat press.", "business_card": "Cards come out of the machine already cut.", "large_format": "You trim and roll big prints by hand."}[d.media]
+		var how: String = {"banner": "Banners always get grommets.", "transfer": "T-shirts always get the heat press.", "sticker": "Stickers get cut and peeled.", "business_card": "Cards come out of the machine already cut.", "large_format": "You trim and roll big prints by hand."}[d.media]
 		var f: String = Orders.FIXED_FINISHING[d.media]
 		var fixed := HBoxContainer.new()
 		fixed.add_theme_constant_override("separation", 10)
@@ -472,7 +476,10 @@ func _order_form(s: Sim, req: Dictionary) -> void:
 		fixed.add_child(_text(how, 15, INK))
 		_row_of("Finishing", "finishing", {"finishing": ""}, fixed, low)
 	else:
-		_row_of("Finishing", "finishing", words, _tile_row("finishing", [["none", "none", "Nothing"], ["staple", "staple", "Staple"], ["cut", "cut", "Cut"], ["laminate", "laminate", "Laminate"]], d.finishing, func(id): _set_field("finishing", id), 84), low)
+		var ways := [["none", "none", "Nothing"], ["staple", "staple", "Staple"], ["cut", "cut", "Cut"], ["laminate", "laminate", "Laminate"]]
+		if _can_make(s, "coil") or j.asked.finishing == "coil":
+			ways.append(["coil", "coil", "Coil"])
+		_row_of("Finishing", "finishing", words, _tile_row("finishing", ways, d.finishing, func(id): _set_field("finishing", id), 84), low)
 	var enter := func():
 		var r := req.duplicate()
 		r.entry = {}
@@ -486,6 +493,11 @@ func _order_form(s: Sim, req: Dictionary) -> void:
 	_check_form()
 
 
+## Only what your machines can make: no banners on the form until there's something to print them on.
+static func _can_make(s: Sim, what: String) -> bool:
+	return s.machines_owned == null or not Orders.NEEDS.has(what) or Orders.NEEDS[what] in s.machines_owned
+
+
 ## A form row: a check mark, its name, what they said about it, and the tiles.
 func _row_of(title: String, field: String, words: Dictionary, what: Control, into: Container) -> void:
 	var v := VBoxContainer.new()
@@ -497,7 +509,7 @@ func _row_of(title: String, field: String, words: Dictionary, what: Control, int
 	marks[field] = mark
 	head.add_child(_text(title, 15, INK))
 	if not words.is_empty():
-		var said: String = words.get(field, "They didn't say. Is it on the right paper?")
+		var said: String = words.get(field, "They didn't say. Right paper?")
 		if said != "":
 			head.add_child(_text("\"%s\"" % said if words.has(field) else said, 15, Color("#2e4a7a") if words.has(field) else BAD))
 	v.add_child(head)

@@ -4,7 +4,8 @@ A chill pixel-art game about running a little print and ship shop. Customers wal
 hand: drag the cutter down a poster, staple handouts, set grommets in a banner, press T-shirts, snap passport
 photos, feed the shredder, roll up large prints, pack and tape boxes. Good work earns tips. What you
 sell buys machines and equipment and hires people to help, and experience levels up your skills. The jobs are never
-hard, but the shop gets busier every day, so keep up: three strikes from corporate and you lose it.
+hard, but the shop gets busier every day, so keep up: three strikes from corporate and you lose it. Save up enough and you can
+buy it from them.
 
 Built in Godot 4.8. Mac and Windows first, mobile later.
 
@@ -19,7 +20,7 @@ Install Godot 4.8 (`brew install --cask godot` on a Mac, or from godotengine.org
 Or open `godot/project.godot` in the Godot editor and press F5.
 
 Click or tap to walk; click a station to use it (or stand at it and press E). The glowing station with the arrow
-is what to do next. Space pauses, 1 to 3 set the speed, Esc steps back, G goes home after 5 PM.
+is what to do next. Space stops the clock, 1 to 3 set the speed, Esc steps back or opens the menu (sound, music, full screen), G goes home after 5 PM.
 
 ## The jobs
 
@@ -30,6 +31,8 @@ is what to do next. Space pauses, 1 to 3 set the speed, Esc steps back, G goes h
 | Vinyl banners | Trim, set four grommets, roll |
 | Custom T-shirts | Print the transfer, then the heat press: let go in the green |
 | Business cards | The card machine makes them; you collect and bag them |
+| Stickers | Rub the scrap off the sheet, all in one go if you can |
+| Booklets | Turn the crank to wind the coil on, not too fast |
 | Passport photos | Snap them with the face in the oval and eyes open, trim them |
 | Shipping | Pick a box, pack it, tape it, weigh it, print the label, bin it for the truck |
 | Shredding | Feed the bundles in without overheating the motor |
@@ -44,8 +47,15 @@ the Wi-Fi).
 ## Progress
 
 Days are short, and new kinds of jobs start as you go. Some need a machine first (a camera, a shredder, a heat press,
-a card machine, a wide-format printer). Corporate sets a sales goal for each day. Miss it, or let people walk out, and
+a card machine, a sticker cutter, a wide-format printer, a coil binder). Corporate sets a sales goal for each day. Miss it, or let people walk out, and
 the meter fills up; end a day in the red and that's a strike. Three good days in a row take one back.
+
+Some days are special: rain keeps people home, travel season means passport photos, the big game means T-shirts. The
+report tells you what's coming tomorrow. Good reviews bring more people in. Do great work several times in a row and the
+tips grow. A few customers are regulars: help them well and they'll tell you how things are going, and friends bring
+presents.
+
+Save $12,000 and you can buy the shop from corporate. No more goals, no more strikes, and you can keep playing.
 
 Hire people and they work beside you: Jules on the register, Brody on shipping, Corinne at the computer and Walt on
 finishing. Train them to make them faster.

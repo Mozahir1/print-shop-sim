@@ -45,6 +45,14 @@ func finish_task() -> void:
 	await frames(3)
 
 
+func _right_edge(c: Control) -> float:
+	var edge := c.get_global_rect().end.x
+	for k in c.get_children():
+		if k is Control and k.visible:
+			edge = maxf(edge, _right_edge(k))
+	return edge
+
+
 func _run() -> void:
 	await frames(2)
 	main._new_game()
@@ -52,6 +60,41 @@ func _run() -> void:
 	main.screen = "play"
 	s = main.sim
 	s.director.enabled = false
+	s.machines_owned = ["heat_press", "wide_printer"]
+	# --- the form fits its window, whatever they ask for and with every machine
+	s.machines_owned = Cfg.MACHINE_SHOP.map(func(m): return m.id)
+	for kind in Cfg.PRINT_KINDS:
+		for n in 6:
+			var who: Dictionary = s.spawn_customer(kind, {"timing": "wait"})
+			who.trait = null
+			s.next_please()
+			s.start_task({"type": "talk"})
+			s.tick(1.1)
+			s.start_task({"type": "respond", "choice": "take"})
+			s.tick(4)
+			if s.current_step().get("type", "") != "enter_order":
+				s.close_at = 150
+				continue
+			main.open_panel("computer")
+			await frames(2)
+			for stage in ["empty", "paper"]:
+				if stage == "paper":
+					await press("media:" + s.job(who.job_id).asked.media)
+				var wide := _right_edge(main.panel.computer)
+				check(wide <= main.panel.computer.get_global_rect().end.x + 1.0, "%s, %s: the form fits (%d past %d)" % [kind, stage, wide, main.panel.computer.get_global_rect().end.x])
+			main.close_panel()
+			main._new_game()
+			main._clear_overlay()
+			main.screen = "play"
+			s = main.sim
+			s.director.enabled = false
+			s.machines_owned = Cfg.MACHINE_SHOP.map(func(m): return m.id)
+	main._new_game()
+	main._clear_overlay()
+	main.screen = "play"
+	s = main.sim
+	s.director.enabled = false
+	s.machines_owned = ["heat_press", "wide_printer"]
 	# --- a counter order, on the tiles
 	var c: Dictionary = {}
 	for i in 20:  # (until one doesn't balk or need another day)

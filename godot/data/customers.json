@@ -320,6 +320,42 @@
       "speaker": "customer",
       "moment": "impressed",
       "text": "Perfect. You're good at this."
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
+      "request": "stickers",
+      "text": "Can you make stickers? I have the design right here."
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
+      "request": "stickers",
+      "text": "I need stickers. I'm going to put them on everything."
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
+      "request": "booklets",
+      "text": "I wrote a little book. Can you bind it with one of those coils?"
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
+      "request": "booklets",
+      "text": "It's our club's handbook. Can you make it a real booklet?"
+    },
+    {
+      "speaker": "customer",
+      "moment": "not_finished",
+      "finishing": "coil",
+      "text": "These were supposed to have a coil. This is just pages."
+    },
+    {
+      "speaker": "customer",
+      "moment": "not_finished",
+      "finishing": "weed",
+      "text": "The scraps are still on these. I have to peel them myself?"
     }
   ]
 }

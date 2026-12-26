@@ -58,6 +58,7 @@ func _next_line() -> void:
 func on_press(p: Vector2) -> void:
 	if p.distance_to(tool) < 46:
 		on_tool = true
+		Sfx.play("cut")
 
 
 func on_release(_p: Vector2) -> void:
@@ -79,6 +80,8 @@ func on_drag(p: Vector2, _rel: Vector2) -> void:
 		offs.append(absf(y - line_y))
 	if steps == 0:
 		tool.y = ny
+	elif int(tool.x / 34.0) != int((tool.x - steps * 4.0) / 34.0):
+		Sfx.play("cut", 1.0 if mode != "tape" else 0.7)
 	if tool.x >= x1 - 0.5:
 		_finish_line()
 
@@ -92,7 +95,7 @@ func _finish_line() -> void:
 	scores.append(score)
 	done_trails.append({"trail": trail, "y": line_y, "score": score})
 	on_tool = false
-	pop(Vector2(W / 2, line_y - 18), "Clean!" if score >= 0.9 else ("Not bad" if score >= 0.6 else "Wobbly"), Color("#ffd54f") if score >= 0.9 else (Color("#a5d6a7") if score >= 0.6 else Color("#ef9a9a")))
+	pop(Vector2(W / 2, line_y - 18), "Clean!" if score >= 0.9 else ("Not bad" if score >= 0.6 else "Wobbly"), Color("#f2cf5b") if score >= 0.9 else (Color("#a3d07a") if score >= 0.6 else Color("#ef8a7d")))
 	if mode == "cut" or mode == "trim" or mode == "photo":
 		var strip := Rect2(paper.position.x, paper.position.y, paper.size.x, line_y - paper.position.y) if line_y < paper.get_center().y else Rect2(paper.position.x, line_y, paper.size.x, paper.end.y - line_y)
 		falling.append({"rect": strip, "t": 0.0})
@@ -115,17 +118,17 @@ func paint() -> void:
 	# The work piece.
 	if mode == "tape":
 		box(paper)
-		draw_rect(Rect2(paper.position.x, line_y - 2, paper.size.x, 4), Color("#8d6e3f"))
+		draw_rect(Rect2(paper.position.x, line_y - 2, paper.size.x, 4), Color("#9c7442"))
 	elif mode == "photo":
 		shadow_rect(paper, Color.WHITE)
 		for k in 2:
 			var face := Rect2(paper.position.x + 30 + k * 140, paper.position.y + 60, 100, 80)
-			draw_rect(face, Color("#e3f2fd"))
-			draw_circle(face.get_center(), 24, Color("#ffcc80"))
+			draw_rect(face, Color("#f2efe6"))
+			draw_circle(face.get_center(), 24, Color("#f2a65a"))
 	else:
-		sheet(paper, Color("#fafafa"), false)
+		sheet(paper, Color("#f7f5ee"), false)
 		var art := paper.grow(-40)
-		draw_rect(art, Color("#7e57c2") if mode == "trim" else Color("#4db6ac"))
+		draw_rect(art, Color("#7a52a3") if mode == "trim" else Color("#6cc9b4"))
 		text(art.get_center() + Vector2(0, 8), params.get("label", "GRAND OPENING" if mode == "trim" else "POSTER"), 26, Color.WHITE)
 	# Strips already cut off, falling away.
 	for f in falling:
@@ -134,7 +137,7 @@ func paint() -> void:
 		draw_rect(Rect2(r.position + Vector2(f.t * 30.0, drop), r.size), Color(1, 1, 1, maxf(0, 1.0 - f.t * 2.0)))
 	# Finished lines.
 	for d in done_trails:
-		var col := Color("#c62828") if mode != "tape" else Color(0.95, 0.85, 0.55, 0.9)
+		var col := Color("#c9474f") if mode != "tape" else Color(0.95, 0.85, 0.55, 0.9)
 		draw_polyline(d.trail, col, 6.0 if mode == "tape" else 2.0)
 	# The guide.
 	if result_t < 0.0:
@@ -146,7 +149,7 @@ func paint() -> void:
 		if params.get("assist", 0.0) > 0.0:
 			draw_rect(Rect2(x0 - 6, line_y + 6, x1 - x0 + 12, 4), Color("#9a97a8"))  # the rail
 		if trail.size() > 1:
-			draw_polyline(trail, Color(0.95, 0.85, 0.55, 0.95) if mode == "tape" else Color("#c62828"), 6.0 if mode == "tape" else 2.5)
+			draw_polyline(trail, Color(0.95, 0.85, 0.55, 0.95) if mode == "tape" else Color("#c9474f"), 6.0 if mode == "tape" else 2.5)
 		_draw_tool(tool)
 
 
@@ -156,10 +159,10 @@ func _draw_tool(p: Vector2) -> void:
 		draw_circle(p, 30, Color(1, 0.85, 0.2, glow * 0.4))
 	match mode:
 		"tape":
-			draw_rect(Rect2(p + Vector2(-18, -34), Vector2(36, 26)), Color("#e53935"))
-			draw_circle(p + Vector2(0, -8), 12, Color("#bdbdbd"))
-			draw_rect(Rect2(p + Vector2(-6, -60), Vector2(12, 28)), Color("#b71c1c"))
+			draw_rect(Rect2(p + Vector2(-18, -34), Vector2(36, 26)), Color("#c9474f"))
+			draw_circle(p + Vector2(0, -8), 12, Color("#c8c6d0"))
+			draw_rect(Rect2(p + Vector2(-6, -60), Vector2(12, 28)), Color("#8a2f3a"))
 		_:
-			draw_circle(p, 14, Color("#cfd8dc"))
-			draw_circle(p, 14, Color("#455a64"), false, 3.0)
-			draw_rect(Rect2(p + Vector2(-6, -52), Vector2(12, 40)), Color("#ff7043"))
+			draw_circle(p, 14, Color("#c8c6d0"))
+			draw_circle(p, 14, Color("#5a4e66"), false, 3.0)
+			draw_rect(Rect2(p + Vector2(-6, -52), Vector2(12, 40)), Color("#e07a35"))

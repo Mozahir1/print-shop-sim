@@ -48,21 +48,22 @@ func on_release(_p: Vector2) -> void:
 	if heat < zone[0]:
 		score = 0.35 if style == "press" else -1.0
 		word = "Too soon" if style == "press" else "Keep holding"
-		col = Color("#ffcc80")
+		col = Color("#f2a65a")
 		state = "peel"
 	elif heat <= zone[1] or no_over:
 		var mid: float = (zone[0] + zone[1]) / 2.0
 		score = 1.0 if absf(heat - mid) <= (zone[1] - zone[0]) / 4.0 or no_over else 0.8
 		word = "Perfect!" if score >= 1.0 else "Good"
-		col = Color("#ffd54f") if score >= 1.0 else Color("#a5d6a7")
+		col = Color("#f2cf5b") if score >= 1.0 else Color("#a3d07a")
 		state = "great" if score >= 1.0 else "ok"
 	else:
 		score = 0.15
 		word = "Scorched!"
-		col = Color("#ef5350")
+		col = Color("#c9474f")
 		state = "scorch"
 		shake = 0.7
 	pop(Vector2(W / 2, 120), word, col)
+	Sfx.play("steam" if style == "press" else "click", 1.0 if state != "scorch" else 0.7)
 	heat = 0.0
 	lift = 0.0
 	if score < 0.0:
@@ -97,15 +98,15 @@ func paint() -> void:
 		_paint_reset()
 	# The gauge.
 	var g := Rect2(540, 50, 34, 200)
-	draw_rect(g, Color("#263238"))
+	draw_rect(g, Color("#2b2333"))
 	var zlo: float = g.end.y - zone[1] * g.size.y
 	var zhi: float = g.end.y - zone[0] * g.size.y
-	draw_rect(Rect2(g.position.x, zlo, g.size.x, zhi - zlo), Color("#43a047"))
+	draw_rect(Rect2(g.position.x, zlo, g.size.x, zhi - zlo), Color("#5f9e4a"))
 	var fill := clampf(heat, 0.0, 1.0) * g.size.y
-	var col := Color("#ff7043") if heat < zone[1] or no_over else Color("#d50000")
+	var col := Color("#e07a35") if heat < zone[1] or no_over else Color("#c9474f")
 	draw_rect(Rect2(g.position.x + 6, g.end.y - fill, g.size.x - 12, fill), col)
-	draw_rect(g, Color("#90a4ae"), false, 2.0)
-	text(Vector2(g.get_center().x, g.end.y + 22), "Heat" if style == "press" else "Hold", 13, Color("#cfd8dc"))
+	draw_rect(g, Color("#9a97a8"), false, 2.0)
+	text(Vector2(g.get_center().x, g.end.y + 22), "Heat" if style == "press" else "Hold", 13, Color("#c8c6d0"))
 
 
 func _paint_press() -> void:
@@ -115,36 +116,36 @@ func _paint_press() -> void:
 		shirt.position + Vector2(40, 0), shirt.position + Vector2(180, 0), shirt.position + Vector2(220, 30),
 		shirt.position + Vector2(190, 50), shirt.position + Vector2(180, 110), shirt.position + Vector2(40, 110),
 		shirt.position + Vector2(30, 50), shirt.position + Vector2(0, 30)])
-	shadow_rect(Rect2(140, 240, 280, 20), Color("#424242"))
-	draw_colored_polygon(pts, Color("#eceff1"))
+	shadow_rect(Rect2(140, 240, 280, 20), Color("#3d3447"))
+	draw_colored_polygon(pts, Color("#f2efe6"))
 	var state: String = shirt_state[-1] if not shirt_state.is_empty() and lift < 1.0 and not holding else ""
 	var art := Rect2(shirt.position.x + 70, shirt.position.y + 30, 80, 50)
-	var art_col := Color("#1e88e5")
+	var art_col := Color("#4174b8")
 	match state:
 		"peel":
 			art_col = Color(0.12, 0.53, 0.9, 0.45)
 		"scorch":
-			art_col = Color("#6d4c41")
+			art_col = Color("#6b4630")
 	draw_rect(art, art_col)
 	if state == "peel":
 		draw_line(art.position, art.position + Vector2(20, 14), Color.WHITE, 3.0)
 	# The upper platen: comes down while you hold.
 	var down := 1.0 if holding else (1.0 - lift)
 	var top := Rect2(140, 40 + down * 90, 280, 36)
-	shadow_rect(top, Color("#616161"))
-	draw_rect(Rect2(top.position.x + 120, top.position.y - 30, 40, 30), Color("#424242"))
+	shadow_rect(top, Color("#6e6a7c"))
+	draw_rect(Rect2(top.position.x + 120, top.position.y - 30, 40, 30), Color("#3d3447"))
 	if holding:
 		for k in 4:
 			var sx := 180 + k * 60 + sin(t * 3.0 + k) * 8.0
 			var sy := top.position.y - 10 - fmod(t * 60.0 + k * 20.0, 40.0)
 			draw_circle(Vector2(sx, sy), 6, Color(1, 1, 1, 0.25))
-	text(Vector2(280, top.position.y + 23), "HEAT PRESS", 14, Color("#eeeeee"))
+	text(Vector2(280, top.position.y + 23), "HEAT PRESS", 14, Color("#f2efe6"))
 
 
 func _paint_reset() -> void:
 	var r := Rect2(200, 80, 200, 120)
-	shadow_rect(r, Color("#37474f"))
+	shadow_rect(r, Color("#5a4e66"))
 	text(r.get_center() + Vector2(0, -24), params.get("thing", "Card reader"), 18, Color.WHITE)
 	var on := 0.5 + 0.5 * sin(t * (20.0 if holding else 3.0))
-	draw_circle(r.get_center() + Vector2(0, 20), 22, Color("#b71c1c") if not holding else Color("#ff5252"))
+	draw_circle(r.get_center() + Vector2(0, 20), 22, Color("#8a2f3a") if not holding else Color("#ef8a7d"))
 	draw_circle(r.position + Vector2(180, 14), 6, Color(0.4, 1.0, 0.4, on))

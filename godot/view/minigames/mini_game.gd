@@ -24,6 +24,7 @@ var result_text := ""
 var result_color := Color.WHITE
 var sent := false
 var shake := 0.0
+var bits: Array = []  # confetti: {pos, v, color}
 var pops: Array = []  # little floating words: {pos, text, color, t}
 ## When the game is drawn at half resolution (pixelated), its words go here instead and a sharp layer on top
 ## draws them (see StationPanel._mount). Null: draw them in place.
@@ -83,6 +84,9 @@ func _process(dt: float) -> void:
 	for p in pops:
 		p.t += dt
 	pops = pops.filter(func(p): return p.t < 0.9)
+	for b in bits:
+		b.v.y += 900.0 * dt
+		b.pos += b.v * dt
 	if result_t >= 0.0:
 		result_t += dt
 		if result_t > 0.85 and not sent:
@@ -129,20 +133,32 @@ func complete(quality: float, extra: Dictionary = {}) -> void:
 	final["quality"] = clampf(quality, 0.0, 1.0)
 	if not skill:
 		result_text = "Done"
-		result_color = Color("#e0f2f1")
+		result_color = Color("#f2efe6")
+		Sfx.play("good")
 	elif quality >= 0.9:
 		result_text = "PERFECT"
-		result_color = Color("#ffd54f")
+		Sfx.play("perfect")
+		_confetti()
+		result_color = Color("#f2cf5b")
 	elif quality >= 0.65:
 		result_text = "Good"
-		result_color = Color("#a5d6a7")
+		Sfx.play("good")
+		result_color = Color("#a3d07a")
 	elif quality >= 0.45:
 		result_text = "Okay"
-		result_color = Color("#e0e0e0")
+		Sfx.play("good", 0.85)
+		result_color = Color("#c8c6d0")
 	else:
 		result_text = "Sloppy"
-		result_color = Color("#ef9a9a")
+		Sfx.play("bad")
+		result_color = Color("#ef8a7d")
 	result_t = 0.0
+
+
+func _confetti() -> void:
+	var inks := [Color("#f2cf5b"), Color("#6cc9b4"), Color("#ef8a7d"), Color("#7fb0e3"), Color("#b18bd6")]
+	for i in 44:
+		bits.append({"pos": Vector2(W / 2 + randf_range(-150, 150), H / 2), "v": Vector2(randf_range(-260, 260), randf_range(-420, -120)), "color": inks[i % inks.size()]})
 
 
 func pop(pos: Vector2, text: String, color: Color) -> void:
@@ -152,6 +168,19 @@ func pop(pos: Vector2, text: String, color: Color) -> void:
 ## A 0..1 grade from how far off something was (0 off = 1.0, `limit` or more off = 0).
 static func grade(off: float, limit: float) -> float:
 	return clampf(1.0 - off / limit, 0.0, 1.0)
+
+
+## Rubs out little squares inside a circle: marks everything within r of p in a grid of cells. Returns how many were new.
+static func rub(cells: Dictionary, p: Vector2, r: float, cell: float, from: Vector2) -> int:
+	var n := 0
+	var c := (p - from) / cell
+	var k := ceili(r / cell)
+	for x in range(int(c.x) - k, int(c.x) + k + 1):
+		for y in range(int(c.y) - k, int(c.y) + k + 1):
+			if cells.has(Vector2i(x, y)) and ((Vector2(x + 0.5, y + 0.5) * cell + from) - p).length() <= r:
+				cells.erase(Vector2i(x, y))
+				n += 1
+	return n
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -169,13 +198,15 @@ func _draw() -> void:
 	paint()
 	draw_set_transform(Vector2.ZERO)
 	if prompt != "" and result_t < 0.0:
-		text(Vector2(W / 2, 22), prompt, 17, Color("#ffe082"))
+		text(Vector2(W / 2, 22), prompt, 17, Color("#fbe8a0"))
 	for p in pops:
 		var a: float = 1.0 - p.t / 0.9
 		text(p.pos - Vector2(0, p.t * 40.0), p.text, 20, Color(p.color, a))
 	if result_t >= 0.0:
 		var s := 1.0 + 0.5 * maxf(0.0, 1.0 - result_t * 5.0)
-		draw_rect(Rect2(0, H / 2 - 34, W, 68), Color(0, 0, 0, 0.55))
+		draw_rect(Rect2(0, H / 2 - 34, W, 68), Color(0.17, 0.14, 0.2, 0.8))
+		for b in bits:
+			draw_rect(Rect2(b.pos, Vector2(8, 8)), b.color)
 		text(Vector2(W / 2, H / 2 + 14 * s), result_text, int(40 * s), result_color)
 
 
@@ -207,8 +238,8 @@ func sheet(r: Rect2, tint := Color.WHITE, lines := true) -> void:
 
 
 func box(r: Rect2) -> void:
-	shadow_rect(r, Color("#c8a46e"))
-	draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), Color("#a6824a"), 3.0)
+	shadow_rect(r, Color("#c79a5f"))
+	draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), Color("#9c7442"), 3.0)
 
 
 ## The sharp layer: draws a pixelated game's words at full resolution, over it.

@@ -199,7 +199,7 @@ func run_tests() -> void:
 	Bot.new("smart").play_day(day1)
 	var res := gp.end_day(day1)
 	check(had == Cfg.PROGRESSION.start_cash and gp.cash == had + day1.revenue and res.earned == day1.revenue, "what you sell is yours to spend")
-	check(res.xp == day1.stats.served * Cfg.PROGRESSION.xp_served + day1.stats.great_jobs * Cfg.PROGRESSION.xp_great, "experience from customers served")
+	check(res.xp == day1.stats.served * Cfg.PROGRESSION.xp_served + day1.stats.great_jobs * Cfg.PROGRESSION.xp_great + res.stars * Cfg.DAY_STARS.xp, "experience from customers served")
 	var printer_cost: int = Cfg.entry(Cfg.EQUIPMENT, "fast_printer").cost
 	gp.cash = printer_cost + 100
 	check(gp.buy("fast_printer") == "" and gp.cash == 100 and "fast_printer" in gp.owned, "buying equipment")
@@ -265,13 +265,13 @@ func _days() -> void:
 		for c in s.customers:
 			kinds[c.kind] = true
 	check(not kinds.keys().any(func(k): return Cfg.STARTS.get(k, 1) > 1), "day one only has first-day jobs %s" % [kinds.keys()])
-	for kind in ["passport_photos", "tshirt"]:
+	for kind in ["passport_photos", "tshirt", "stickers", "booklets"]:
 		var g := Game.create(5)
 		g.day = Cfg.STARTS[kind]
 		g.machines = Cfg.MACHINE_SHOP.map(func(m): return m.id)
 		var s := g.start_day()
 		Bot.new("smart").play_day(s)
-		check(s.customers.any(func(c): return c.kind == kind), "someone asks for %s the day it starts" % kind)
+		check(s.customers.any(func(c): return c.kind == kind) or s.jobs.any(func(j): return j.kind == kind), "someone asks for %s the day it starts" % kind)
 
 
 ## Jobs that need a machine: without it they leave and corporate hears.

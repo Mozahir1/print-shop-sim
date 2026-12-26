@@ -134,7 +134,10 @@ static func shop_for(g: Game) -> void:
 		for kind in Cfg.new_jobs(g.day + ahead):
 			if Cfg.NEEDS.has(kind):
 				g.buy(Cfg.NEEDS[kind])
+	var hands: int = g.staff.values().reduce(func(a, b): return a + b, 0)
 	for kind in Cfg.NEEDS:
+		if hands * 4 + 5 < g.day:
+			break  # (too much to do already: people before machines)
 		if Cfg.STARTS[kind] <= g.day + 1 and not Cfg.NEEDS[kind] in g.machines:
 			return  # (saving up)
 	for level in 3:
@@ -144,3 +147,4 @@ static func shop_for(g: Game) -> void:
 					return
 	for e in Cfg.EQUIPMENT:
 		g.buy(e.id)
+	g.buy_shop()

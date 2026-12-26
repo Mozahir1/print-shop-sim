@@ -31,6 +31,7 @@ func _initialize() -> void:
 	card_machine()
 	finish_table()
 	wide_printer()
+	table_machines()
 	ship_bench()
 	shelf()
 	desk()
@@ -303,6 +304,29 @@ func finish_table() -> void:
 	hl(64, 15, 10, C.orange)
 	outline()
 	save("finish_table")
+
+
+## Small machines that stand at the back of the finishing table.
+func table_machines() -> void:
+	canvas(22, 16)  # the sticker cutter: a carriage on a rail, a sheet of stickers coming out
+	block(1, 3, 20, 3, 6, C.grey_l, C.teal, C.teal_d)
+	hl(2, 7, 18, C.dark)
+	rect(12, 5, 4, 4, C.white)
+	px(13, 9, C.red)
+	rect(4, 9, 14, 5, C.paper)
+	for d in [[6, C.red], [10, C.yellow], [14, C.blue]]:
+		rect(d[0], 10, 2, 2, d[1])
+	outline()
+	save("sticker_cutter")
+	canvas(19, 17)  # the coil binder: a punch with a lever, and a coil hanging out
+	block(1, 7, 17, 3, 5, C.grey_l, C.purple, C.shadow)
+	line(14, 8, 17, 1, C.grey_d)
+	rect(15, 1, 3, 2, C.red)
+	for i in 6:
+		vl(2 + i * 2, 5, 4, C.dark)
+		px(2 + i * 2, 4, C.grey)
+	outline()
+	save("coil_binder")
 
 
 func wide_printer() -> void:
@@ -948,6 +972,83 @@ func icons() -> void:
 	rect(5, 14, 14, 3, C.blue_l)
 	rect(3, 17, 18, 4, C.grey_d)
 	icon("press")
+	canvas(24, 24)  # a sheet of stickers
+	page(3, 2, 18, 20)
+	ellipse(8.5, 8, 3.5, 3.5, C.red)
+	ellipse(16, 8, 3, 3, C.yellow)
+	rect(6, 14, 6, 5, C.teal)
+	ellipse(16, 16.5, 3.5, 3, C.purple)
+	icon("sticker")
+	canvas(24, 24)  # peeling the scrap off
+	page(3, 4, 18, 18)
+	ellipse(9, 15, 4, 4, C.red)
+	for i in 9:
+		hl(12 + i, 4 + i, 9 - i, C.grey_l)
+	line(11, 3, 21, 13, C.grey_d)
+	rect(10, 5, 3, 3, C.white)
+	icon("weed")
+	canvas(24, 24)  # a booklet with a coil down the side
+	page(7, 3, 14, 18)
+	rect(10, 7, 8, 4, C.blue)
+	for i in 6:
+		rect(3, 4 + i * 3, 6, 2, C.dark)
+		hl(4, 4 + i * 3, 4, C.grey)
+	icon("coil")
+	# --- kinds of day
+	canvas(24, 24)
+	ellipse(9, 9, 6, 5, C.grey_l)
+	ellipse(15, 8, 6, 6, C.white)
+	rect(4, 9, 17, 5, C.grey_l)
+	for d in [[5, 16], [10, 18], [15, 16], [19, 19]]:
+		vl(d[0], d[1], 4, C.blue_l)
+	icon("rain")
+	canvas(24, 24)
+	rect(4, 2, 16, 20, C.blue_d)
+	frame(4, 2, 16, 20, C.blue)
+	ellipse(12, 9, 4, 4, C.yellow)
+	ellipse(12, 9, 2.6, 2.6, C.blue_d)
+	rect(7, 16, 10, 2, C.yellow)
+	icon("passport")
+	canvas(24, 24)
+	rect(3, 5, 18, 7, C.grey_d)
+	hl(3, 5, 18, C.grey)
+	rect(6, 2, 12, 5, C.paper)
+	hl(5, 8, 14, C.ink)
+	for i in 6:
+		vl(5 + i * 3, 13, 5 + (i * 5) % 4, C.paper)
+	icon("shred")
+	# --- hearts for regulars, 10x10, and the streak's flame
+	for full in [true, false]:
+		canvas(12, 12)
+		var h: Color = C.red if full else C.shadow
+		rect(1, 3, 10, 3, h)
+		rect(2, 2, 3, 1, h)
+		rect(7, 2, 3, 1, h)
+		rect(2, 6, 8, 1, h)
+		rect(3, 7, 6, 1, h)
+		rect(4, 8, 4, 1, h)
+		rect(5, 9, 2, 1, h)
+		if full:
+			rect(2, 3, 2, 1, C.red_l)
+		icon("heart" if full else "heart_empty")
+	canvas(12, 12)
+	rect(3, 5, 6, 6, C.orange)
+	rect(5, 2, 2, 4, C.orange)
+	rect(2, 7, 8, 3, C.orange)
+	px(4, 4, C.orange)
+	px(8, 4, C.orange)
+	rect(4, 7, 4, 4, C.yellow)
+	rect(5, 6, 2, 1, C.yellow)
+	icon("flame")
+	canvas(24, 24)  # the shop's keys
+	ellipse(8, 8, 6, 6, C.yellow)
+	ellipse(8, 8, 2.8, 2.8, CLEAR)
+	line(12, 12, 20, 20, C.yellow)
+	line(13, 12, 21, 20, C.yellow)
+	line(12, 13, 20, 21, C.yellow)
+	rect(18, 15, 4, 2, C.yellow)
+	rect(15, 18, 2, 4, C.yellow)
+	icon("keys")
 	# --- shipping
 	canvas(24, 24)
 	rect(1, 6, 13, 11, C.white)
@@ -985,16 +1086,15 @@ func icons() -> void:
 	canvas(12, 12)
 	rect(1, 1, 10, 10, C.paper)
 	icon("todo")
-	# --- review stars, 10x10
+	# --- stars, 14x13: reviews, and how the day went
+	var star := ["......##......", ".....####.....", ".....####.....", "....######....", "##############", ".############.", "..##########..",
+		"...########...", "...########...", "..##########..", "..####..####..", ".###......###.", ".#..........#."]
 	for full in [true, false]:
-		canvas(12, 12)
-		var c: Color = C.yellow if full else C.grey_l
-		rect(5, 1, 2, 3, c)
-		rect(1, 4, 10, 2, c)
-		rect(2, 6, 8, 1, c)
-		rect(3, 7, 6, 2, c)
-		rect(2, 9, 3, 2, c)
-		rect(7, 9, 3, 2, c)
+		canvas(16, 15)
+		for y in star.size():
+			for x in 14:
+				if star[y][x] == "#":
+					px(x + 1, y + 1, C.yellow if full else C.grey_l)
 		icon("star" if full else "star_empty")
 
 

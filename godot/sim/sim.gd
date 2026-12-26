@@ -82,6 +82,12 @@ var steps: Dictionary = {}
 var plan: Dictionary = {}  # how today goes (Cfg.day_plan)
 var machines_owned: Variant = null  # machine ids you have, or null for all of them (tests)
 var staff: Array = []  # who works here: {id, name, role, level, station, covers, doing: null or the step they're on}
+var special := {}  # what kind of day it is (Cfg.SPECIALS), or {} for an ordinary one
+var word := {}  # what your reviews do for you (Game.word_of_mouth())
+var streak := 0  # great jobs in a row (Cfg.STREAK)
+var regulars: Array = []  # who's coming in today: {id, hearts}
+var regular_visits: Array = []  # how it went with them: {id, good}
+var independent := false  # you bought the shop: corporate's out of it
 var acting := ""  # the staff id doing what's happening right now, or "" for you
 
 
@@ -96,7 +102,15 @@ func setup(seed_value: int, opts: Dictionary) -> void:
 	day = opts.get("day", 1)
 	next_id = opts.get("next_id", 1)
 	perks = opts.get("perks", {})
-	plan = Cfg.day_plan(day)
+	plan = Cfg.day_plan(day).duplicate()
+	special = Cfg.entry(Cfg.SPECIALS, opts.get("special", ""))
+	word = opts.get("word", {})
+	streak = opts.get("streak", 0)
+	regulars = opts.get("regulars", []).duplicate(true)
+	independent = opts.get("independent", false)
+	plan.customers = maxi(3, roundi(plan.customers * special.get("customers", 1.0) * word.get("customers", 1.0)))
+	plan.patience *= special.get("patience", 1.0)
+	plan.goal = Cfg.goal_for(plan.goal, special)
 	machines_owned = opts.get("machines", null)
 	var hired: Dictionary = opts.get("staff", {})
 	for d in Cfg.STAFF:
@@ -120,7 +134,7 @@ func setup(seed_value: int, opts: Dictionary) -> void:
 		"refunds_cents": 0, "surveys": 0, "bad_surveys": 0, "business_won": 0, "business_lost": 0,
 		"orders_taken": 0, "web_orders": 0, "sheets": 0, "shipments": 0, "dropoffs": 0, "package_pickups": 0,
 		"jams": 0, "idle_minutes": 0.0, "tips": 0, "great_jobs": 0, "sloppy_jobs": 0, "passports": 0,
-		"shredded_lb": 0, "no_machine": 0,
+		"shredded_lb": 0, "no_machine": 0, "judged": 0, "best_streak": 0,
 	}
 	manager = {
 		"heat": opts.get("heat", 0), "heat_by": {"complaints": 0, "ignoring": 0, "lost_sales": 0, "overtime": 0},
@@ -464,11 +478,23 @@ func request_lines(c: Dictionary) -> Array:
 	var lines := [Lines.say(Lines.pool("customers"), "request", ctx, c.id)]
 	if c.trait != null and scene == "":
 		lines.push_front(Lines.say(Lines.pool("customers"), "trait", {"trait": c.trait}, c.id))
+	if c.get("regular", "") != "" and scene == "" and c.kind != "order_pickup":
+		lines.push_front(_regular_line(c))
 	if scene != "" and scene != "missing_order":
 		return lines
 	for said in _spoken(c, "order_pickup" if scene == "missing_order" else c.kind):
 		lines.append(said[1])
 	return lines
+
+
+## A regular's news: their story moves along a visit at a time, and after that they just like it here.
+func _regular_line(c: Dictionary) -> String:
+	var r := regular(c.regular)
+	return r.story[c.hearts] if c.hearts < r.story.size() else r.after[c.id % r.after.size()]
+
+
+static func regular(id: String) -> Dictionary:
+	return Cfg.entry(Lines.data("regulars").people, id)
 
 
 ## The details a customer gives for a kind of request, in their words: [[dialogue field, line]].
@@ -504,7 +530,7 @@ func order_words(j: Dictionary) -> Dictionary:
 	var out := {}
 	for said in _spoken(c, j.kind):
 		match said[0]:
-			"quantity", "cards", "prints", "shirts":
+			"quantity", "cards", "prints", "shirts", "sheets":
 				out["copies"] = said[1]
 			"color", "duplex", "media", "finishing":
 				out[said[0]] = said[1]
@@ -517,7 +543,7 @@ func order_words(j: Dictionary) -> Dictionary:
 func _dialogue_key(c: Dictionary, f: String) -> String:
 	var spec: Dictionary = c.spec if c.spec != null else {}
 	match f:
-		"quantity", "prints", "shirts":
+		"quantity", "prints", "shirts", "sheets":
 			return "one" if spec.get("copies", 0) == 1 else "any"
 		"pages":
 			return "one" if spec.get("originals", 0) == 1 else "many"
@@ -610,6 +636,7 @@ func wear(c: Dictionary, minutes: float) -> void:
 
 func walk_out(c: Dictionary) -> void:
 	c.mood = mini(c.mood, -1)
+	streak = 0
 	var in_line: Dictionary = {}
 	if c.state == "line":
 		in_line = {"where": "line", "minutes": maxi(1, Cfg.shown_minutes(time - c.arrived_at))}
@@ -650,8 +677,22 @@ func leave(c: Dictionary, outcome: String) -> void:
 	if outcome == "left" and j != null and j.status != "picked_up":
 		printer.queue.erase(j.id)
 	on_leave(c, outcome == "left")
+	if c.get("regular", "") != "" and outcome in ["served", "left", "turned_away"]:
+		_regular_left(c, outcome == "served" and mood_of(c) != "angry")
 	_maybe_review(c)
 	emit("customer_left", {"customer_id": c.id, "mood": mood_of(c), "outcome": outcome})
+
+
+func _regular_left(c: Dictionary, good: bool) -> void:
+	regular_visits.append({"id": c.regular, "good": good})
+	if not good:
+		return
+	if c.hearts >= Cfg.REGULARS.hearts:
+		var tip := _tip(Cfg.REGULARS.friend_tip)
+		log_line("%s left you %s, like always." % [c.name, Lines.money(tip)])
+		emit("judged", {"good": true, "text": "Tip! %s" % Lines.money(tip), "tip": tip})
+	else:
+		emit("heart", {"customer_id": c.id, "name": c.name})
 
 
 # =====================================================================================================
@@ -799,6 +840,8 @@ func quote_for(c: Dictionary) -> Dictionary:
 # =====================================================================================================
 
 func add_heat(amount: float, cause: String) -> void:
+	if independent:
+		return  # (nobody to answer to)
 	manager.heat = clampf(manager.heat + amount, 0, 100)
 	manager.heat_by[cause] += amount
 
@@ -854,7 +897,7 @@ func record_failure(kind: String, vars: Dictionary, customer_id := -1, job_id :=
 	log_line(text)
 	emit("failure", {"text": text, "failure": kind})
 	think("failure")
-	if kind in NOTE_KINDS:
+	if kind in NOTE_KINDS and not independent:
 		var n := 0
 		for f in failures:
 			if f.kind == kind:
@@ -1084,6 +1127,7 @@ func _create_director() -> Dictionary:
 	return {
 		"enabled": true, "next_at": float(r.randint(Cfg.DIRECTOR.first_arrival[0], Cfg.DIRECTOR.first_arrival[1])),
 		"arrivals": 0, "business_at": at, "fresh": Cfg.new_jobs(day).filter(func(k): return k in Cfg.MIX and Cfg.MIX[k] > 0),
+		"regular_at": 1 if day > 2 else 2,
 	}
 
 
@@ -1158,6 +1202,10 @@ func run_director() -> void:
 		var v: Dictionary = manager.visits_due.pop_front()
 		var c := spawn_customer("complaint", {"name": v.name, "about": v.about})
 		log_line("%s came back, unhappy." % c.name)
+	elif not _day_is_full() and not regulars.is_empty() and d.arrivals >= d.regular_at:
+		_regular_arrives(regulars.pop_front())
+		d.arrivals += 1
+		d.regular_at = d.arrivals + maxi(2, plan.customers / 3)
 	elif not _day_is_full():
 		var what := _pick_arrival()
 		if _arrive(what):
@@ -1174,13 +1222,24 @@ func _pick_arrival() -> String:
 	var weights: Dictionary = {}
 	for k in Cfg.MIX:
 		if day >= Cfg.STARTS.get(k, 1):
-			weights[k] = float(Cfg.MIX[k])
+			weights[k] = float(Cfg.MIX[k]) * float(special.get("mix", {}).get(k, 1.0))
 	weights.package_pickup = weights.package_pickup * minf(on_the_shelf().size(), 3) / 2.0
 	if printer.status == "printing":
 		for k in Cfg.DIRECTOR.quick:
 			if weights.has(k):
 				weights[k] *= Cfg.DIRECTOR.interleave
 	return Rng.weighted(rng.director.next(), weights)
+
+
+func _regular_arrives(who: Dictionary) -> Dictionary:
+	var r := regular(who.id)
+	var c := spawn_customer(r.kind, {"name": r.name})
+	c["regular"] = r.id
+	c["hearts"] = int(who.hearts)
+	c.trait = null
+	c.give_up = give_up_for(r.kind) * (Cfg.REGULARS.friend_patience if who.hearts >= Cfg.REGULARS.hearts else Cfg.REGULARS.patience)
+	log_line("%s is back." % r.name if who.hearts > 0 else "%s came in." % r.name)
+	return c
 
 
 func has_machine_for(kind: String) -> bool:
@@ -1748,7 +1807,7 @@ func current_step() -> Dictionary:
 				if j.spec.finishing == "press":
 					return _step("press", {"hint": "Press %s" % Lines.plural(j.spec.copies, "shirt")})
 				if j.spec.finishing != "none":
-					return _step("finish", {"alts": ["skip_finish"], "hint": Orders.FINISHING_LABEL[j.spec.finishing]})
+					return _step("finish", {"alts": ["skip_finish"], "hint": Orders.FINISHING_HINT.get(j.spec.finishing, Orders.FINISHING_LABEL[j.spec.finishing])})
 				return _step("bag")
 			if j.status == "finished":
 				return _step("bag")
@@ -2775,8 +2834,10 @@ func job_quality(j: Dictionary) -> float:
 func _judge(c: Dictionary, q: float, price: int, job_id := -1) -> void:
 	if q < 0:
 		return
+	stats.judged += 1
 	if q < Cfg.QUALITY.sloppy_below:
 		c["work"] = "sloppy"
+		streak = 0
 		c.mood += Cfg.QUALITY.sloppy_mood
 		stats.sloppy_jobs += 1
 		customer_say(c, "sloppy")
@@ -2787,14 +2848,33 @@ func _judge(c: Dictionary, q: float, price: int, job_id := -1) -> void:
 		emit("judged", {"good": false, "text": "Sloppy work"})
 	elif q >= perks.get("tip_at", Cfg.QUALITY.tip_at):
 		var tip := maxi(Cfg.QUALITY.tip_min, roundi(price * perks.get("tip_rate", Cfg.QUALITY.tip_rate)))
-		revenue += tip
-		stats.tips += tip
+		tip = _tip(roundi(tip * (1.0 + Cfg.STREAK.per * mini(streak, Cfg.STREAK.most))))
+		streak += 1
+		stats.best_streak = maxi(stats.best_streak, streak)
 		stats.great_jobs += 1
 		c["work"] = "great"
 		c.mood += Cfg.QUALITY.great_mood
 		customer_say(c, "impressed")
 		log_line("%s tipped %s." % [c.name, Lines.money(tip)])
 		emit("judged", {"good": true, "text": "Tip! %s" % Lines.money(tip), "tip": tip})
+
+
+## A tip, bigger on a good day and when people speak well of you. Returns what it came to.
+func _tip(cents: int) -> int:
+	var tip := roundi(cents * special.get("tips", 1.0) * word.get("tips", 1.0))
+	revenue += tip
+	stats.tips += tip
+	return tip
+
+
+## How many stars the day gets, and what for: [[got it, words], ...].
+func day_stars() -> Array:
+	var hands: int = stats.judged
+	return [
+		[revenue >= plan.goal, "Made the sales goal"],
+		[stats.served > 0 and stats.left == 0 and stats.late_orders == 0 and stats.no_machine == 0, "Let nobody down"],
+		[stats.great_jobs > 0 and stats.great_jobs >= hands * Cfg.DAY_STARS.great_share, "Great work"],
+	]
 
 
 func _hand_off() -> void:
@@ -3006,7 +3086,7 @@ func notes() -> Array:
 			"printed":
 				next = "Collect" if j.machine != "wide" else "Cut it off the roll"
 			"collected":
-				next = Orders.FINISHING_LABEL[j.spec.finishing] if j.spec.finishing != "none" and j.machine != "wide" else ("Roll it up" if j.machine == "wide" else "Bag and shelve")
+				next = Orders.FINISHING_HINT.get(j.spec.finishing, Orders.FINISHING_LABEL[j.spec.finishing]) if j.spec.finishing != "none" and j.machine != "wide" else ("Roll it up" if j.machine == "wide" else "Bag and shelve")
 			"finished":
 				next = "Bag and shelve"
 			"bagged":

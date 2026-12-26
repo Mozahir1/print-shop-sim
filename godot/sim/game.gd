@@ -33,6 +33,11 @@ var look := Looks.default_look()  # how you look
 var shop := Looks.default_shop()  # how the shop looks: its name, colors, and what's standing where
 var styles_owned: Array = []  # shop colors you've bought, as "field:choice"
 var decor_owned: Array = ["plant"]  # decorations you've bought (each can go in as many spots as you like)
+var regulars := {}  # the people who keep coming back: {id: {hearts, seen (the last day they were in)}}
+var streak := 0  # great jobs in a row
+var special := ""  # what kind of day `day` is (Cfg.SPECIALS): picked the evening before, so it can be forecast
+var independent := false  # you bought the shop from corporate
+var records := {"sales": 0, "streak": 0, "stars": 0}  # best day's sales, longest streak, three-star days
 var reviews: Array = []  # store reviews from past days, oldest first (today's are in Sim.reviews)
 
 
@@ -51,11 +56,102 @@ func start_day() -> Sim:
 		"day": day, "next_id": next_id, "customers": carried.customers, "jobs": carried.jobs,
 		"packages": carried.packages, "heat": heat, "flags": flags, "morning": morning, "perks": perks(),
 		"machines": machines.duplicate(), "staff": staff.duplicate(),
+		"special": special, "word": word_of_mouth(), "streak": streak, "regulars": regulars_today(), "independent": independent,
 		"said_lately": reviews.slice(-12).map(func(r): return r.text),
 	})
 
 
+# ---------- what makes one day different from the next ----------
+
+## What people are saying, from your latest reviews: {stars, customers, tips, text}, or {} until there are enough.
+func word_of_mouth() -> Dictionary:
+	var w: Dictionary = Cfg.WORD_OF_MOUTH
+	if reviews.size() < w.at_least:
+		return {}
+	var stars := Sim.rating(reviews.slice(-w.last))
+	for row in w.rows:
+		if stars >= row.stars:
+			return {"stars": stars, "customers": row.customers, "tips": row.tips, "text": row.text}
+	return {}
+
+
+func _pick_special() -> String:
+	if Rng.keyed([day_seed(), "special"]) >= Cfg.SPECIAL_CHANCE["usual" if Cfg.new_jobs(day).is_empty() else "new_job"]:
+		return ""
+	var last := special
+	var could := Cfg.SPECIALS.filter(func(x): return day >= x["from"] and x.id != last and (not x.has("for_job") or can_make(x.for_job)))
+	return could[int(Rng.keyed([day_seed(), "which-special"]) * could.size())].id if not could.is_empty() else ""
+
+
+## Has this kind of job started, and do you have what it takes?
+func can_make(kind: String) -> bool:
+	return day >= Cfg.STARTS.get(kind, 1) and (not Cfg.NEEDS.has(kind) or Cfg.NEEDS[kind] in machines)
+
+
+## Which regulars come in today: ones you can help, who haven't been in for a couple of days and don't have an order
+## with you already.
+func regulars_today() -> Array:
+	var waiting: Array = carried.customers.map(func(c): return c.get("regular", ""))
+	var could := []
+	for r in Lines.data("regulars").people:
+		var seen: int = regulars.get(r.id, {}).get("seen", -99)
+		if day >= r["from"] and can_make(r.kind) and not r.id in waiting and day - seen > Cfg.REGULARS.rest_days:
+			# (the ones who've been away longest first, new faces mixed in)
+			could.append([Rng.keyed([day_seed(), "regular", r.id]) + minf(day - seen, 6) * 0.1, r.id])
+	could.sort_custom(func(a, b): return a[0] > b[0])
+	var n := 1 if Rng.keyed([day_seed(), "regulars"]) < Cfg.REGULARS.chance else 0
+	if day >= Cfg.REGULARS.second_from and Rng.keyed([day_seed(), "regulars-2"]) < Cfg.REGULARS.second_chance:
+		n += 1
+	return could.slice(0, n).map(func(x): return {"id": x[1], "hearts": regulars.get(x[1], {}).get("hearts", 0)})
+
+
+## Hearts for the regulars who came in. The last heart brings a present: something for the shop, or money if you have
+## one already. Returns the presents.
+func _regulars_went(visits: Array) -> Array:
+	var gifts := []
+	for v in visits:
+		var known: Dictionary = regulars.get(v.id, {"hearts": 0, "seen": 0})
+		known.seen = day
+		regulars[v.id] = known
+		if not v.good or known.hearts >= Cfg.REGULARS.hearts:
+			continue
+		known.hearts += 1
+		if known.hearts < Cfg.REGULARS.hearts:
+			continue
+		var r := Sim.regular(v.id)
+		var gift: String = r.get("gift", "")
+		var cents := 0
+		if gift == "" or gift in decor_owned:
+			cents = 10000
+			cash += cents
+		else:
+			decor_owned.append(gift)
+		gifts.append({"id": v.id, "name": r.name, "text": r.thanks, "decor": gift if cents == 0 else "", "cents": cents})
+	return gifts
+
+
 # ---------- progression ----------
+
+func can_buy_shop() -> String:
+	if independent:
+		return "It's yours."
+	return "" if cash >= Cfg.BUYOUT else "Not enough cash."
+
+
+## Buys the franchise out: you win. Corporate, its goals and its strikes are gone, and you can keep going.
+func buy_shop() -> String:
+	var why := can_buy_shop()
+	if why != "":
+		return why
+	cash -= Cfg.BUYOUT
+	independent = true
+	heat = 0.0
+	write_ups = 0
+	good_days = 0
+	morning = morning.filter(func(m): return not m.kind in ["write_up", "warning", "reward"])
+	return ""
+
+
 
 ## Everything your equipment and skills do, merged: {perk: value}. Read by the sim and the view.
 func perks() -> Dictionary:
@@ -183,6 +279,8 @@ func learn(id: String) -> String:
 func _earn(s: Sim) -> Dictionary:
 	cash += s.revenue
 	var gained: int = s.stats.served * Cfg.PROGRESSION.xp_served + s.stats.great_jobs * Cfg.PROGRESSION.xp_great
+	var stars: int = s.day_stars().filter(func(x): return x[0]).size()
+	gained += stars * Cfg.DAY_STARS.xp
 	xp += gained
 	var levels := 0
 	while xp >= xp_to_next():
@@ -190,7 +288,7 @@ func _earn(s: Sim) -> Dictionary:
 		level += 1
 		skill_points += 1
 		levels += 1
-	return {"earned": s.revenue, "xp": gained, "levels": levels}
+	return {"earned": s.revenue, "xp": gained, "levels": levels, "stars": stars}
 
 
 ## Call once the day is over. The manager reacts, then whatever carries over is kept.
@@ -232,7 +330,7 @@ func end_day(s: Sim) -> Dictionary:
 	elif outcome == "warning":
 		next_morning.append(Sim.draft("warning", {"reason": reason}, 0, 0, "complaints"))
 	var clean: bool = m.complaints == 0
-	if clean:
+	if clean and not independent:
 		h -= Cfg.HEAT.clean_day_cool
 		next_morning.append(Sim.draft("reward", {}, 0, 0, "complaints", rewards))
 		rewards += 1
@@ -244,6 +342,12 @@ func end_day(s: Sim) -> Dictionary:
 	var result := {"day": s.day, "outcome": outcome, "clean": clean, "goal": s.plan.goal, "met": met, "cleared": cleared}
 	result.merge(_earn(s))
 	result["served"] = s.stats.served
+	result["gifts"] = _regulars_went(s.regular_visits)
+	result["record"] = s.revenue > records.sales and s.day > 1
+	records.sales = maxi(records.sales, s.revenue)
+	records.streak = maxi(records.streak, s.stats.best_streak)
+	records.stars += 1 if result.stars == 3 else 0
+	streak = s.streak
 	reviews.append_array(s.reviews.duplicate(true))
 	reviews = reviews.slice(maxi(0, reviews.size() - Cfg.REVIEWS.keep))
 	results.append(result)
@@ -297,6 +401,7 @@ func end_day(s: Sim) -> Dictionary:
 	next_id = s.next_id
 	if not fired:
 		day += 1
+		special = _pick_special()
 	return result
 
 
@@ -347,6 +452,7 @@ func to_dict() -> Dictionary:
 		"cash": cash, "xp": xp, "level": level, "skill_points": skill_points, "owned": owned, "skills": skills,
 		"machines": machines, "staff": staff, "styles_owned": styles_owned, "good_days": good_days,
 		"reviews": reviews, "look": look, "shop": shop, "decor_owned": decor_owned,
+		"regulars": regulars, "streak": streak, "special": special, "independent": independent, "records": records,
 	}
 
 
@@ -356,7 +462,7 @@ static func from_dict(d: Dictionary) -> Game:
 	if d.get("version", 0) != VERSION:
 		return null
 	var g := Game.new()
-	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results", "cash", "xp", "level", "skill_points", "owned", "skills", "reviews", "look", "shop", "decor_owned", "machines", "staff", "styles_owned", "good_days"]:
+	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results", "cash", "xp", "level", "skill_points", "owned", "skills", "reviews", "look", "shop", "decor_owned", "machines", "staff", "styles_owned", "good_days", "regulars", "streak", "special", "independent", "records"]:
 		if d.get(k) == null and k != "ending":
 			continue  # (keeps what a new game has)
 		if d.has(k):

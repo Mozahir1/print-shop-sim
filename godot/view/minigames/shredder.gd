@@ -35,12 +35,13 @@ func on_press(p: Vector2) -> void:
 	if jammed:
 		if Rect2(300, 40, 260, 190).has_point(p):
 			rattles += 1
+			Sfx.play("whack")
 			shake = 0.5
 			if rattles >= 5:
 				jammed = false
 				rattles = 0
 				heat = 0.45
-				pop(Vector2(430, 60), "Cleared", Color("#a5d6a7"))
+				pop(Vector2(430, 60), "Cleared", Color("#a3d07a"))
 			_say()
 		return
 	if feeding < 0.0 and fed < bundles and Rect2(bundle_pos - Vector2(60, 40), Vector2(120, 80)).has_point(p):
@@ -58,6 +59,7 @@ func on_release(_p: Vector2) -> void:
 	dragging = false
 	if bundle_pos.distance_to(slot.get_center()) < 90:
 		feeding = 0.0
+		Sfx.play("shred")
 		bundle_pos = slot.get_center() + Vector2(0, -30)
 
 
@@ -74,9 +76,10 @@ func tick(dt: float) -> void:
 			bundle_pos = stack_at
 			if heat >= 1.0:
 				jammed = true
+				Sfx.play("bad")
 				jams += 1
 				shake = 1.0
-				pop(Vector2(430, 120), "JAM!", Color("#ef5350"))
+				pop(Vector2(430, 120), "JAM!", Color("#c9474f"))
 			if fed >= bundles and not jammed:
 				complete(maxf(0.1, 1.0 - jams * 0.3), {"jams": jams})
 			_say()
@@ -92,26 +95,26 @@ func tick(dt: float) -> void:
 func paint() -> void:
 	# The shredder.
 	var body := Rect2(300, 80, 260, 160)
-	shadow_rect(body, Color("#37474f"))
-	draw_rect(slot, Color("#111111"))
+	shadow_rect(body, Color("#5a4e66"))
+	draw_rect(slot, Color("#2b2333"))
 	for s in strips:
 		draw_rect(Rect2(s.x, body.position.y + 20 + s.t * 160, 3, 18), Color(1, 1, 1, 1.0 - s.t))
-	text(body.get_center() + Vector2(0, 30), "SHREDDER", 18, Color("#cfd8dc"))
+	text(body.get_center() + Vector2(0, 30), "SHREDDER", 18, Color("#c8c6d0"))
 	if jammed:
-		text(body.get_center() + Vector2(0, 60), "JAMMED", 22, Color("#ff5252"))
+		text(body.get_center() + Vector2(0, 60), "JAMMED", 22, Color("#ef8a7d"))
 	# Heat.
 	var g := Rect2(330, 250, 200, 14)
-	draw_rect(g, Color("#263238"))
-	draw_rect(Rect2(g.position, Vector2(g.size.x * clampf(heat, 0, 1), g.size.y)), Color("#ff7043") if heat < 0.7 else Color("#d50000"))
-	draw_rect(g, Color("#90a4ae"), false, 1.5)
-	text(Vector2(g.get_center().x, g.end.y + 18), "Motor heat", 12, Color("#cfd8dc"))
+	draw_rect(g, Color("#2b2333"))
+	draw_rect(Rect2(g.position, Vector2(g.size.x * clampf(heat, 0, 1), g.size.y)), Color("#e07a35") if heat < 0.7 else Color("#c9474f"))
+	draw_rect(g, Color("#9a97a8"), false, 1.5)
+	text(Vector2(g.get_center().x, g.end.y + 18), "Motor heat", 12, Color("#c8c6d0"))
 	# What's left to feed.
 	for k in range(mini(5, bundles - fed - 1), 0, -1):
-		sheet(Rect2(stack_at - Vector2(55, 35) + Vector2(k * 3, k * 4), Vector2(110, 70)), Color("#fff8e1"), false)
+		sheet(Rect2(stack_at - Vector2(55, 35) + Vector2(k * 3, k * 4), Vector2(110, 70)), Color("#f7f5ee"), false)
 	if fed < bundles:
 		var r := Rect2(bundle_pos - Vector2(55, 35), Vector2(110, 70))
 		if feeding >= 0.0:
 			r.size.y *= maxf(0.0, 1.0 - feeding * 1.8)
-		sheet(r, Color("#fffde7"))
-		draw_rect(Rect2(r.position.x, r.get_center().y - 4, r.size.x, 8), Color("#8d6e63"))
-	text(Vector2(stack_at.x, 270), "%d of %d fed" % [fed, bundles], 14, Color("#cfd8dc"))
+		sheet(r, Color("#f7f5ee"))
+		draw_rect(Rect2(r.position.x, r.get_center().y - 4, r.size.x, 8), Color("#8f5f3e"))
+	text(Vector2(stack_at.x, 270), "%d of %d fed" % [fed, bundles], 14, Color("#c8c6d0"))

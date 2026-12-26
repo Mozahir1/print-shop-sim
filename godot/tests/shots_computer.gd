@@ -1,11 +1,11 @@
 extends SceneTree
-## Screenshots of the shop computer's screens, to ../playtest/godot-v8/. Needs a window:
+## Screenshots of the shop computer's screens, to ../playtest/godot-v9/. Needs a window:
 ##   godot --path . --script res://tests/shots_computer.gd
 var main: Node
 var dir := ""
 
 func _initialize() -> void:
-	dir = ProjectSettings.globalize_path("res://").path_join("../playtest/godot-v8")
+	dir = ProjectSettings.globalize_path("res://").path_join("../playtest/godot-v9")
 	DirAccess.make_dir_recursive_absolute(dir)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)

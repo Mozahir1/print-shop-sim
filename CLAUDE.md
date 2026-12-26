@@ -39,13 +39,13 @@ its rules aren't current.)
 | `data/*.json` | All text: tagged lines picked by situation (`Lines.pick_line`), plus `workflows.json` step definitions |
 | `view/` | `main.gd` (controller, clock pacing, top bar, sticky-note rail, dialogue box, between-day screens incl. "Buy and hire"), `world.gd` (the shop in sprites, depth-sorted; walking on `AStarGrid2D`; people with walk cycles; machine status on the machines), `station_panel.gd` (each station's panel; `_game_for()` picks a step's mini-game, `_mount()` pixelates it), `corporate_meter.gd` (heat and strikes in the top bar), `art.gd` (sprites, pixel UI styles), `minigames/` |
 | `art/`, `tools/` | Sprites drawn in code by `tools/make_art.gd`; hand-drawn PNGs replace them by name. `tools/contact_sheet.gd` puts them all on one image |
-| `tests/` | `run_tests.gd` (sim + progression, `-- --batch N` balance), `minigames_test.gd`, `panel_test.gd`, `computer_test.gd` (presses the computer's real buttons), `title_test.gd` (the menu), `world_test.gd` (solid furniture, routes, customizing), `ui_smoke.gd` (a first day and a busy one through the real scene), `balance.gd` (the difficulty curve, `-- [days] [seeds]`), `shots.gd` and `peek.gd` (screenshots; need a window) |
+| `tests/` | `run_tests.gd` (sim + progression, `-- --batch N` balance), `minigames_test.gd`, `panel_test.gd`, `computer_test.gd` (presses the computer's real buttons), `title_test.gd` (the menu), `world_test.gd` (solid furniture, routes, customizing), `extras_test.gd` (special days, regulars, streaks, stars, the buyout, sounds, pause), `ui_smoke.gd` (a first day and a busy one through the real scene), `balance.gd` (the difficulty curve, `-- [days] [seeds]`), `shots.gd` and `peek.gd` (screenshots; need a window) |
 
 Key ideas:
 - **One way to act:** `Sim.next_please()`, `can_start(req)`, `start_task(req)`, `go_home()`, for the player, bots
   and tests alike. The view only gathers what you did (a form, a picked bag, `quality` from a mini-game) into `req`.
 - **Mini-games** (`view/minigames/`, base `MiniGame`): `DragSeq`, `CutLine`, `TimingBar`, `HoldRelease`, `RollUp`,
-  `Shutter`, `Shredder`. Each returns `{quality: 0..1, ...}`. The sim averages an order's qualities at hand-over:
+  `Shutter`, `Shredder`, `Peel` (stickers), `WindCoil` (booklets). Each returns `{quality: 0..1, ...}`. The sim averages an order's qualities at hand-over:
   0.9+ tips, under 0.45 is sloppy (`Sim._judge`, `Cfg.QUALITY`).
 - **Progression:** `Game.perks()` merges what your equipment and skills do into one dictionary, passed to the sim
   (`sim.perks`: printer speed, work speed, patience, tips, no card-reader failures) and read by the view (mini-game
@@ -75,8 +75,22 @@ Key ideas:
 - **Tests never touch the player's save:** anything run with `--script` uses a temporary file
   (`Game.save_path()`). Keep it that way: an earlier smoke test used to overwrite the real one.
 - **Store reviews:** some customers leave one as they go (`Sim._maybe_review`, `Cfg.REVIEWS`, text in
-  `data/reviews.json`); stars follow how the visit went. Past ones are in `Game.reviews`. They're only for reading so
-  far: the rating doesn't change anything.
+  `data/reviews.json`); stars follow how the visit went. Past ones are in `Game.reviews`. The last
+  15 are your word of mouth (`Game.word_of_mouth()`, `Cfg.WORD_OF_MOUTH`): a good rating brings more people and better
+  tips, a bad one keeps some away.
+- **No two days the same:** `Cfg.SPECIALS` (rain, travel season, the big game...) change who comes, how many and how
+  patient they are. `Game._pick_special()` picks tomorrow's when a day ends, so the report can say it; never for a job
+  you can't do yet. On a quiet day corporate's goal is smaller (`Cfg.goal_for()`).
+- **Regulars** (`data/regulars.json`, `Cfg.REGULARS`): nine people with their own look, usual job and story. A good visit
+  is a heart; five hearts make a friend (more patient, always tips) who brings a present. A bad visit costs nothing.
+- **Streaks and stars:** great jobs in a row make tips bigger (`Cfg.STREAK`); sloppy work or a walkout ends it, just good
+  keeps it. A day earns up to three stars (`Sim.day_stars()`), each worth a little XP.
+- **The goal of the game:** buy the shop from corporate (`Cfg.BUYOUT`, `Game.buy_shop()`). That's the ending; after it
+  `independent` turns off heat, strikes and corporate's mail, and you can keep playing. The bot gets there around day 30.
+- **Sound:** made in code by `tools/make_sounds.gd` into `sounds/`; `Sfx.play(name)` and `Sfx.music()` (`view/sfx.gd`).
+  Replace a WAV by name to change one. Silent in tests; `Sfx.heard` lists what would have played.
+- **Cards over the shop** (day start, report, pause menu, both endings) are in `view/between.gd`; `main.gd` decides when.
+  Esc or Menu pauses everything, and so does switching to another window. Quitting there restarts the day.
 - **Deterministic:** seeded streams per system, keyed rolls for reactions. Money is integer cents everywhere
   (catalog prices too).
 - **Time is ticks:** a day is `Cfg.DAY_LENGTH` (150) ticks, shown as 9 AM to 5 PM. Anything the player reads in minutes
@@ -95,11 +109,12 @@ Key ideas:
 
 - Play: `$G --path .` (or open `project.godot` in the editor, F5)
 - Tests: `$G --headless --script res://tests/run_tests.gd`, then `minigames_test.gd`, `panel_test.gd`, `computer_test.gd`, `title_test.gd`,
-  `world_test.gd`,
+  `world_test.gd`, `extras_test.gd`,
   `ui_smoke.gd` the same way
 - Screenshots: `$G --path . --script res://tests/shots.gd` (jobs), `shots_days.gd` (hiring, buying, a busy day, losing), `shots_computer.gd` (every
-  computer screen, all to `playtest/godot-v8/`);
+  computer screen, all to `playtest/godot-v9/`);
   `$G --path . --script res://tests/peek.gd -- out.png [shop]`
+- Sounds: `$G --headless --script res://tools/make_sounds.gd && $G --headless --import`
 - Art: `$G --headless --script res://tools/make_art.gd && $G --headless --import`
 - After adding a `class_name` script, run `$G --headless --import` once.
 - Export presets (macOS, Windows) are in `export_presets.cfg`; install the 4.8 export templates first.
@@ -119,4 +134,4 @@ Key ideas:
 - Don't commit; the owner commits. Keep summaries short.
 - UI changes get screenshots (in `playtest/<version>/`).
 - Player-facing text: plain and short, no em dashes, no real brand names.
-- Not done yet: sound, a pixel font (needs a font file the owner picks), mobile layout.
+- Not done yet: a pixel font (needs a font file the owner picks), mobile layout.

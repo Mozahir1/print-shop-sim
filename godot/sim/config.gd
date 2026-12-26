@@ -57,18 +57,18 @@ const LIMIT := {"customers": 32, "at_once": 20, "patience": 0.8, "goal": 95000}
 ## The day each kind of job starts coming in. (Anything not here comes from day 1.)
 const STARTS := {
 	"ship": 2, "self_serve_help": 2, "passport_photos": 3, "large_job": 4, "shredding": 5, "poster": 6,
-	"web_order": 6, "tshirt": 7, "business_cards": 9, "large_format": 11, "banner": 13, "business": 15,
+	"web_order": 6, "tshirt": 7, "business_cards": 9, "stickers": 10, "large_format": 11, "banner": 13, "business": 15, "booklets": 17,
 }
 const JOB_NAME := {
 	"ship": "Shipping", "self_serve_help": "Self-serve help", "passport_photos": "Passport photos",
 	"large_job": "Big copy jobs", "shredding": "Shredding", "poster": "Laminated posters", "web_order": "Web orders",
 	"tshirt": "Custom T-shirts", "business_cards": "Business cards", "large_format": "Large prints",
-	"banner": "Vinyl banners", "business": "Business clients",
+	"banner": "Vinyl banners", "business": "Business clients", "stickers": "Stickers", "booklets": "Coil-bound booklets",
 }
 ## The machine a job can't be done without: corporate sends you the customers either way.
 const NEEDS := {
 	"passport_photos": "camera", "shredding": "shredder", "tshirt": "heat_press", "business_cards": "card_machine",
-	"large_format": "wide_printer", "banner": "wide_printer",
+	"large_format": "wide_printer", "banner": "wide_printer", "stickers": "sticker_cutter", "booklets": "coil_binder",
 }
 
 
@@ -102,8 +102,51 @@ const MIX := {
 	"quick_copies": 5, "large_job": 3, "poster": 2, "ship": 3, "dropoff": 2, "order_pickup": 0,
 	"package_pickup": 2, "self_serve_help": 2, "complaint": 0, "business": 0, "web_order": 2,
 	"business_cards": 2, "large_format": 2,
-	"banner": 1, "tshirt": 2, "passport_photos": 2, "shredding": 2,
+	"banner": 1, "tshirt": 2, "passport_photos": 2, "shredding": 2, "stickers": 2, "booklets": 2,
 }
+
+# ---------- what makes one day different from the next ----------
+
+## Special days: announced the evening before. mix multiplies how often a kind of job comes in; customers, patience and
+## tips multiply the day's own. for_job: only once that job has started and you have its machine.
+const SPECIALS := [
+	{"id": "rain", "name": "Rainy day", "icon": "rain", "from": 4, "text": "Fewer people, and nobody's in a rush to go back outside.", "customers": 0.8, "patience": 1.35},
+	{"id": "shipping", "name": "Shipping rush", "icon": "ground", "from": 4, "for_job": "ship", "text": "Everyone's mailing something. Boxes, boxes, boxes.", "mix": {"ship": 5.0, "dropoff": 3.0, "package_pickup": 2.0}},
+	{"id": "school", "name": "School projects", "icon": "staple", "from": 5, "for_job": "large_job", "text": "They're all due tomorrow. Copies and posters all day.", "mix": {"quick_copies": 2.0, "large_job": 3.0, "poster": 4.0}},
+	{"id": "travel", "name": "Travel season", "icon": "passport", "from": 5, "for_job": "passport_photos", "text": "Half the town needs a passport photo.", "mix": {"passport_photos": 8.0}},
+	{"id": "cleaning", "name": "Spring cleaning", "icon": "shred", "from": 6, "for_job": "shredding", "text": "People found boxes in the attic. Feed the shredder.", "mix": {"shredding": 8.0}},
+	{"id": "game", "name": "The big game", "icon": "transfer", "from": 8, "for_job": "tshirt", "text": "Everybody wants a team shirt.", "mix": {"tshirt": 6.0, "banner": 3.0, "stickers": 2.0}},
+	{"id": "fair", "name": "Street fair", "icon": "star", "from": 6, "text": "A crowd outside, and they're in a good mood. Tips are doubled.", "customers": 1.2, "tips": 2.0},
+	{"id": "market", "name": "Makers market", "icon": "sticker", "from": 11, "for_job": "stickers", "text": "Every stall wants stickers and cards.", "mix": {"stickers": 6.0, "business_cards": 4.0}},
+]
+const SPECIAL_CHANCE := {"usual": 0.6, "new_job": 0.3}
+
+## Corporate looks out the window too: a quiet day has a smaller goal (a busy one doesn't have a bigger one).
+static func goal_for(goal: int, sp: Dictionary) -> int:
+	return roundi(goal * minf(1.0, sp.get("customers", 1.0)) / 500.0) * 500
+
+
+## What people say about you (the average of your last reviews) brings people in, or keeps them away. customers and
+## tips multiply the day's own. The first row you reach counts.
+const WORD_OF_MOUTH := {"last": 15, "at_least": 5, "rows": [
+	{"stars": 4.5, "customers": 1.15, "tips": 1.25, "text": "Everyone's talking about you. More customers, better tips."},
+	{"stars": 4.0, "customers": 1.08, "tips": 1.1, "text": "People like this place. A few more customers."},
+	{"stars": 3.0, "customers": 1.0, "tips": 1.0, "text": "People think it's fine."},
+	{"stars": 0.0, "customers": 0.85, "tips": 0.9, "text": "Word's gotten around, and not in a good way. Fewer customers."},
+]}
+
+## Regulars (data/regulars.json): a heart for every good visit. At the last one they bring you something, and from
+## then on they're a friend: patient, and they always tip.
+const REGULARS := {"hearts": 5, "chance": 0.85, "second_from": 9, "second_chance": 0.6, "rest_days": 2, "patience": 1.25, "friend_patience": 1.6, "friend_tip": 500}
+
+## Great work in a row: each one adds to the next tip. Sloppy work or a walkout ends it. Good work keeps it.
+const STREAK := {"per": 0.1, "most": 10}
+
+## A star each for: making the goal, letting nobody down, and great work on this share of the hands-on jobs.
+const DAY_STARS := {"great_share": 0.5, "xp": 10}
+
+## Buying the shop from corporate: how you win. After that it's yours: no goals to answer for, no strikes.
+const BUYOUT := 1200000
 
 
 const EVENTS := {
@@ -124,6 +167,7 @@ const GIVE_UP := {
 	"quick_copies": 25, "large_job": 35, "poster": 30, "ship": 25, "dropoff": 20, "order_pickup": 30,
 	"package_pickup": 25, "self_serve_help": 25, "complaint": 25, "business_cards": 30, "large_format": 30,
 	"business": 25, "banner": 30, "tshirt": 30, "passport_photos": 20, "shredding": 25,
+	"stickers": 30, "booklets": 30,
 }
 const BUSY_PATIENCE := 0.5
 const BUSY_PATIENCE_BUSINESS := 0.75
@@ -143,6 +187,8 @@ const TIMING := {
 	"business": {"wait": 0.0, "back": 0.4, "tomorrow": 0.6, "wait_in": [0, 0], "back_in": [80, 120]},
 	"banner": {"wait": 0.0, "back": 0.6, "tomorrow": 0.4, "wait_in": [0, 0], "back_in": [60, 110]},
 	"tshirt": {"wait": 0.3, "back": 0.5, "tomorrow": 0.2, "wait_in": [40, 70], "back_in": [50, 100]},
+	"stickers": {"wait": 0.4, "back": 0.5, "tomorrow": 0.1, "wait_in": [40, 70], "back_in": [50, 100]},
+	"booklets": {"wait": 0.2, "back": 0.6, "tomorrow": 0.2, "wait_in": [40, 70], "back_in": [50, 100]},
 }
 
 
@@ -176,6 +222,8 @@ const FINISH := {
 	"laminate": {"base": 2.0, "per_copy": 0.0, "per_sheet": 1.5},
 	"grommets": {"base": 2.0, "per_copy": 2.0, "per_sheet": 0.0},
 	"press": {"base": 1.0, "per_copy": 1.5, "per_sheet": 0.0},
+	"weed": {"base": 1.0, "per_copy": 0.4, "per_sheet": 0.0},
+	"coil": {"base": 1.0, "per_copy": 0.6, "per_sheet": 0.0},
 }
 
 const BUSINESS := {"per_day": {"0": 2, "1": 6, "2": 2}, "window": [0.08, 0.7], "lost_heat": 10}
@@ -217,6 +265,8 @@ const PRINT_REQUESTS := {
 	"large_job": {"item": "handout", "originals": [2, 6], "copies": [15, 40], "copies_step": 1, "color_chance": 0.3, "media": {"letter": 6, "cardstock": 2, "tabloid": 2}, "duplex_chance": 0.5, "finishing": {"none": 3, "staple": 4, "cut": 3}},
 	"banner": {"item": "banner", "originals": [1, 1], "copies": [1, 2], "copies_step": 1, "color_chance": 0.95, "media": {"banner": 1}, "duplex_chance": 0.0, "finishing": {"grommets": 1}},
 	"tshirt": {"item": "T-shirt", "originals": [1, 1], "copies": [1, 6], "copies_step": 1, "color_chance": 0.8, "media": {"transfer": 1}, "duplex_chance": 0.0, "finishing": {"press": 1}},
+	"stickers": {"item": "sticker sheet", "originals": [1, 1], "copies": [2, 8], "copies_step": 1, "color_chance": 0.95, "media": {"sticker": 1}, "duplex_chance": 0.0, "finishing": {"weed": 1}},
+	"booklets": {"item": "booklet", "originals": [8, 20], "copies": [2, 6], "copies_step": 1, "color_chance": 0.4, "media": {"letter": 1}, "duplex_chance": 0.6, "finishing": {"coil": 1}},
 	"poster": {"item": "poster", "originals": [1, 1], "copies": [1, 4], "copies_step": 1, "color_chance": 0.9, "media": {"tabloid": 1}, "duplex_chance": 0.0, "finishing": {"laminate": 1}},
 }
 
@@ -229,6 +279,7 @@ const BUSINESS_CARDS := {"per_250": {"bw": 1500, "color": 2500}, "double_sided_p
 const LARGE_FORMAT_EACH := {"bw": 2500, "color": 4500}
 const BANNER_EACH := {"bw": 4500, "color": 6500}  # a 3x6 ft vinyl banner, grommets included
 const TSHIRT_EACH := {"bw": 1800, "color": 2500}  # shirt, transfer and pressing
+const STICKER_EACH := {"bw": 600, "color": 900}  # a sheet, cut and peeled
 const PASSPORT_CENTS := 1699  # two photos
 const SHRED_PER_LB := 150
 const PACKAGE_FEE := 300  # what the carrier pays you for each drop-off or pickup
@@ -246,6 +297,8 @@ const MINIGAMES := {
 	"cut_tolerance": 26.0,
 	"photo_cut_tolerance": 22.0,
 	"tape_tolerance": 26.0,
+	"coil": {"turns": 5.0, "too_fast": 3.4},  # (turns of the crank per booklet, and turns a second before it kinks)
+	"peel": {"brush": 34.0, "per_lift": 0.06},  # (how wide you rub, and what letting go in the middle costs)
 }
 
 ## How well hands-on work went (0..1, from the mini-games). Skill never blocks a job: it decides how it turns out.
@@ -254,9 +307,9 @@ const QUALITY := {
 	"tip_at": 0.9, "tip_rate": 0.15, "tip_min": 100, "sloppy_below": 0.45, "sloppy_mood": -1, "great_mood": 1,
 	"photo_bad_below": 0.5, "tape_fail_below": 0.35, "bot": [0.55, 1.0],
 }
-const FINISHING_PRICE := {"staple": 0, "cut_per_250_sheets": 150, "laminate_sheet": 200}
+const FINISHING_PRICE := {"staple": 0, "cut_per_250_sheets": 150, "laminate_sheet": 200, "coil_copy": 700}
 
-const PRINT_KINDS := ["quick_copies", "large_job", "poster", "business", "business_cards", "large_format", "banner", "tshirt"]
+const PRINT_KINDS := ["quick_copies", "large_job", "poster", "business", "business_cards", "large_format", "banner", "tshirt", "stickers", "booklets"]
 
 
 ## Store reviews: how many customers bother to write one. The stars come from how their visit went (Sim._maybe_review).
@@ -278,7 +331,9 @@ const MACHINE_SHOP := [
 	{"id": "shredder", "name": "Shredder", "cost": 9000, "text": "Shredding, by the box."},
 	{"id": "heat_press", "name": "Heat press", "cost": 18000, "text": "Custom T-shirts."},
 	{"id": "card_machine", "name": "Card machine", "cost": 25000, "text": "Business cards."},
+	{"id": "sticker_cutter", "name": "Sticker cutter", "cost": 14000, "text": "Stickers. Peeling them is the best part."},
 	{"id": "wide_printer", "name": "Wide-format printer", "cost": 35000, "text": "Large prints and vinyl banners."},
+	{"id": "coil_binder", "name": "Coil binder", "cost": 20000, "text": "Coil-bound booklets."},
 ]
 
 ## Equipment you can buy between days. Each turns on a perk (see Game.perks() and where each perk is read).
