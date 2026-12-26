@@ -1,0 +1,1156 @@
+{
+ "manners": {
+  "plain": {
+   "likes": "quick",
+   "hello": [
+    "Hi.",
+    "Hello.",
+    "Hey there.",
+    "Hi, how's it going?",
+    ""
+   ],
+   "first": [
+    "I need {x}.",
+    "{x}, please.",
+    "Can I get {x}?"
+   ],
+   "more": [
+    "{x}.",
+    "{x}, please.",
+    "And {x}."
+   ],
+   "tag": [
+    ""
+   ],
+   "react": {
+    "ask": [
+     "{answer}"
+    ],
+    "joke": [
+     "Ha. Okay."
+    ],
+    "quick": [
+     "Great, thanks.",
+     "Perfect. I like this place."
+    ]
+   },
+   "yes": [
+    "Sure.",
+    "Okay, works for me."
+   ],
+   "no": [
+    "No thanks."
+   ],
+   "thanks": [
+    "Thanks!",
+    "Thank you."
+   ],
+   "meh": [
+    "Okay.",
+    "Thanks."
+   ],
+   "mad": [
+    "Wow. Okay."
+   ],
+   "annoyed": [
+    "Hello?",
+    "Anyone there?"
+   ],
+   "angry": [
+    "Is anyone working here?"
+   ],
+   "leaving": [
+    "I'll go somewhere else."
+   ]
+  },
+  "cheerful": {
+   "likes": "joke",
+   "hello": [
+    "Hi hi!",
+    "Good morning! Is it still morning?",
+    "Hello! I love this place.",
+    "Hey! Great apron."
+   ],
+   "first": [
+    "Could I get {x}? Yay.",
+    "I'd love {x}!",
+    "{x}, please!"
+   ],
+   "more": [
+    "Ooh, and {x}!",
+    "{x}!",
+    "And {x}, please!"
+   ],
+   "tag": [
+    "It's going to be so good.",
+    "I'm so excited.",
+    ""
+   ],
+   "react": {
+    "ask": [
+     "{answer} Isn't that great?"
+    ],
+    "joke": [
+     "Ha! I'm telling everyone you said that.",
+     "Ha! Stop it. No, keep going."
+    ],
+    "quick": [
+     "Okay! Let's go!"
+    ]
+   },
+   "yes": [
+    "Ooh, I get to push the button!",
+    "Sure! Fun!"
+   ],
+   "no": [
+    "Oh, I'd break it! No, no."
+   ],
+   "thanks": [
+    "You're the best!",
+    "Yay! Thank you!",
+    "Love it. Love you. Bye!"
+   ],
+   "meh": [
+    "Okay! Thanks!"
+   ],
+   "mad": [
+    "Oh. Well. Okay."
+   ],
+   "annoyed": [
+    "Yoo-hoo!",
+    "Still here! Still smiling!"
+   ],
+   "angry": [
+    "Um, hello? I'm smiling less."
+   ],
+   "leaving": [
+    "I really wanted to like it here."
+   ]
+  },
+  "dry": {
+   "likes": "joke",
+   "hello": [
+    "Hi.",
+    "So.",
+    "Here we are.",
+    "You look like someone with a printer."
+   ],
+   "first": [
+    "{x}. Try to contain yourself.",
+    "I need {x}.",
+    "{x}, if we must."
+   ],
+   "more": [
+    "{x}.",
+    "And {x}. Living the dream.",
+    "{x}. Go wild."
+   ],
+   "tag": [
+    "Don't ask.",
+    "So that's my week.",
+    "It's fine. Everything's fine.",
+    ""
+   ],
+   "react": {
+    "ask": [
+     "{answer} You asked."
+    ],
+    "joke": [
+     "Huh. That was almost funny. Do another one.",
+     "I laughed. On the inside. Deep inside."
+    ],
+    "quick": [
+     "Efficient. I respect that."
+    ]
+   },
+   "yes": [
+    "Fine. I'll do your job.",
+    "Sure. What could go wrong."
+   ],
+   "no": [
+    "That machine and I have history. No."
+   ],
+   "thanks": [
+    "Not bad.",
+    "I have no complaints. That's rare.",
+    "Good. I'm as surprised as you are."
+   ],
+   "meh": [
+    "It'll do."
+   ],
+   "mad": [
+    "Incredible. In a bad way."
+   ],
+   "annoyed": [
+    "I'll just age here.",
+    "Take your time. I've got decades."
+   ],
+   "angry": [
+    "I've had shorter winters."
+   ],
+   "leaving": [
+    "I'm leaving. Try to go on without me."
+   ]
+  },
+  "formal": {
+   "likes": "quick",
+   "hello": [
+    "Good day.",
+    "Good afternoon. I require some assistance.",
+    "Pardon me.",
+    "Greetings."
+   ],
+   "first": [
+    "I shall require {x}.",
+    "{x}, if you please.",
+    "Kindly prepare {x}."
+   ],
+   "more": [
+    "Also, {x}.",
+    "{x}, naturally.",
+    "{x}, if you would."
+   ],
+   "tag": [
+    "I trust this is in good hands.",
+    "It's a matter of some importance.",
+    ""
+   ],
+   "react": {
+    "ask": [
+     "{answer} But I digress."
+    ],
+    "joke": [
+     "I see. A jest."
+    ],
+    "quick": [
+     "Splendid. A professional.",
+     "Excellent. No dawdling."
+    ]
+   },
+   "yes": [
+    "Very well. I shall operate it myself."
+   ],
+   "no": [
+    "Certainly not."
+   ],
+   "thanks": [
+    "Splendid work.",
+    "My compliments.",
+    "Most satisfactory."
+   ],
+   "meh": [
+    "Adequate."
+   ],
+   "mad": [
+    "I shall be writing a letter."
+   ],
+   "annoyed": [
+    "Ahem.",
+    "I say, is anyone attending?"
+   ],
+   "angry": [
+    "This is most irregular."
+   ],
+   "leaving": [
+    "Good day. I said good day."
+   ]
+  },
+  "shy": {
+   "likes": "ask",
+   "hello": [
+    "Oh, um, hi.",
+    "Sorry, hi.",
+    "Hello. Is now okay?",
+    "Hi. Sorry. Hi."
+   ],
+   "first": [
+    "Um, {x}? If that's okay.",
+    "Could I maybe get {x}?",
+    "{x}, please. Sorry."
+   ],
+   "more": [
+    "And, um, {x}.",
+    "{x}. If that's all right.",
+    "{x}, maybe?"
+   ],
+   "tag": [
+    "It's probably silly.",
+    "You don't have to read it.",
+    ""
+   ],
+   "react": {
+    "ask": [
+     "Oh! You want to know? {answer}",
+     "{answer} Thanks for asking. Nobody asks."
+    ],
+    "joke": [
+     "Oh. Ha. Was that a joke? Sorry."
+    ],
+    "quick": [
+     "Oh, okay. Sorry."
+    ]
+   },
+   "yes": [
+    "Oh. Okay. I can try."
+   ],
+   "no": [
+    "Um. I'd be too nervous."
+   ],
+   "thanks": [
+    "Oh wow. Thank you.",
+    "It's really nice. Thank you.",
+    "That was less scary than I thought."
+   ],
+   "meh": [
+    "Okay. Thank you. Sorry."
+   ],
+   "mad": [
+    "Oh. That's... okay."
+   ],
+   "annoyed": [
+    "Um. Hi?",
+    "Sorry, is it my turn?"
+   ],
+   "angry": [
+    "Sorry, but... it's been a while."
+   ],
+   "leaving": [
+    "I'll just go. Sorry."
+   ]
+  },
+  "folksy": {
+   "likes": "ask",
+   "hello": [
+    "Well, hello there.",
+    "Howdy.",
+    "How do. Nice shop.",
+    "Afternoon, friend."
+   ],
+   "first": [
+    "I'll take {x}, if it's no trouble.",
+    "Reckon I need {x}.",
+    "{x} ought to do it."
+   ],
+   "more": [
+    "And {x}, I suppose.",
+    "{x} suits me.",
+    "{x}, same as always."
+   ],
+   "tag": [
+    "You know how it goes.",
+    "That's life for you.",
+    "But that's a story for another day.",
+    ""
+   ],
+   "react": {
+    "ask": [
+     "Well, pull up a chair. {answer}",
+     "Funny you should ask. {answer}"
+    ],
+    "joke": [
+     "Heh. You're all right."
+    ],
+    "quick": [
+     "All business, huh? Fair enough."
+    ]
+   },
+   "yes": [
+    "Sure, I'll give it a whirl."
+   ],
+   "no": [
+    "Me and machines don't mix, friend."
+   ],
+   "thanks": [
+    "Much obliged.",
+    "You do good work, friend.",
+    "Well, look at that."
+   ],
+   "meh": [
+    "That'll do."
+   ],
+   "mad": [
+    "Well, that's a shame."
+   ],
+   "annoyed": [
+    "Anybody home?",
+    "I'll just lean here, then."
+   ],
+   "angry": [
+    "Now, I'm a patient person, but."
+   ],
+   "leaving": [
+    "I'll take my business down the road."
+   ]
+  },
+  "proud": {
+   "likes": "ask",
+   "hello": [
+    "You're going to remember this one.",
+    "Finally, a real print shop.",
+    "Hello. Yes, it's me."
+   ],
+   "first": [
+    "Give me {x}. Your best.",
+    "I need {x}. Make it shine.",
+    "{x}. Only the finest."
+   ],
+   "more": [
+    "{x}, obviously.",
+    "And {x}. Trust me.",
+    "{x}. It has to be perfect."
+   ],
+   "tag": [
+    "It's my best work.",
+    "People are going to talk.",
+    "You're welcome, by the way.",
+    ""
+   ],
+   "react": {
+    "ask": [
+     "I thought you'd never ask. {answer}",
+     "Good question. {answer}"
+    ],
+    "joke": [
+     "Laugh now. You'll see."
+    ],
+    "quick": [
+     "You don't want to hear more? Your loss."
+    ]
+   },
+   "yes": [
+    "I'll do it. I have a gift."
+   ],
+   "no": [
+    "I'm more of an ideas person."
+   ],
+   "thanks": [
+    "Magnificent. As expected.",
+    "Now THAT is what I'm talking about.",
+    "We did it. Mostly me."
+   ],
+   "meh": [
+    "It's not my best. Or yours."
+   ],
+   "mad": [
+    "Do you know what you've done?"
+   ],
+   "annoyed": [
+    "Excuse me, I'm standing here.",
+    "Someone important is waiting. It's me."
+   ],
+   "angry": [
+    "I have never waited this long. For anything."
+   ],
+   "leaving": [
+    "You'll read about this."
+   ]
+  },
+  "sleepy": {
+   "likes": "quick",
+   "hello": [
+    "Mm. Hi.",
+    "Is it Tuesday?",
+    "Hi. I haven't had coffee.",
+    "Morning. It's morning, right?"
+   ],
+   "first": [
+    "I need {x}. I think.",
+    "{x}. Yeah.",
+    "Just {x}, please."
+   ],
+   "more": [
+    "{x}. Yeah.",
+    "And... {x}.",
+    "{x}. Almost forgot."
+   ],
+   "tag": [
+    "I need a nap.",
+    "I wrote this at four in the morning.",
+    ""
+   ],
+   "react": {
+    "ask": [
+     "{answer} Sorry, what was I saying?"
+    ],
+    "joke": [
+     "Mm? Oh. Ha."
+    ],
+    "quick": [
+     "Oh, bless you.",
+     "Yes. Fast. Then bed."
+    ]
+   },
+   "yes": [
+    "Okay. Which one's the copier?"
+   ],
+   "no": [
+    "I'd fall asleep on it."
+   ],
+   "thanks": [
+    "Nice. Okay. Bed.",
+    "Thanks. You're a good dream.",
+    "Oh, that's lovely. Goodnight."
+   ],
+   "meh": [
+    "Mm. Okay."
+   ],
+   "mad": [
+    "I got out of bed for this."
+   ],
+   "annoyed": [
+    "Zzz. Hm? Me?",
+    "I might sit on the floor."
+   ],
+   "angry": [
+    "I've had a whole nap standing up."
+   ],
+   "leaving": [
+    "I'm going back to bed."
+   ]
+  }
+ },
+ "traits": {
+  "hurried": {
+   "likes": "quick",
+   "hello": [
+    "Sorry, sorry, huge rush.",
+    "Hi, okay, no time.",
+    "Okay okay okay. Hi.",
+    "I'm double-parked."
+   ],
+   "first": [
+    "{x}. Fast, please.",
+    "I need {x}, like, now.",
+    "{x}! Please!"
+   ],
+   "more": [
+    "{x}. Quick.",
+    "And {x}. Go go go.",
+    "{x}!"
+   ],
+   "react": {
+    "ask": [
+     "No time! Good question, though!",
+     "Later! I'll tell you later!"
+    ],
+    "joke": [
+     "Ha, yes, great, can we go?"
+    ],
+    "quick": [
+     "YES. Thank you. Yes.",
+     "You get me. Go go go."
+    ]
+   },
+   "yes": [
+    "Whatever's fastest! Yes!"
+   ],
+   "no": [
+    "I'll panic and break it. You do it."
+   ],
+   "thanks": [
+    "Thank you thank you bye!",
+    "You saved me. Bye!"
+   ],
+   "meh": [
+    "Okay bye!"
+   ],
+   "mad": [
+    "Now I'm late AND mad."
+   ],
+   "annoyed": [
+    "Hello? Clock's ticking!",
+    "I'm parked on a hydrant!"
+   ],
+   "angry": [
+    "I do NOT have time for this!"
+   ],
+   "leaving": [
+    "That's it, I'm gone!"
+   ]
+  },
+  "lost": {
+   "likes": "ask",
+   "hello": [
+    "Hi. I think I'm in the right place?",
+    "Is this the post office? No? Okay, good.",
+    "So, I'm not sure how this works.",
+    "Hello. {who} told me to come here."
+   ],
+   "first": [
+    "I think it's {x}?",
+    "{x}. That's what I wrote down.",
+    "It says here {x}."
+   ],
+   "more": [
+    "And {x}? Is that a thing?",
+    "{x}, it says here.",
+    "{x}. I hope that's right."
+   ],
+   "react": {
+    "ask": [
+     "Oh, that I know! {answer}",
+     "{answer} See, that one was easy."
+    ],
+    "joke": [
+     "Wait, really?"
+    ],
+    "quick": [
+     "Oh. Am I doing it right?"
+    ]
+   },
+   "yes": [
+    "I press this? Okay. I'll try."
+   ],
+   "no": [
+    "I wouldn't know where to start."
+   ],
+   "thanks": [
+    "Is that it? That was easy!",
+    "Oh, that's nice! Is it mine?"
+   ],
+   "meh": [
+    "Okay. Which way's the door?"
+   ],
+   "mad": [
+    "I don't think that's right. Is it?"
+   ],
+   "annoyed": [
+    "Is this the line?",
+    "Do I take a number?"
+   ],
+   "angry": [
+    "I think you forgot me. Did you forget me?"
+   ],
+   "leaving": [
+    "Maybe this was the wrong place."
+   ]
+  },
+  "cheap": {
+   "likes": "joke",
+   "hello": [
+    "Before anything: is there a fee? There's always a fee.",
+    "Is there a coupon for this?",
+    "Hello. What's free?",
+    "I saw a sign that said \"sale\". It was next door."
+   ],
+   "first": [
+    "Just {x}. Nothing fancy.",
+    "{x}, and not one more.",
+    "I'll need {x}. Whatever's cheapest."
+   ],
+   "more": [
+    "{x}. If it's not extra.",
+    "And {x}. That's included, right?",
+    "{x}. No upgrades."
+   ],
+   "react": {
+    "ask": [
+     "{answer} Is talking free?"
+    ],
+    "joke": [
+     "Ha! And that one was free!",
+     "Ha. Tell me another and we'll call it a discount."
+    ],
+    "quick": [
+     "Sure. Time is money."
+    ]
+   },
+   "yes": [
+    "Oh, that's cheaper? Sold.",
+    "Now you're talking."
+   ],
+   "no": [
+    "If I do it myself, what am I paying you for?"
+   ],
+   "thanks": [
+    "Worth every penny. Almost.",
+    "That's a fair price. Don't tell anyone I said so."
+   ],
+   "meh": [
+    "I've paid less for more."
+   ],
+   "mad": [
+    "I want my money's worth."
+   ],
+   "annoyed": [
+    "Do I get a discount for waiting?"
+   ],
+   "angry": [
+    "This wait should be free. And I mean the whole thing."
+   ],
+   "leaving": [
+    "I'll do it by hand. For free."
+   ]
+  },
+  "chatty": {
+   "likes": "ask",
+   "hello": [
+    "Oh hi! What a day, right? Anyway.",
+    "Hello! Have you worked here long?",
+    "Hi! You'll never guess. Okay, I'll tell you.",
+    "So I said to {who}, I said, I'm going to the print shop."
+   ],
+   "first": [
+    "Oh, right, I need {x}!",
+    "So it's {x}, I think. Yes.",
+    "Anyway! {x}, please."
+   ],
+   "more": [
+    "Oh, and {x}. I always say that.",
+    "{x}! Did I say that already?",
+    "And {x}, like {who} does it."
+   ],
+   "react": {
+    "ask": [
+     "Oh, I'm so glad you asked. {answer} And that's not even the best part.",
+     "{answer} I could go on. I will go on."
+    ],
+    "joke": [
+     "Ha! {who} would love you."
+    ],
+    "quick": [
+     "Oh! Right! Look at me, talking."
+    ]
+   },
+   "yes": [
+    "Sure, I'll chat with the copier."
+   ],
+   "no": [
+    "But then who would I talk to?"
+   ],
+   "thanks": [
+    "This was so nice! We should do this again!",
+    "Thank you! Say hi to everybody!"
+   ],
+   "meh": [
+    "Well! Okay! Bye!"
+   ],
+   "mad": [
+    "I'm not even going to talk about it. And I talk about everything."
+   ],
+   "annoyed": [
+    "Hello? I ran out of people to talk to.",
+    "I've told the plant everything."
+   ],
+   "angry": [
+    "I've been so quiet! And for what?"
+   ],
+   "leaving": [
+    "I'm telling EVERYONE about this."
+   ]
+  },
+  "hands_off": {
+   "likes": "quick",
+   "hello": [
+    "Hi. I don't do machines. That's what you're for.",
+    "Hello. I'll be standing right here, touching nothing.",
+    "Last time I used a copier, they had to call someone."
+   ],
+   "first": [
+    "You'll be making {x}. Not me.",
+    "{x}. All you.",
+    "I need {x}, done by a professional."
+   ],
+   "more": [
+    "{x}. You know how.",
+    "And {x}. I'll watch.",
+    "{x}. Don't make me press anything."
+   ],
+   "react": {
+    "ask": [
+     "{answer} Now, back to you doing things."
+    ],
+    "joke": [
+     "Funny. Now, the machine."
+    ],
+    "quick": [
+     "Good. You do it. I'll stand here.",
+     "Perfect. I'll be over here, not touching."
+    ]
+   },
+   "yes": [
+    "Fine."
+   ],
+   "no": [
+    "Me? No. You do it.",
+    "I don't touch those."
+   ],
+   "thanks": [
+    "And I didn't lift a finger!",
+    "See? This is why I come to people."
+   ],
+   "meh": [
+    "Fine. I touched nothing."
+   ],
+   "mad": [
+    "I could have done that badly myself."
+   ],
+   "annoyed": [
+    "Nobody's doing the thing.",
+    "Still not touching anything."
+   ],
+   "angry": [
+    "Is someone going to press a button?"
+   ],
+   "leaving": [
+    "I'll find someone with buttons."
+   ]
+  },
+  "generous": {
+   "likes": "ask",
+   "hello": [
+    "Hello! How are YOU doing?",
+    "Hi. You look like you could use a snack.",
+    "Hey, thanks for being open."
+   ],
+   "first": [
+    "Whenever you can, {x}.",
+    "{x}, please, and take what you need for it.",
+    "I'd love {x}, if it's not a bother."
+   ],
+   "more": [
+    "And {x}, whatever it costs.",
+    "{x}, please and thank you."
+   ],
+   "react": {
+    "ask": [
+     "{answer} Thanks for asking. How's your day?"
+    ],
+    "joke": [
+     "Ha! You should charge for those."
+    ],
+    "quick": [
+     "You're doing great, by the way."
+    ]
+   },
+   "yes": [
+    "Sure, save your strength."
+   ],
+   "no": [
+    "I'd rather pay you to do it."
+   ],
+   "thanks": [
+    "This is lovely. You're lovely.",
+    "Buy yourself lunch. I mean it."
+   ],
+   "meh": [
+    "That's all right. Thank you for trying."
+   ],
+   "mad": [
+    "Oh, dear. Well, these things happen. Not usually to me."
+   ],
+   "annoyed": [
+    "No rush, but I'm here!"
+   ],
+   "angry": [
+    "I don't like to complain, but."
+   ],
+   "leaving": [
+    "I'm sorry, I have to go. I feel bad about it."
+   ]
+  },
+  "picky": {
+   "likes": "quick",
+   "hello": [
+    "Hello. Are your hands clean?",
+    "I'll be looking closely, just so you know.",
+    "Good. You own a ruler."
+   ],
+   "first": [
+    "Exactly {x}. Exactly.",
+    "{x}. Not roughly. Exactly.",
+    "I need {x}, done right."
+   ],
+   "more": [
+    "{x}. Straight, please.",
+    "And {x}. I will check.",
+    "{x}. No smudges."
+   ],
+   "react": {
+    "ask": [
+     "{answer} The details matter."
+    ],
+    "joke": [
+     "I don't joke about paper."
+    ],
+    "quick": [
+     "Good. Focus. I like that.",
+     "Yes. Let's get it right."
+    ]
+   },
+   "yes": [
+    "Fine. At least I know I'll line it up."
+   ],
+   "no": [
+    "That machine prints crooked. I've measured."
+   ],
+   "thanks": [
+    "I looked for a mistake. There isn't one.",
+    "The edges are straight. I could weep."
+   ],
+   "meh": [
+    "The left side is fine."
+   ],
+   "mad": [
+    "I can see it from here. It's wrong."
+   ],
+   "annoyed": [
+    "I've been measuring the wait."
+   ],
+   "angry": [
+    "This line isn't even straight."
+   ],
+   "leaving": [
+    "I'll find someone with a ruler."
+   ]
+  },
+  "patient": {
+   "likes": "joke",
+   "hello": [
+    "Hi there. No hurry.",
+    "Hello. Take a breath, I'll wait.",
+    "Hey. Nice day to stand around."
+   ],
+   "first": [
+    "Whenever you get to it, {x}.",
+    "I'll have {x}. No hurry.",
+    "{x}, at your own speed."
+   ],
+   "more": [
+    "{x}, sometime.",
+    "And {x}, when it suits you."
+   ],
+   "react": {
+    "ask": [
+     "{answer} Anyway. No hurry."
+    ],
+    "joke": [
+     "Ha! That's a good one. I've got time for another."
+    ],
+    "quick": [
+     "Sure. Or slow. Either's fine."
+    ]
+   },
+   "yes": [
+    "Sure. I've got all day."
+   ],
+   "no": [
+    "I'd rather watch you do it. It's relaxing."
+   ],
+   "thanks": [
+    "See? Good things take a while.",
+    "Lovely. I might sit here a bit longer."
+   ],
+   "meh": [
+    "It's fine. Everything's fine."
+   ],
+   "mad": [
+    "Huh. I waited for that?"
+   ],
+   "annoyed": [
+    "I'm all right. Just stretching."
+   ],
+   "angry": [
+    "Even I have somewhere to be. Eventually."
+   ],
+   "leaving": [
+    "I'll try again some other year."
+   ]
+  },
+  "handy": {
+   "likes": "quick",
+   "hello": [
+    "Hey. Nice printer. Is that the one with the double feeder?",
+    "Hi. I could hear that roller from outside.",
+    "Hello. I fix these. Not these ones, but these."
+   ],
+   "first": [
+    "I need {x}. You know the settings.",
+    "{x}. Tray two, probably.",
+    "Run me {x}."
+   ],
+   "more": [
+    "{x}. That's the third button.",
+    "And {x}. Easy on the feeder.",
+    "{x}, standard setup."
+   ],
+   "react": {
+    "ask": [
+     "{answer} Now, what model is that?"
+    ],
+    "joke": [
+     "Ha. Printer humor. Finally."
+    ],
+    "quick": [
+     "That's how a pro talks.",
+     "Good. Let's keep it moving, machine and all."
+    ]
+   },
+   "yes": [
+    "I was hoping you'd say that.",
+    "I know that model. Love that model."
+   ],
+   "no": [
+    "I would, but my hands are full."
+   ],
+   "thanks": [
+    "Clean feed, no ghosting. Nice.",
+    "That's how you run a machine."
+   ],
+   "meh": [
+    "It'll run."
+   ],
+   "mad": [
+    "Your drum's worn. Mine too, now."
+   ],
+   "annoyed": [
+    "Want me to look at that roller?"
+   ],
+   "angry": [
+    "I could've rebuilt the thing by now."
+   ],
+   "leaving": [
+    "I'll print it at home. I have four."
+   ]
+  }
+ },
+ "hints": {
+  "cheap": [
+   [
+    "I'm keeping an eye on my spending.",
+    "Nothing too pricey, if you can."
+   ],
+   [
+    "If there's a fee, I might walk.",
+    "Money doesn't grow on trees.",
+    "I'm not big on extras."
+   ],
+   [
+    "I will not pay one penny extra. Not one.",
+    "I once walked home over a dime.",
+    "I'll fight a fee. I've done it before."
+   ]
+  ],
+  "generous": [
+   [
+    "It's a treat for somebody.",
+    "I don't mind paying for good work."
+   ],
+   [
+    "Whatever it costs is fine.",
+    "I tip. It's a whole thing with me."
+   ],
+   [
+    "Money's no problem. Really, take it.",
+    "I just love giving people money."
+   ]
+  ],
+  "hurried": [
+   [
+    "I can't stay long.",
+    "I've got somewhere to be after this."
+   ],
+   [
+    "I'm running late.",
+    "I need to keep this moving."
+   ],
+   [
+    "I'm SO late.",
+    "I left the car running!",
+    "I had to be somewhere an hour ago!"
+   ]
+  ],
+  "patient": [
+   [
+    "No big hurry."
+   ],
+   [
+    "Take your time.",
+    "I've got nowhere to be."
+   ],
+   [
+    "I've cleared my whole day for this.",
+    "I brought a book. Two books."
+   ]
+  ],
+  "chatty": [
+   [
+    "Nice weather, too."
+   ],
+   [
+    "Long story.",
+    "But you know how {who} is."
+   ],
+   [
+    "I could talk about this all day. I have.",
+    "Stop me if I've told you this. Nobody ever does."
+   ]
+  ],
+  "lost": [
+   [
+    "I think.",
+    "If I've got that right."
+   ],
+   [
+    "Does that make sense?",
+    "I had it written down somewhere."
+   ],
+   [
+    "I don't know what half of that means.",
+    "Is this still the print shop?",
+    "Wait, what did I come in for?"
+   ]
+  ],
+  "picky": [
+   [
+    "I'd like it neat.",
+    "I do notice things."
+   ],
+   [
+    "It has to be right.",
+    "I'll be checking the edges."
+   ],
+   [
+    "I brought a ruler. I always bring a ruler.",
+    "If it's a hair off, I'll know."
+   ]
+  ],
+  "handy": [
+   [
+    "I'm all right with machines."
+   ],
+   [
+    "I know my way around a copier.",
+    "I could run it myself, honestly."
+   ],
+   [
+    "I own four printers. I've named them.",
+    "I can take that copier apart blindfolded."
+   ]
+  ],
+  "hands_off": [
+   [
+    "I'm not great with machines."
+   ],
+   [
+    "I don't do machines.",
+    "I'd rather a person did it."
+   ],
+   [
+    "I'm not touching that copier. Ever again.",
+    "The last machine I touched is still beeping."
+   ]
+  ]
+ },
+ "again": [
+  "Remember me?",
+  "Me again!",
+  "I'm back.",
+  "Hi again.",
+  "You again! I mean, me again."
+ ],
+ "again_sloppy": [
+  "The last ones were a bit crooked, but I'm a forgiving person.",
+  "Straighter lines this time, maybe?"
+ ]
+}

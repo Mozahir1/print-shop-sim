@@ -53,7 +53,9 @@ the meter fills up; end a day in the red and that's a strike. Three good days in
 
 Some days are special: rain keeps people home, travel season means passport photos, the big game means T-shirts. The
 report tells you what's coming tomorrow. Good reviews bring more people in. Do great work several times in a row and the
-tips grow. A few customers are regulars: help them well and they'll tell you how things are going, and friends bring
+tips grow. Every customer is made up as they walk in: why they came,
+how they look and talk, how cheap or patient or picky they are, and what went wrong at the bake sale. Say something back if you like. Get on with someone and they'll wait
+longer and tip more, and they might come back to tell you how it went. A few customers are regulars: help them well and they'll tell you how things are going, and friends bring
 presents.
 
 Save $12,000 and you can buy the shop from corporate. No more goals, no more strikes, and you can keep playing.

@@ -142,6 +142,7 @@ func _streak() -> void:
 	var s := Sim.create(5, {"day": 5, "streak": 4})
 	s.director.enabled = false
 	var c := s.spawn_customer("passport_photos")
+	s.be(c, Person.plain())
 	s._judge(c, 1.0, 2000)
 	check(s.streak == 5 and s.stats.tips == 420, "a streak makes the tip bigger (%d)" % s.stats.tips)
 	s._judge(c, 0.7, 2000)
@@ -187,7 +188,7 @@ func _new_jobs() -> void:
 			var s := Sim.create(40 + n, {"day": 18})
 			s.director.enabled = false
 			var c := s.spawn_customer(kind, {"timing": "wait"})
-			c.trait = null
+			s.be(c, Person.plain())
 			var b := Bot.new("smart")
 			for i in 160:
 				b.act(s)

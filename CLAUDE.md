@@ -42,8 +42,8 @@ its rules aren't current.)
   time), and walking away while the result still shows keeps it (`StationPanel.close()`). Employees do take time
   (`Cfg.HANDS`).
 - **Self-serve really is self-serve.** Simple jobs can go to the copier, many people walk straight there, and nearly all
-  manage alone and pay there. People you send accept (it's cheaper), unless they have a quirk: "hands-off" never will,
-  "confused" might not and gets stuck more (`Cfg.TRAITS.self_serve`, `needs_help`). Jobs they'd come back for: some of the time.
+  manage alone and pay there. People you send accept (it's cheaper), unless they have a trait that says otherwise: the more
+  hands-off or confused, the less likely (`Cfg.TRAITS`: `self_serve`, `stuck`). Jobs they'd come back for: some of the time.
 - **Click a thing, go to it, it opens.** `World.hit_boxes()`: everything you see of a station (sprite and name), front-most
   first, with brackets and a hand cursor under the mouse. People in line count as the counter. `world_test.gd` clicks all of it.
 - **Pixel art** per `ART_DIRECTION.md`: 3/4 top-down, plum outlines, a 34-color palette.
@@ -56,7 +56,7 @@ its rules aren't current.)
 | `data/*.json` | All text: tagged lines picked by situation (`Lines.pick_line`), plus `workflows.json` step definitions |
 | `view/` | `main.gd` (controller, clock pacing, top bar, sticky-note rail, dialogue box, between-day screens incl. "Buy and hire"), `world.gd` (the shop in sprites, depth-sorted; walking on `AStarGrid2D`; people with walk cycles; machine status on the machines), `station_panel.gd` (each station's panel; `_game_for()` picks a step's mini-game, `_mount()` pixelates it), `corporate_meter.gd` (heat and strikes in the top bar), `art.gd` (sprites, pixel UI styles), `minigames/` |
 | `art/`, `tools/` | Sprites drawn in code by `tools/make_art.gd`; hand-drawn PNGs replace them by name. `tools/contact_sheet.gd` puts them all on one image |
-| `tests/` | `run_tests.gd` (sim + progression, `-- --batch N` balance), `minigames_test.gd`, `panel_test.gd`, `computer_test.gd` (presses the computer's real buttons), `title_test.gd` (the menu), `world_test.gd` (solid furniture, routes, customizing), `extras_test.gd` (special days, regulars, streaks, stars, the buyout, sounds, pause), `ui_smoke.gd` (a first day and a busy one through the real scene), `balance.gd` (the difficulty curve, `-- [days] [seeds]`), `shots.gd` and `peek.gd` (screenshots; need a window) |
+| `tests/` | `run_tests.gd` (sim + progression, `-- --batch N` balance), `minigames_test.gd`, `panel_test.gd`, `computer_test.gd` (presses the computer's real buttons), `title_test.gd` (the menu), `world_test.gd` (solid furniture, routes, customizing), `talk_test.gd` (made-up customers), `extras_test.gd` (special days, regulars, streaks, stars, the buyout, sounds, pause), `ui_smoke.gd` (a first day and a busy one through the real scene), `balance.gd` (the difficulty curve, `-- [days] [seeds]`), `shots.gd` and `peek.gd` (screenshots; need a window) |
 
 Key ideas:
 - **One way to act:** `Sim.next_please()`, `can_start(req)`, `start_task(req)`, `go_home()`, for the player, bots
@@ -98,6 +98,23 @@ Key ideas:
 - **No two days the same:** `Cfg.SPECIALS` (rain, travel season, the big game...) change who comes, how many and how
   patient they are. `Game._pick_special()` picks tomorrow's when a day ends, so the report can say it; never for a job
   you can't do yet. On a quiet day corporate's goal is smaller (`Cfg.goal_for()`).
+- **Customers are made up, not picked** (`sim/talk.gd`, class `Talk`). `Talk.story()` puts a person together from a situation
+  (`data/stories.json`: why they came, by kind of job, with `{slots}` filled from its `words` and kept for the whole visit) and
+  their nature. It also names what they want printed
+  (`spec.item`: on notes, the form and the mini-games). `data/dialogue.json` has pieces of sentences for each order detail;
+  `Sim.order_lines()` and `order_words()` use the same pieces, so the order form always agrees with what was said. **To add
+  variety, add words or a story, not finished lines.** `told` remembers what was used lately, across days.
+  `Sim._notice()` makes them remark on what's really going on (rain, the line, what the last person had).
+- **Who they are** (`sim/person.gd`, `Cfg.NATURE`, `Cfg.TRAITS`): `c.nature` is a manner of speaking (one of eight) and up to three of
+  nine traits, **each with its own strength from 0 to 1**. Same trait, same tendency, never the same amount: every effect in
+  `Cfg.TRAITS` runs from its mildest to its strongest (`Person.effect()`), and the word the player sees says how much ("careful with
+  money", "cheap", "a total cheapskate"). Set one in a test with `Sim.be(c, nature)`. Money is a limit, not a chance: `Person.most_extra()` is the most
+  they'll pay in fees and rush on a job of that price. Manner and traits share the talking (`Talk.ways()`, stronger ones more often), and
+  `Talk.hints()` always gives the main trait away. New trait = an entry in `TRAITS` and `NATURE.weights`, and a voice and hints in `voices.json`.
+- **What they look like** is mixed the same way (`Looks.someone()`, `Looks.CROWD`; `PersonArt.of()` draws it once and keeps it).
+- **Saying something back** (`Sim.chat()`, `Cfg.TALK`): ask, joke or get on with it. Each person likes one (`Talk.taste()`): they wait longer and tip a
+  bit more. The others cost nothing, and you can always skip it. People who left happy come back on another errand and say how the last
+  thing went (`Game.faces`). `talk_test.gd` checks all of it; `talk_test.gd -- hear` prints a day's worth of people to read.
 - **Regulars** (`data/regulars.json`, `Cfg.REGULARS`): nine people with their own look, usual job and story. A good visit
   is a heart; five hearts make a friend (more patient, always tips) who brings a present. A bad visit costs nothing.
 - **Streaks and stars:** great jobs in a row make tips bigger (`Cfg.STREAK`); sloppy work or a walkout ends it, just good
@@ -139,10 +156,10 @@ Key ideas:
 
 - Play: `$G --path .` (or open `project.godot` in the editor, F5)
 - Tests: `$G --headless --script res://tests/run_tests.gd`, then `minigames_test.gd`, `panel_test.gd`, `computer_test.gd`, `title_test.gd`,
-  `world_test.gd`, `extras_test.gd`,
+  `world_test.gd`, `extras_test.gd`, `talk_test.gd`,
   `ui_smoke.gd` the same way (they can all run at once; `ui_smoke.gd -- first` and `-- busy` are its two halves, `shots_days.gd -- 1`, `2`, `3` its three parts)
 - Screenshots: `$G --path . --script res://tests/shots.gd` (jobs), `shots_days.gd` (hiring, buying, a busy day, losing), `shots_computer.gd` (every
-  computer screen, all to `playtest/godot-v12/`);
+  computer screen, all to `playtest/godot-v12/`), `shots_talk.gd` (people talking, to `godot-v13/`);
   `$G --path . --script res://tests/peek.gd -- out.png [shop]`
 - Sounds: `$G --headless --script res://tools/make_sounds.gd && $G --headless --import`
 - Art: `$G --headless --script res://tools/make_art.gd && $G --headless --import`

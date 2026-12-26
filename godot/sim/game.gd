@@ -10,6 +10,8 @@ var base_seed := 0
 var day := 1
 var next_id := 1
 var carried := {"customers": [], "jobs": [], "packages": []}
+var told: Array = []  # what customers have said lately (Talk): so they don't say it again
+var faces: Array = []  # people who've been in and might come back: {name, look, nature, story, again, work, day}
 var heat := 0.0
 var write_ups := 0  # strikes
 var good_days := 0  # in a row: enough of them take a strike back
@@ -57,6 +59,7 @@ func start_day() -> Sim:
 		"packages": carried.packages, "heat": heat, "flags": flags, "morning": morning, "perks": perks(),
 		"machines": machines.duplicate(), "staff": staff.duplicate(),
 		"special": special, "word": word_of_mouth(), "streak": streak, "wing": "wing" in owned, "regulars": regulars_today(), "independent": independent,
+		"told": told, "faces": faces,
 		"said_lately": reviews.slice(-12).map(func(r): return r.text),
 	})
 
@@ -372,6 +375,11 @@ func end_day(s: Sim) -> Dictionary:
 	records.streak = maxi(records.streak, s.stats.best_streak)
 	records.stars += 1 if result.stars == 3 else 0
 	streak = s.streak
+	told = s.told.duplicate()
+	for f in s.met:  # (people you'll see again)
+		faces = faces.filter(func(x): return x.name != f.name)
+		faces.append(f)
+	faces = faces.slice(-Cfg.TALK.faces)
 	reviews.append_array(s.reviews.duplicate(true))
 	reviews = reviews.slice(maxi(0, reviews.size() - Cfg.REVIEWS.keep))
 	result["slow"] = s.bottleneck(owned).get("station", "")
@@ -478,6 +486,7 @@ func to_dict() -> Dictionary:
 		"machines": machines, "staff": staff, "styles_owned": styles_owned, "good_days": good_days,
 		"reviews": reviews, "look": look, "shop": shop, "decor_owned": decor_owned,
 		"regulars": regulars, "streak": streak, "special": special, "independent": independent, "records": records,
+		"told": told, "faces": faces,
 	}
 
 
@@ -487,7 +496,7 @@ static func from_dict(d: Dictionary) -> Game:
 	if d.get("version", 0) != VERSION:
 		return null
 	var g := Game.new()
-	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results", "cash", "xp", "level", "skill_points", "owned", "skills", "reviews", "look", "shop", "decor_owned", "machines", "staff", "styles_owned", "good_days", "regulars", "streak", "special", "independent", "records"]:
+	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results", "cash", "xp", "level", "skill_points", "owned", "skills", "reviews", "look", "shop", "decor_owned", "machines", "staff", "styles_owned", "good_days", "regulars", "streak", "special", "independent", "records", "told", "faces"]:
 		if d.get(k) == null and k != "ending":
 			continue  # (keeps what a new game has)
 		if d.has(k):

@@ -72,6 +72,31 @@ static func default_shop() -> Dictionary:
 
 
 ## Saves from before there was a choice (or with one that's gone) fall back to the defaults, bit by bit.
+## What customers can look like: [what, how often]. Everything mixes with everything.
+const CROWD := {
+	"skin": {"skin4": 1, "skin0": 1, "skin1": 1, "skin5": 1, "skin2": 1, "skin3": 1},
+	"hair": {"ink": 5, "wood_d": 5, "wood": 3, "red_d": 1.5, "orange": 1.5, "yellow": 2.5, "grey": 2, "white": 1, "teal": 0.5, "purple": 0.5, "red_l": 0.4},
+	"style": {"0": 4, "1": 3, "2": 3, "3": 2, "4": 0.5, "5": 0.8, "6": 2, "7": 2.5, "8": 1},
+	"shirt": {"blue": 1, "red": 1, "green": 1, "purple": 1, "teal": 1, "orange": 1, "white": 1, "dark": 1, "yellow": 1, "blue_l": 1, "red_d": 1, "green_d": 1, "grey": 1, "red_l": 1, "teal_d": 1, "wood": 1},
+	"pants": {"dark": 3, "blue_d": 4, "wood_d": 2, "grey_d": 2, "green_d": 1, "red_d": 0.6, "wood": 1},
+	"top": {"plain": 5, "stripes": 2, "jacket": 2, "dress": 2, "overalls": 1},
+	"extra": {"none": 6, "glasses": 2, "specs": 2, "cap": 1.5, "beard": 1.5, "hat": 1, "scarf": 1.2, "headband": 0.8},
+}
+
+
+## Someone new off the street.
+static func someone(key: Array) -> Dictionary:
+	var out := {"apron": "none"}
+	for part in CROWD:
+		out[part] = Rng.weighted(Rng.keyed(key + [part]), CROWD[part])
+	out["style"] = int(out.style)
+	if (out.skin == "skin3" and out.hair in ["wood_d", "wood"]) or (out.skin == "skin2" and out.hair == "wood"):
+		out["hair"] = "ink"  # (or it would disappear into their face)
+	if out.extra == "headband" and out.style == 5:
+		out["extra"] = "none"
+	return out
+
+
 static func fill_look(from: Dictionary) -> Dictionary:
 	var out := default_look()
 	var allowed := {"skin": SKINS, "hair": HAIRS, "style": HAIR_STYLES, "shirt": SHIRTS, "pants": PANTS, "apron": APRONS, "extra": EXTRAS}

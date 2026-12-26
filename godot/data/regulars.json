@@ -1,130 +1,271 @@
 {
-  "people": [
-    {
-      "id": "sal", "name": "Sal", "kind": "quick_copies", "from": 2, "gift": "cat",
-      "about": "Has a cat named Biscuit. Sometimes.",
-      "look": {"skin": "skin5", "hair": "grey", "style": 0, "shirt": "green", "pants": "wood_d", "apron": "none", "extra": "beard"},
-      "story": [
-        "Hi. It's flyers. \"Lost cat.\" His name's Biscuit.",
-        "More flyers. Someone saw him behind the fish market. Of course they did.",
-        "He's back! New flyers. These ones say \"Found cat.\"",
-        "He's gone again. Can I just get the first flyer?",
-        "Good news. I worked out where he keeps going. He comes here."
-      ],
-      "thanks": "He clearly likes it here more than at my place. He's yours. I'll visit.",
-      "after": ["Is he eating? He looks like he's eating.", "Just checking on Biscuit. And copies."]
-    },
-    {
-      "id": "hank", "name": "Hank", "kind": "ship", "from": 3, "gift": "big_plant",
-      "about": "Sells garden gnomes to people far away.",
-      "look": {"skin": "skin0", "hair": "wood_d", "style": 5, "shirt": "red", "pants": "blue_d", "apron": "none", "extra": "beard"},
-      "story": [
-        "It's a gnome. I made it. Somebody actually bought it.",
-        "Another gnome. That's two customers.",
-        "This one's fishing. They wanted a fishing one.",
-        "My garage is all gnomes now. My car lives outside.",
-        "This one's going overseas. The gnome's seen more than I have."
-      ],
-      "thanks": "A plant for the shop. It's from the garden. The gnomes said it was okay.",
-      "after": ["Gnome day.", "You wouldn't believe what people pay for a gnome on a tiny motorcycle."]
-    },
-    {
-      "id": "odette", "name": "Odette", "kind": "passport_photos", "from": 4, "gift": "cooler",
-      "about": "Has a lot of passport photos. No trips planned.",
-      "look": {"skin": "skin3", "hair": "ink", "style": 1, "shirt": "purple", "pants": "dark", "apron": "none", "extra": "none"},
-      "story": [
-        "Passport photos, please. The last ones made me look tired.",
-        "Me again. In those ones I looked too awake.",
-        "I think this is my good side now. I've been practicing.",
-        "I cut my hair, so we have to start over.",
-        "I booked a trip! I don't even need photos. I just like it here."
-      ],
-      "thanks": "I waited here so often I got thirsty. So I bought you a water cooler.",
-      "after": ["Do I look like someone who travels?", "The usual. Chin up a little this time."]
-    },
-    {
-      "id": "dorsey", "name": "Ms. Dorsey", "kind": "large_job", "from": 5, "gift": "table",
-      "about": "Teaches fourth grade. Drinks a lot of coffee.",
-      "look": {"skin": "skin2", "hair": "wood_d", "style": 3, "shirt": "orange", "pants": "dark", "apron": "none", "extra": "glasses"},
-      "story": [
-        "Worksheets. The school copier said \"no\" and then it said it in Spanish.",
-        "More worksheets. They ate the last ones. One of them did. I won't say who.",
-        "It's the class newspaper. The lead story is about a sandwich.",
-        "The newspaper has a sports page now. It's also about the sandwich.",
-        "Graduation programs. I'm fine. It's allergies."
-      ],
-      "thanks": "The kids made you a stack of magazines. You're on every cover.",
-      "after": ["New class. Same copier.", "Issue nine. The sandwich is back."]
-    },
-    {
-      "id": "finch", "name": "Mr. Finch", "kind": "shredding", "from": 6, "gift": "fish",
-      "about": "Shreds everything. Won't say why.",
-      "look": {"skin": "skin4", "hair": "ink", "style": 0, "shirt": "dark", "pants": "grey_d", "apron": "none", "extra": "glasses"},
-      "story": [
-        "Shred this. You never saw me.",
-        "Again. And the receipt from last time.",
-        "They're recipes. That's all I'll say.",
-        "If a woman named Carol asks, I bake nothing.",
-        "I won. First place, lemon tart. Carol came second. Shred the evidence."
-      ],
-      "thanks": "A gift. Fish. They can't talk.",
-      "after": ["The usual. Small pieces.", "Carol's getting closer. Shred it."]
-    },
-    {
-      "id": "gus", "name": "Big Gus", "kind": "poster", "from": 7, "gift": "gumball",
-      "about": "Runs the diner two doors down.",
-      "look": {"skin": "skin1", "hair": "ink", "style": 5, "shirt": "white", "pants": "dark", "apron": "white", "extra": "cap"},
-      "story": [
-        "Need my menu up on the wall. Laminated. There's gravy.",
-        "Someone got through the lamination. I'm impressed and I'm angry.",
-        "New special: soup. Put it on the poster nice and big.",
-        "The soup's off. We don't talk about the soup.",
-        "A critic came by. She wrote about the poster."
-      ],
-      "thanks": "Got a gumball machine out back from the old place. It's yours. Don't eat the blue ones.",
-      "after": ["New special. You'll see.", "Come by for lunch. Not the soup."]
-    },
-    {
-      "id": "pilar", "name": "Pilar", "kind": "tshirt", "from": 8, "gift": "lamp",
-      "about": "Plays drums in a band that can't settle on a name.",
-      "look": {"skin": "skin5", "hair": "teal", "style": 4, "shirt": "dark", "pants": "dark", "apron": "none", "extra": "none"},
-      "story": [
-        "Band shirts! We're called The Paper Jams. You inspired us.",
-        "New shirts. We're The Staplers now. It got weird.",
-        "There were already some Staplers. So: The Second Staplers.",
-        "We sold a shirt. To someone who isn't my mom.",
-        "We're playing the big stage! As The Paper Jams. We came back to it."
-      ],
-      "thanks": "This lamp was on stage with us at our first show. It's a lucky lamp.",
-      "after": ["Tour shirts. It's one city. It's this city.", "We broke up at lunch. We're back. Shirts, please."]
-    },
-    {
-      "id": "mika", "name": "Mika", "kind": "stickers", "from": 11, "gift": "vending",
-      "about": "Puts stickers on things. All things.",
-      "look": {"skin": "skin0", "hair": "purple", "style": 2, "shirt": "teal", "pants": "blue_d", "apron": "none", "extra": "none"},
-      "story": [
-        "Stickers! They're all frogs. It's a whole frog thing.",
-        "The frogs sold out. Now they want frogs with hats.",
-        "Frogs with hats, second printing. I'm a business.",
-        "Someone got one tattooed. The frog. With the hat.",
-        "I got my own shop! It's a tiny one. It's mostly frogs."
-      ],
-      "thanks": "I had a spare vending machine. It used to be full of frogs. Now it's snacks.",
-      "after": ["More frogs. Always more frogs.", "Would you wear a frog hat? For research."]
-    },
-    {
-      "id": "bernadette", "name": "Bernadette", "kind": "booklets", "from": 18, "gift": "",
-      "about": "Writing down everything her grandmother cooked.",
-      "look": {"skin": "skin1", "hair": "red_d", "style": 1, "shirt": "orange", "pants": "wood_d", "apron": "none", "extra": "glasses"},
-      "story": [
-        "It's my grandmother's recipes. She measured in \"some\".",
-        "I found more in a coat pocket. It's a chapter now.",
-        "My cousins all want one. We have a lot of cousins.",
-        "A bookstore called. A real one, with a ladder.",
-        "It's a real book now. But I want these ones, with the coil. She'd like the coil."
-      ],
-      "thanks": "The first check from the book. Some of it's yours. She'd have said \"some\".",
-      "after": ["Volume two. It's all soup.", "More cousins turned up."]
-    }
-  ]
+ "people": [
+  {
+   "id": "sal",
+   "name": "Sal",
+   "kind": "quick_copies",
+   "from": 2,
+   "gift": "cat",
+   "about": "Has a cat named Biscuit. Sometimes.",
+   "look": {
+    "skin": "skin5",
+    "hair": "grey",
+    "style": 0,
+    "shirt": "green",
+    "pants": "wood_d",
+    "apron": "none",
+    "extra": "beard"
+   },
+   "story": [
+    "Hi. It's flyers. \"Lost cat.\" His name's Biscuit.",
+    "More flyers. Someone saw him behind the fish market. Of course they did.",
+    "He's back! New flyers. These ones say \"Found cat.\"",
+    "He's gone again. Can I just get the first flyer?",
+    "Good news. I worked out where he keeps going. He comes here."
+   ],
+   "thanks": "He clearly likes it here more than at my place. He's yours. I'll visit.",
+   "after": [
+    "Is he eating? He looks like he's eating.",
+    "Just checking on Biscuit. And copies."
+   ],
+   "item": "lost cat flyer"
+  },
+  {
+   "id": "hank",
+   "name": "Hank",
+   "kind": "ship",
+   "from": 3,
+   "gift": "big_plant",
+   "about": "Sells garden gnomes to people far away.",
+   "look": {
+    "skin": "skin0",
+    "hair": "wood_d",
+    "style": 5,
+    "shirt": "red",
+    "pants": "blue_d",
+    "apron": "none",
+    "extra": "beard"
+   },
+   "story": [
+    "It's a gnome. I made it. Somebody actually bought it.",
+    "Another gnome. That's two customers.",
+    "This one's fishing. They wanted a fishing one.",
+    "My garage is all gnomes now. My car lives outside.",
+    "This one's going overseas. The gnome's seen more than I have."
+   ],
+   "thanks": "A plant for the shop. It's from the garden. The gnomes said it was okay.",
+   "after": [
+    "Gnome day.",
+    "You wouldn't believe what people pay for a gnome on a tiny motorcycle."
+   ]
+  },
+  {
+   "id": "odette",
+   "name": "Odette",
+   "kind": "passport_photos",
+   "from": 4,
+   "gift": "cooler",
+   "about": "Has a lot of passport photos. No trips planned.",
+   "look": {
+    "skin": "skin3",
+    "hair": "ink",
+    "style": 1,
+    "shirt": "purple",
+    "pants": "dark",
+    "apron": "none",
+    "extra": "none"
+   },
+   "story": [
+    "Passport photos, please. The last ones made me look tired.",
+    "Me again. In those ones I looked too awake.",
+    "I think this is my good side now. I've been practicing.",
+    "I cut my hair, so we have to start over.",
+    "I booked a trip! I don't even need photos. I just like it here."
+   ],
+   "thanks": "I waited here so often I got thirsty. So I bought you a water cooler.",
+   "after": [
+    "Do I look like someone who travels?",
+    "The usual. Chin up a little this time."
+   ]
+  },
+  {
+   "id": "dorsey",
+   "name": "Ms. Dorsey",
+   "kind": "large_job",
+   "from": 5,
+   "gift": "table",
+   "about": "Teaches fourth grade. Drinks a lot of coffee.",
+   "look": {
+    "skin": "skin2",
+    "hair": "wood_d",
+    "style": 3,
+    "shirt": "orange",
+    "pants": "dark",
+    "apron": "none",
+    "extra": "glasses"
+   },
+   "story": [
+    "Worksheets. The school copier said \"no\" and then it said it in Spanish.",
+    "More worksheets. They ate the last ones. One of them did. I won't say who.",
+    "It's the class newspaper. The lead story is about a sandwich.",
+    "The newspaper has a sports page now. It's also about the sandwich.",
+    "Graduation programs. I'm fine. It's allergies."
+   ],
+   "thanks": "The kids made you a stack of magazines. You're on every cover.",
+   "after": [
+    "New class. Same copier.",
+    "Issue nine. The sandwich is back."
+   ],
+   "item": "worksheet"
+  },
+  {
+   "id": "finch",
+   "name": "Mr. Finch",
+   "kind": "shredding",
+   "from": 6,
+   "gift": "fish",
+   "about": "Shreds everything. Won't say why.",
+   "look": {
+    "skin": "skin4",
+    "hair": "ink",
+    "style": 0,
+    "shirt": "dark",
+    "pants": "grey_d",
+    "apron": "none",
+    "extra": "glasses"
+   },
+   "story": [
+    "Shred this. You never saw me.",
+    "Again. And the receipt from last time.",
+    "They're recipes. That's all I'll say.",
+    "If a woman named Carol asks, I bake nothing.",
+    "I won. First place, lemon tart. Carol came second. Shred the evidence."
+   ],
+   "thanks": "A gift. Fish. They can't talk.",
+   "after": [
+    "The usual. Small pieces.",
+    "Carol's getting closer. Shred it."
+   ]
+  },
+  {
+   "id": "gus",
+   "name": "Big Gus",
+   "kind": "poster",
+   "from": 7,
+   "gift": "gumball",
+   "about": "Runs the diner two doors down.",
+   "look": {
+    "skin": "skin1",
+    "hair": "ink",
+    "style": 5,
+    "shirt": "white",
+    "pants": "dark",
+    "apron": "white",
+    "extra": "cap"
+   },
+   "story": [
+    "Need my menu up on the wall. Laminated. There's gravy.",
+    "Someone got through the lamination. I'm impressed and I'm angry.",
+    "New special: soup. Put it on the poster nice and big.",
+    "The soup's off. We don't talk about the soup.",
+    "A critic came by. She wrote about the poster."
+   ],
+   "thanks": "Got a gumball machine out back from the old place. It's yours. Don't eat the blue ones.",
+   "after": [
+    "New special. You'll see.",
+    "Come by for lunch. Not the soup."
+   ],
+   "item": "diner menu"
+  },
+  {
+   "id": "pilar",
+   "name": "Pilar",
+   "kind": "tshirt",
+   "from": 8,
+   "gift": "lamp",
+   "about": "Plays drums in a band that can't settle on a name.",
+   "look": {
+    "skin": "skin5",
+    "hair": "teal",
+    "style": 4,
+    "shirt": "dark",
+    "pants": "dark",
+    "apron": "none",
+    "extra": "none"
+   },
+   "story": [
+    "Band shirts! We're called The Paper Jams. You inspired us.",
+    "New shirts. We're The Staplers now. It got weird.",
+    "There were already some Staplers. So: The Second Staplers.",
+    "We sold a shirt. To someone who isn't my mom.",
+    "We're playing the big stage! As The Paper Jams. We came back to it."
+   ],
+   "thanks": "This lamp was on stage with us at our first show. It's a lucky lamp.",
+   "after": [
+    "Tour shirts. It's one city. It's this city.",
+    "We broke up at lunch. We're back. Shirts, please."
+   ],
+   "item": "band T-shirt"
+  },
+  {
+   "id": "mika",
+   "name": "Mika",
+   "kind": "stickers",
+   "from": 11,
+   "gift": "vending",
+   "about": "Puts stickers on things. All things.",
+   "look": {
+    "skin": "skin0",
+    "hair": "purple",
+    "style": 2,
+    "shirt": "teal",
+    "pants": "blue_d",
+    "apron": "none",
+    "extra": "none"
+   },
+   "story": [
+    "Stickers! They're all frogs. It's a whole frog thing.",
+    "The frogs sold out. Now they want frogs with hats.",
+    "Frogs with hats, second printing. I'm a business.",
+    "Someone got one tattooed. The frog. With the hat.",
+    "I got my own shop! It's a tiny one. It's mostly frogs."
+   ],
+   "thanks": "I had a spare vending machine. It used to be full of frogs. Now it's snacks.",
+   "after": [
+    "More frogs. Always more frogs.",
+    "Would you wear a frog hat? For research."
+   ],
+   "item": "frog stickers"
+  },
+  {
+   "id": "bernadette",
+   "name": "Bernadette",
+   "kind": "booklets",
+   "from": 18,
+   "gift": "",
+   "about": "Writing down everything her grandmother cooked.",
+   "look": {
+    "skin": "skin1",
+    "hair": "red_d",
+    "style": 1,
+    "shirt": "orange",
+    "pants": "wood_d",
+    "apron": "none",
+    "extra": "glasses"
+   },
+   "story": [
+    "It's my grandmother's recipes. She measured in \"some\".",
+    "I found more in a coat pocket. It's a chapter now.",
+    "My cousins all want one. We have a lot of cousins.",
+    "A bookstore called. A real one, with a ladder.",
+    "It's a real book now. But I want these ones, with the coil. She'd like the coil."
+   ],
+   "thanks": "The first check from the book. Some of it's yours. She'd have said \"some\".",
+   "after": [
+    "Volume two. It's all soup.",
+    "More cousins turned up."
+   ],
+   "item": "family cookbook"
+  }
+ ]
 }

@@ -450,7 +450,9 @@ func _sequence(req: Dictionary, texts: Array) -> void:
 func _transcript(s: Sim, c: Variant) -> void:
 	if c == null:
 		return
-	var lines := s.request_lines(c)
+	var lines := s.order_lines(c)
+	if lines.is_empty():
+		lines = s.request_lines(c)
 	var t := "They said: " + " ".join(lines)
 	body.add_child(_label(t, 16, Color("#7fb0e3")))
 
@@ -468,13 +470,15 @@ func _respond(s: Sim, req: Dictionary) -> void:
 	said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	who.add_child(said)
 	var name := _row()
-	name.add_child(_label(c.name + (" (%s)" % c.trait if c.trait != null else ""), 19, Color("#f2cf5b"), false))
+	name.add_child(_label(c.name + (" (%s)" % Person.words(Person.of(c)) if not Person.of(c).traits.is_empty() else ""), 19, Color("#f2cf5b"), false))
 	name.add_child(_label({"fine": "", "annoyed": "is getting annoyed", "angry": "is angry"}.get(c.stage, ""), 16, Color("#ef8a7d") if c.stage == "angry" else Color("#f2a65a"), false))
 	if c.get("regular", "") != "":
 		for i in Cfg.REGULARS.hearts:
 			name.add_child(main.cards_icon("icon_heart" if i < c.hearts else "icon_heart_empty", 24))
 	said.add_child(name)
-	var words := _label("\"%s\"" % " ".join(s.request_lines(c)), 16, Color("#f2efe6"))
+	# (just what they need: you've heard the rest, and "What was that?" says it all again)
+	var need := s.order_lines(c)
+	var words := _label("\"%s\"" % " ".join(need if not need.is_empty() else s.request_lines(c)), 16, Color("#f2efe6"))
 	words.custom_minimum_size.x = 500
 	said.add_child(words)
 	body.add_child(who)
@@ -501,6 +505,8 @@ func _respond(s: Sim, req: Dictionary) -> void:
 			note = "You're behind on order #%d." % q.behind.id
 		elif q.standard.fee > 0:
 			note = "The price has a %s service fee in it: it's a small order." % Lines.money(q.standard.fee)
+		if Person.much(Person.of(c), "cheap") > 0.0 and (q.rush != null or q.standard.fee > 0):
+			note = (note + " They may not pay extra.").strip_edges()
 	else:
 		var small := ""
 		if c.kind == "ship":

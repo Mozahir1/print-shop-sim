@@ -1,455 +1,386 @@
 {
-  "lines": [
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "quick_copies",
-      "text": "I just need a few copies, real quick."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "large_job",
-      "text": "Can you get this done today?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "poster",
-      "text": "Can you make this bigger?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "business_cards",
-      "text": "Can you make business cards? Here's the design."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "large_format",
-      "text": "I need this printed big. 24 by 36."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "ship",
-      "text": "How much to ship this? It's just a box."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "dropoff",
-      "text": "Just dropping this off."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "order_pickup",
-      "text": "I'm here to pick something up."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "package_pickup",
-      "text": "I got a text saying my package is here."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "self_serve_help",
-      "text": "This machine isn't doing anything."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "self_serve_help",
-      "text": "Which way up do these go in?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "self_serve_help",
-      "text": "It's asking me for a paper size. I don't have an answer."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "self_serve_help",
-      "text": "I pressed the green button. Then I pressed all of them."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "self_serve_help",
-      "text": "It only copied my thumb."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "complaint",
-      "about": "damaged_box",
-      "text": "This box came back damaged."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "complaint",
-      "about": "smudged_return",
-      "text": "These copies are all smudged."
-    },
-    {
-      "speaker": "customer",
-      "moment": "mood",
-      "mood": "happy",
-      "text": "Thanks!"
-    },
-    {
-      "speaker": "customer",
-      "moment": "mood",
-      "mood": "neutral",
-      "text": "Okay."
-    },
-    {
-      "speaker": "customer",
-      "moment": "mood",
-      "mood": "angry",
-      "text": "Wow. Okay."
-    },
-    {
-      "speaker": "customer",
-      "moment": "leaving_angry",
-      "text": "I'll go somewhere else."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "accept_self_serve",
-      "text": "Sure, I'll do it myself."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "accept_self_serve",
-      "text": "Oh, that's cheaper. Sure."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "accept_self_serve",
-      "text": "I can press a button. Okay."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "accept_self_serve",
-      "text": "Works for me."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "go_alone",
-      "text": "Just using the copier. Don't mind me."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "go_alone",
-      "text": "I know how it works. I've got it."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "go_alone",
-      "text": "Copier's free? Great."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "refuse_self_serve",
-      "text": "I'd rather you did it."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "refuse_self_serve",
-      "text": "Me? No. You do it."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "refuse_self_serve",
-      "text": "I don't touch those."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "balk_fee",
-      "text": "Two dollars just to print it?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "balk_rush",
-      "text": "I'm not paying extra for that."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "too_late",
-      "text": "That's too late for me."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "accept_later",
-      "text": "Fine. I'll wait."
-    },
-    {
-      "speaker": "customer",
-      "moment": "reaction",
-      "reaction": "turned_away",
-      "text": "Oh. Okay."
-    },
-    {
-      "speaker": "customer",
-      "moment": "annoyed",
-      "text": "Hello?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "angry",
-      "text": "Is anyone working here?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "order_pickup",
-      "scene": "missing_order",
-      "text": "Where's my order?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "self_serve_help",
-      "scene": "copier_broken",
-      "text": "The copier's dead. I need these today."
-    },
-    {
-      "speaker": "customer",
-      "moment": "linger",
-      "text": "Oh, I'll just be a minute."
-    },
-    {
-      "speaker": "customer",
-      "moment": "closed",
-      "text": "Oh, you're closing? Okay."
-    },
-    {
-      "speaker": "customer",
-      "moment": "ushered",
-      "text": "Fine. I'll come back."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "business",
-      "text": "Hi. I need a big run of these for a client. Can you handle it?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "wrong_order",
-      "text": "This isn't what I asked for."
-    },
-    {
-      "speaker": "customer",
-      "moment": "wrong_service",
-      "text": "That's not the shipping I asked for."
-    },
-    {
-      "speaker": "customer",
-      "moment": "wrong_service",
-      "text": "I said how fast it had to be. That's not it."
-    },
-    {
-      "speaker": "customer",
-      "moment": "wrong_bag",
-      "text": "This isn't mine."
-    },
-    {
-      "speaker": "customer",
-      "moment": "not_finished",
-      "finishing": "staple",
-      "text": "These were supposed to be stapled."
-    },
-    {
-      "speaker": "customer",
-      "moment": "not_finished",
-      "finishing": "cut",
-      "text": "These were supposed to be cut."
-    },
-    {
-      "speaker": "customer",
-      "moment": "not_finished",
-      "finishing": "laminate",
-      "text": "This was supposed to be laminated."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "complaint",
-      "about": "wrong_label",
-      "text": "My package came back. You put the wrong label on it."
-    },
-    {
-      "speaker": "customer",
-      "moment": "trait",
-      "trait": "frantic",
-      "text": "Sorry, sorry, I'm in a huge rush."
-    },
-    {
-      "speaker": "customer",
-      "moment": "trait",
-      "trait": "frantic",
-      "text": "Hi, okay, I have like no time at all."
-    },
-    {
-      "speaker": "customer",
-      "moment": "trait",
-      "trait": "confused",
-      "text": "Hi. I think I'm in the right place?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "trait",
-      "trait": "confused",
-      "text": "Okay, so, I'm not sure how this works."
-    },
-    {
-      "speaker": "customer",
-      "moment": "trait",
-      "trait": "cheapskate",
-      "text": "Before anything: is there a fee? There's always a fee."
-    },
-    {
-      "speaker": "customer",
-      "moment": "trait",
-      "trait": "cheapskate",
-      "text": "Is there a coupon for this? There should be."
-    },
-    {
-      "speaker": "customer",
-      "moment": "trait",
-      "trait": "chatty",
-      "text": "Oh hi! What a day, right? Anyway."
-    },
-    {
-      "speaker": "customer",
-      "moment": "trait",
-      "trait": "chatty",
-      "text": "Hello! Love the store. Have you worked here long?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "trait",
-      "trait": "hands-off",
-      "text": "Hi. I don't do machines. That's what you're for."
-    },
-    {
-      "speaker": "customer",
-      "moment": "trait",
-      "trait": "hands-off",
-      "text": "Last time I used a copier, they had to call someone. You do it."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "banner",
-      "text": "I need a banner for our grand opening. Can you do vinyl?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "tshirt",
-      "text": "Can you put this on some T-shirts? It's for a family reunion."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "passport_photos",
-      "text": "I need passport photos. My appointment's this week."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "shredding",
-      "text": "I've got a box of old paperwork. Can you shred it?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "sloppy",
-      "text": "Huh. That's... not great."
-    },
-    {
-      "speaker": "customer",
-      "moment": "sloppy",
-      "text": "Is it supposed to look like that?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "sloppy",
-      "text": "I'll take it. I guess."
-    },
-    {
-      "speaker": "customer",
-      "moment": "impressed",
-      "text": "Wow, that's really nice. Keep the change."
-    },
-    {
-      "speaker": "customer",
-      "moment": "impressed",
-      "text": "That came out great. Here, for you."
-    },
-    {
-      "speaker": "customer",
-      "moment": "impressed",
-      "text": "Perfect. You're good at this."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "stickers",
-      "text": "Can you make stickers? I have the design right here."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "stickers",
-      "text": "I need stickers. I'm going to put them on everything."
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "booklets",
-      "text": "I wrote a little book. Can you bind it with one of those coils?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "request",
-      "request": "booklets",
-      "text": "It's our club's handbook. Can you make it a real booklet?"
-    },
-    {
-      "speaker": "customer",
-      "moment": "not_finished",
-      "finishing": "coil",
-      "text": "These were supposed to have a coil. This is just pages."
-    },
-    {
-      "speaker": "customer",
-      "moment": "not_finished",
-      "finishing": "weed",
-      "text": "The scraps are still on these. I have to peel them myself?"
-    }
-  ]
+ "lines": [
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "complaint",
+   "about": "damaged_box",
+   "text": "This box came back damaged."
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "complaint",
+   "about": "smudged_return",
+   "text": "These copies are all smudged."
+  },
+  {
+   "speaker": "customer",
+   "moment": "mood",
+   "mood": "happy",
+   "text": "Thanks!"
+  },
+  {
+   "speaker": "customer",
+   "moment": "mood",
+   "mood": "neutral",
+   "text": "Okay."
+  },
+  {
+   "speaker": "customer",
+   "moment": "mood",
+   "mood": "angry",
+   "text": "Wow. Okay."
+  },
+  {
+   "speaker": "customer",
+   "moment": "leaving_angry",
+   "text": "I'll go somewhere else."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "go_alone",
+   "text": "Just using the copier. Don't mind me."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "go_alone",
+   "text": "I know how it works. I've got it."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "go_alone",
+   "text": "Copier's free? Great."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "too_late",
+   "text": "That's too late for me."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "accept_later",
+   "text": "Fine. I'll wait."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "turned_away",
+   "text": "Oh. Okay."
+  },
+  {
+   "speaker": "customer",
+   "moment": "annoyed",
+   "text": "Hello?"
+  },
+  {
+   "speaker": "customer",
+   "moment": "angry",
+   "text": "Is anyone working here?"
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "self_serve_help",
+   "scene": "copier_broken",
+   "text": "The copier's dead. I need these today."
+  },
+  {
+   "speaker": "customer",
+   "moment": "linger",
+   "text": "Oh, I'll just be a minute."
+  },
+  {
+   "speaker": "customer",
+   "moment": "closed",
+   "text": "Oh, you're closing? Okay."
+  },
+  {
+   "speaker": "customer",
+   "moment": "ushered",
+   "text": "Fine. I'll come back."
+  },
+  {
+   "speaker": "customer",
+   "moment": "wrong_order",
+   "text": "This isn't what I asked for."
+  },
+  {
+   "speaker": "customer",
+   "moment": "wrong_service",
+   "text": "That's not the shipping I asked for."
+  },
+  {
+   "speaker": "customer",
+   "moment": "wrong_service",
+   "text": "I said how fast it had to be. That's not it."
+  },
+  {
+   "speaker": "customer",
+   "moment": "wrong_bag",
+   "text": "This isn't mine."
+  },
+  {
+   "speaker": "customer",
+   "moment": "not_finished",
+   "finishing": "staple",
+   "text": "These were supposed to be stapled."
+  },
+  {
+   "speaker": "customer",
+   "moment": "not_finished",
+   "finishing": "cut",
+   "text": "These were supposed to be cut."
+  },
+  {
+   "speaker": "customer",
+   "moment": "not_finished",
+   "finishing": "laminate",
+   "text": "This was supposed to be laminated."
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "complaint",
+   "about": "wrong_label",
+   "text": "My package came back. You put the wrong label on it."
+  },
+  {
+   "speaker": "customer",
+   "moment": "sloppy",
+   "text": "Huh. That's... not great."
+  },
+  {
+   "speaker": "customer",
+   "moment": "sloppy",
+   "text": "Is it supposed to look like that?"
+  },
+  {
+   "speaker": "customer",
+   "moment": "sloppy",
+   "text": "I'll take it. I guess."
+  },
+  {
+   "speaker": "customer",
+   "moment": "impressed",
+   "text": "Wow, that's really nice. Keep the change."
+  },
+  {
+   "speaker": "customer",
+   "moment": "impressed",
+   "text": "That came out great. Here, for you."
+  },
+  {
+   "speaker": "customer",
+   "moment": "impressed",
+   "text": "Perfect. You're good at this."
+  },
+  {
+   "speaker": "customer",
+   "moment": "not_finished",
+   "finishing": "coil",
+   "text": "These were supposed to have a coil. This is just pages."
+  },
+  {
+   "speaker": "customer",
+   "moment": "not_finished",
+   "finishing": "weed",
+   "text": "The scraps are still on these. I have to peel them myself?"
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "self_serve_help",
+   "scene": "copier_broken",
+   "text": "The copier just gave up. So did I."
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "self_serve_help",
+   "scene": "copier_broken",
+   "text": "The copier's dead. It made a sad noise first."
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "complaint",
+   "about": "damaged_box",
+   "text": "My box got there flat. It wasn't flat when I left it."
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "complaint",
+   "about": "damaged_box",
+   "text": "The box fell apart in the mail. It was barely closed."
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "complaint",
+   "about": "damaged_box",
+   "text": "They called me about my box. It arrived in two parts."
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "complaint",
+   "about": "smudged_return",
+   "text": "I got home and the copies were all smudged."
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "complaint",
+   "about": "smudged_return",
+   "text": "My hands are black. It's from your copies."
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "complaint",
+   "about": "smudged_return",
+   "text": "Look at these. You can't read a word."
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "complaint",
+   "about": "wrong_label",
+   "text": "My package went to the wrong place. It's your label."
+  },
+  {
+   "speaker": "customer",
+   "moment": "request",
+   "request": "complaint",
+   "about": "wrong_label",
+   "text": "Someone I don't know has my package. The label was wrong."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "go_alone",
+   "text": "I'm okay with the copier."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "go_alone",
+   "text": "The copier and I are old friends."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "turned_away",
+   "text": "Not today."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "turned_away",
+   "text": "Never mind, then."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "too_late",
+   "text": "That's not going to work for me."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "too_late",
+   "text": "By then it's over."
+  },
+  {
+   "speaker": "customer",
+   "moment": "sloppy",
+   "text": "Did somebody sit on it?"
+  },
+  {
+   "speaker": "customer",
+   "moment": "sloppy",
+   "text": "Hm. It's got character."
+  },
+  {
+   "speaker": "customer",
+   "moment": "sloppy",
+   "text": "I've seen straighter. I've also seen worse."
+  },
+  {
+   "speaker": "customer",
+   "moment": "impressed",
+   "text": "Oh, look at that! Here, get yourself a coffee."
+  },
+  {
+   "speaker": "customer",
+   "moment": "impressed",
+   "text": "I didn't expect it to be that good."
+  },
+  {
+   "speaker": "customer",
+   "moment": "impressed",
+   "text": "I'm keeping this one forever. Here."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "balk_fee",
+   "text": "{extra} extra, just to print it?"
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "balk_fee",
+   "text": "There's a {extra} fee? For this?"
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "balk_fee",
+   "text": "{extra} on top? That's more than I wanted to pay."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "balk_fee",
+   "text": "I'm not paying another {extra} for a little paper."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "balk_fee",
+   "text": "{extra}? For what, the smile?"
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "balk_rush",
+   "text": "{extra} more to do it faster? No, thanks."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "balk_rush",
+   "text": "{extra} extra? I'm in a hurry, but not that much of a hurry."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "balk_rush",
+   "text": "I'm not paying {extra} on top of that."
+  },
+  {
+   "speaker": "customer",
+   "moment": "reaction",
+   "reaction": "balk_rush",
+   "text": "Another {extra}? Time isn't THAT much money."
+  }
+ ]
 }

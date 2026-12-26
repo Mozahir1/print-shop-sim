@@ -186,7 +186,7 @@ func _add_person(x: float) -> void:
 		x = -40.0 if right else maxf(size.x, 1280.0) + 40.0
 	people.append({
 		"pos": Vector2(x, randf_range(GROUND + 24, CURB - 6)), "dir": 3 if right else 2, "speed": randf_range(50, 85),
-		"sheet": Art.customer_sheet(randi() % 100), "goes_in": randf() < 0.4, "gone": false, "off": randf() * 3.0,
+		"sheet": PersonArt.of(Looks.someone([randi()])), "goes_in": randf() < 0.4, "gone": false, "off": randf() * 3.0,
 	})
 
 
@@ -261,7 +261,7 @@ func _draw() -> void:
 	for p in order:
 		var feet: Vector2 = p.pos.round()
 		draw_rect(Rect2(feet + Vector2(-12, -3), Vector2(24, 6)), Color(0.17, 0.14, 0.2, 0.25))
-		var tex := Art.tex(p.sheet)
+		var tex: Texture2D = p.sheet
 		if tex != null:
 			draw_texture_rect_region(tex, Rect2(feet - Vector2(18, 48), Art.CELL * Art.SCALE), Art.person_frame(p.dir, 1 + int(t * 7.0 + p.off) % 2))
 	if truck_x > -200.0:

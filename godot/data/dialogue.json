@@ -1,210 +1,350 @@
 {
-  "order": {
-    "print": [
-      "quantity",
-      "pages",
-      "color",
-      "duplex",
-      "media",
-      "finishing",
-      "timing"
-    ],
-    "ship": [
-      "service"
-    ],
-    "order_pickup": [
-      "name"
-    ],
-    "package_pickup": [
-      "name"
-    ],
-    "business_cards": [
-      "cards",
-      "color",
-      "duplex",
-      "timing"
-    ],
-    "large_format": [
-      "prints",
-      "color",
-      "timing"
-    ],
-    "banner": [
-      "prints",
-      "color",
-      "timing"
-    ],
-    "tshirt": [
-      "shirts",
-      "color",
-      "timing"
-    ],
-    "shredding": [
-      "pounds"
-    ],
-    "stickers": [
-      "sheets",
-      "color",
-      "timing"
-    ]
+ "order": {
+  "print": [
+   "quantity",
+   "pages",
+   "color",
+   "duplex",
+   "media",
+   "finishing",
+   "timing"
+  ],
+  "ship": [
+   "service"
+  ],
+  "order_pickup": [
+   "name"
+  ],
+  "package_pickup": [
+   "name"
+  ],
+  "business_cards": [
+   "cards",
+   "color",
+   "duplex",
+   "timing"
+  ],
+  "large_format": [
+   "prints",
+   "color",
+   "timing"
+  ],
+  "banner": [
+   "banners",
+   "color",
+   "timing"
+  ],
+  "tshirt": [
+   "shirts",
+   "color",
+   "timing"
+  ],
+  "shredding": [
+   "pounds"
+  ],
+  "stickers": [
+   "sheets",
+   "color",
+   "timing"
+  ]
+ },
+ "ask": {
+  "quick_copies": [
+   "I just need some copies of the {item}.",
+   "Can you copy the {item} for me?",
+   "It's the {item}. I need copies."
+  ],
+  "large_job": [
+   "I need a good stack of the {item}.",
+   "Can you print the {item} for me?",
+   "It's the {item}. A lot of them."
+  ],
+  "poster": [
+   "Can you print the {item} and make it look good?",
+   "I need the {item} printed.",
+   "It's the {item}. It goes on a wall."
+  ],
+  "booklets": [
+   "Can you make the {item} into a real booklet?",
+   "I want the {item} as a booklet.",
+   "It's the {item}. It should be a proper booklet."
+  ],
+  "business": [
+   "It's a brochure. Can you take on a big run?",
+   "We need brochures. A lot of brochures.",
+   "I need a big run of a brochure."
+  ],
+  "business_cards": [
+   "I need business cards.",
+   "Can you make business cards? Here's the design.",
+   "It's business cards I'm after."
+  ],
+  "large_format": [
+   "I need the {item} printed big. 24 by 36.",
+   "Can you do the {item} really big, 24 by 36?",
+   "The {item}, on the big printer. 24 by 36."
+  ],
+  "banner": [
+   "I need it on a vinyl banner.",
+   "Can you put it on a banner? The vinyl kind.",
+   "I'd like a vinyl banner of it."
+  ],
+  "tshirt": [
+   "Can you put it on T-shirts?",
+   "I need it on T-shirts.",
+   "It should go on T-shirts."
+  ],
+  "stickers": [
+   "Can you make stickers of it?",
+   "I need it as stickers.",
+   "I'd like some stickers for it."
+  ],
+  "ship": [
+   "Can you ship it?",
+   "I need to ship this box.",
+   "It has to go in the mail."
+  ],
+  "dropoff": [
+   "Can I leave it here?",
+   "It just needs to go out.",
+   ""
+  ],
+  "package_pickup": [
+   "Can you find it for me?",
+   "I'm here to pick it up.",
+   ""
+  ],
+  "passport_photos": [
+   "",
+   "Where do I stand?"
+  ],
+  "shredding": [
+   "Can you shred it?",
+   "I want it shredded, all of it."
+  ],
+  "self_serve_help": [
+   "Can you help?",
+   "A little help?",
+   ""
+  ]
+ },
+ "say": {
+  "quantity": {
+   "one": [
+    "one copy",
+    "just one copy",
+    "a single copy"
+   ],
+   "any": [
+    "{copies} copies",
+    "{copies} of them"
+   ]
   },
-  "lines": {
-    "quantity": {
-      "any": [
-        "I need {copies} copies of this {item}.",
-        "Can I get {copies} copies of my {item}?",
-        "It's a {item}. {copies} copies."
-      ],
-      "one": [
-        "Just one copy of this {item}.",
-        "One copy of my {item}, please."
-      ]
-    },
-    "cards": {
-      "any": [
-        "I need {copies} of them.",
-        "{copies} cards, please.",
-        "Can I get {copies}?"
-      ]
-    },
-    "prints": {
-      "one": [
-        "Just the one.",
-        "Only one print."
-      ],
-      "any": [
-        "{copies} of them, please.",
-        "I need {copies} prints."
-      ]
-    },
-    "pages": {
-      "one": [
-        "It's just the one page.",
-        "Only one page."
-      ],
-      "many": [
-        "It's {originals} pages.",
-        "There are {originals} pages."
-      ]
-    },
-    "color": {
-      "bw": [
-        "Black and white is fine.",
-        "Just black and white."
-      ],
-      "color": [
-        "In color, please.",
-        "It has to be in color."
-      ]
-    },
-    "duplex": {
-      "false": [
-        "One-sided.",
-        "Single-sided is fine."
-      ],
-      "true": [
-        "Double-sided, please.",
-        "Print on both sides."
-      ]
-    },
-    "media": {
-      "letter": [
-        "On regular paper.",
-        "Normal letter paper is fine."
-      ],
-      "legal": [
-        "On legal paper, the long kind.",
-        "Legal size, please."
-      ],
-      "tabloid": [
-        "On the big paper, 11 by 17.",
-        "Tabloid size, the big sheets."
-      ],
-      "cardstock": [
-        "On cardstock, the thick stuff.",
-        "Cardstock, please."
-      ]
-    },
-    "finishing": {
-      "none": [
-        "No stapling or anything.",
-        "Just loose is fine."
-      ],
-      "staple": [
-        "Stapled, please.",
-        "Staple each set."
-      ],
-      "cut": [
-        "They need to be cut down.",
-        "Can you cut them to size?"
-      ],
-      "laminate": [
-        "Laminated, please.",
-        "Can you laminate it?"
-      ],
-      "coil": [
-        "Coil-bound, please, so it lies flat.",
-        "With a plastic coil down the side."
-      ]
-    },
-    "timing": {
-      "wait": [
-        "I'll wait. I need it by {needBy}.",
-        "I can wait. I have to go by {needBy}."
-      ],
-      "back": [
-        "I'll come back for it around {needBy}.",
-        "I'll be back by {needBy}."
-      ],
-      "tomorrow": [
-        "Tomorrow is fine.",
-        "No rush. I'll get it tomorrow."
-      ]
-    },
-    "service": {
-      "ground": [
-        "Ground is fine.",
-        "The cheapest way."
-      ],
-      "two_day": [
-        "It needs to get there in two days.",
-        "Two-day, please."
-      ],
-      "overnight": [
-        "Overnight. It's urgent.",
-        "It has to be there tomorrow."
-      ]
-    },
-    "name": {
-      "any": [
-        "It's under {name}. It's {ref}.",
-        "Name's {name}, {ref}."
-      ]
-    },
-    "shirts": {
-      "one": [
-        "Just the one shirt.",
-        "Only one shirt."
-      ],
-      "any": [
-        "{copies} shirts, please.",
-        "I need {copies} of them."
-      ]
-    },
-    "pounds": {
-      "any": [
-        "It's about {weight} pounds.",
-        "Maybe {weight} pounds of paper."
-      ]
-    },
-    "sheets": {
-      "one": [
-        "Just the one sheet."
-      ],
-      "any": [
-        "{copies} sheets, please.",
-        "I need {copies} sheets of them."
-      ]
-    }
+  "cards": {
+   "any": [
+    "{copies} cards",
+    "{copies} of them",
+    "a stack of {copies}"
+   ]
+  },
+  "prints": {
+   "one": [
+    "one print",
+    "just the one",
+    "only one"
+   ],
+   "any": [
+    "{copies} of them",
+    "{copies} prints",
+    "{copies} in all"
+   ]
+  },
+  "banners": {
+   "one": [
+    "one banner",
+    "just the one",
+    "only one"
+   ],
+   "any": [
+    "{copies} of them",
+    "{copies} banners",
+    "{copies} in all"
+   ]
+  },
+  "shirts": {
+   "one": [
+    "one shirt",
+    "just the one shirt"
+   ],
+   "any": [
+    "{copies} shirts",
+    "{copies} of them",
+    "{copies} shirts in all"
+   ]
+  },
+  "sheets": {
+   "one": [
+    "one sheet",
+    "just the one sheet"
+   ],
+   "any": [
+    "{copies} sheets",
+    "{copies} sheets of them"
+   ]
+  },
+  "pages": {
+   "one": [
+    "just the one page",
+    "one page",
+    "a single page"
+   ],
+   "many": [
+    "{originals} pages each",
+    "{originals} pages long",
+    "{originals} pages in a set"
+   ]
+  },
+  "color": {
+   "bw": [
+    "black and white",
+    "just black and white",
+    "black and white only"
+   ],
+   "color": [
+    "in color",
+    "in full color",
+    "full color"
+   ]
+  },
+  "duplex": {
+   "false": [
+    "one-sided",
+    "single-sided",
+    "on one side only"
+   ],
+   "true": [
+    "double-sided",
+    "on both sides",
+    "printed front and back"
+   ]
+  },
+  "media": {
+   "letter": [
+    "on regular paper",
+    "on normal letter paper",
+    "on plain letter paper"
+   ],
+   "legal": [
+    "on legal paper, the long kind",
+    "on legal size paper",
+    "on the long legal paper"
+   ],
+   "tabloid": [
+    "on the big paper, 11 by 17",
+    "on tabloid, the big sheets",
+    "on 11 by 17"
+   ],
+   "cardstock": [
+    "on cardstock",
+    "on cardstock, the thick stuff",
+    "on thick cardstock"
+   ]
+  },
+  "finishing": {
+   "none": [
+    "no stapling or anything",
+    "just loose, no staples",
+    "nothing fancy after that, just loose"
+   ],
+   "staple": [
+    "stapled",
+    "each set stapled",
+    "with a staple in each set"
+   ],
+   "cut": [
+    "cut to size",
+    "cut down to size",
+    "trimmed to size"
+   ],
+   "laminate": [
+    "laminated",
+    "with lamination",
+    "laminated, so it lasts"
+   ],
+   "coil": [
+    "coil-bound",
+    "with a plastic coil down the side",
+    "bound with a coil so it lies flat"
+   ]
+  },
+  "timing": {
+   "wait": [
+    "I'll wait. I need it by {needBy}.",
+    "I can wait, but I have to go by {needBy}.",
+    "I'll be right here. {needBy} at the latest.",
+    "I'm waiting for it. I leave at {needBy}.",
+    "I'll hang around until {needBy}."
+   ],
+   "back": [
+    "I'll come back for it around {needBy}.",
+    "I'll be back by {needBy}.",
+    "I'm off to run errands. Back at {needBy}.",
+    "I'll pick it up at {needBy}.",
+    "See you at {needBy} for it."
+   ],
+   "tomorrow": [
+    "Tomorrow is fine.",
+    "No rush. I'll get it tomorrow.",
+    "I'll come by tomorrow for it.",
+    "Any time tomorrow works."
+   ]
+  },
+  "service": {
+   "ground": [
+    "Ground is fine.",
+    "The cheapest way. Ground.",
+    "No hurry. Ground shipping, please.",
+    "Slow is fine. Ground."
+   ],
+   "two_day": [
+    "It needs to get there in two days.",
+    "Two-day, please.",
+    "Can you do two-day?",
+    "Two-day shipping. Not faster, not slower."
+   ],
+   "overnight": [
+    "Overnight. It's urgent.",
+    "It has to be there tomorrow. Overnight, please.",
+    "Overnight, please.",
+    "It can't wait. Overnight."
+   ]
+  },
+  "name": {
+   "any": [
+    "It's under {name}. It's {ref}.",
+    "{name}, {ref}.",
+    "The name's {name}. That's {ref}.",
+    "I've got it written down: {ref}, for {name}."
+   ]
+  },
+  "pounds": {
+   "any": [
+    "It's about {weight} pounds.",
+    "Maybe {weight} pounds of it.",
+    "{weight} pounds. I weighed it on the bathroom scale.",
+    "I'd guess {weight} pounds."
+   ]
   }
+ },
+ "pickup": [
+  "I'm back for the {items}.",
+  "I'm here to pick up the {items}.",
+  "Are my {items} ready?",
+  "I've come for the {items}."
+ ],
+ "missing": [
+  "Where's my {item} order?",
+  "I'm here for the {items}. They're not ready?",
+  "The {items} were supposed to be ready."
+ ]
 }

@@ -466,7 +466,7 @@ func _order_form(s: Sim, req: Dictionary) -> void:
 	body.add_child(_text("Order #%d for %s, due %s" % [j.id, c.name if c != null else "?", due], 17, INK))
 	var note := "Their design is loaded."
 	if not Orders.FIXED_FINISHING.has(j.asked.media):
-		note = "Their file is loaded: a %s, %s." % [j.asked.item, Lines.plural(j.asked.originals, "page")]
+		note = "Their file is loaded: %s, %s." % [Talk.a(j.asked.item), Lines.plural(j.asked.originals, "page")]
 	if filled:
 		note += "  " + ("Filled in from the website." if j.channel == "web" else "Filled in for you (Order entry).")
 	body.add_child(_text(note, 14, GOOD if filled else SOFT))
@@ -532,7 +532,7 @@ func _row_of(title: String, field: String, words: Dictionary, what: Control, int
 	marks[field] = mark
 	head.add_child(_text(title, 15, INK))
 	if not words.is_empty():
-		var said: String = words.get(field, "They didn't say. Right paper?")
+		var said: String = Talk.neat(words.get(field, "They didn't say. Right paper?"))
 		if said != "":
 			head.add_child(_text("\"%s\"" % said if words.has(field) else said, 15, Color("#2e4a7a") if words.has(field) else BAD))
 	v.add_child(head)

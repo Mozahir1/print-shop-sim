@@ -1171,7 +1171,9 @@ const STAGE_COLOR := {"fine": Color("#a3d07a"), "annoyed": Color("#f2cf5b"), "an
 
 func sheet_of(c: Dictionary) -> Texture2D:
 	var who: String = c.get("regular", "")
-	return rsheet[who] if rsheet.has(who) else Art.tex(Art.customer_sheet(c.id))
+	if rsheet.has(who):
+		return rsheet[who]
+	return PersonArt.of(c.look if c.get("look") is Dictionary else Looks.someone(["old", c.get("look", c.id)]))
 
 
 func _draw_customer(s: Sim, c: Dictionary, p0: Vector2) -> void:
@@ -1189,7 +1191,7 @@ func _draw_customer(s: Sim, c: Dictionary, p0: Vector2) -> void:
 		draw_rect(Rect2(p.x - 3, p.y - 46, 6, 6), Color("#2b2333"))
 		draw_rect(Rect2(p.x - 2, p.y - 45, 4, 4), col)
 	var tag: String = c.name
-	if who != "" and not walking and c.state != "gone":  # (someone you know)
+	if (who != "" or c.get("warm", false)) and not walking and c.state != "gone":  # (someone you know, or got on with)
 		draw_texture_rect(Art.icon("heart"), Rect2(p.x + 5, p.y - 49, 12, 12), false)
 	if c.job_id != -1:
 		tag += " #%d" % c.job_id

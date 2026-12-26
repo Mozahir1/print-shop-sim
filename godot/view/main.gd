@@ -42,6 +42,9 @@ var toasts: VBoxContainer
 var dlg: PanelContainer
 var dlg_name: Label
 var dlg_text: Label
+var dlg_face: CenterContainer
+var dlg_says: HFlowContainer  # what you could say back
+var dlg_hint: Label
 var overlay: Control
 var dev_label: Label
 var cards: Between
@@ -252,15 +255,29 @@ func _build_dialogue() -> void:
 	dlg.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			advance_dialogue())
+	var across := HBoxContainer.new()
+	across.add_theme_constant_override("separation", 14)
+	dlg.add_child(across)
+	dlg_face = CenterContainer.new()
+	dlg_face.custom_minimum_size = Vector2(90, 0)
+	dlg_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	across.add_child(dlg_face)
 	var v := VBoxContainer.new()
-	dlg.add_child(v)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	across.add_child(v)
 	dlg_name = _label("", 20, Color("#f2cf5b"))
 	v.add_child(dlg_name)
 	dlg_text = _label("", 22)
 	dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dlg_text.custom_minimum_size = Vector2(900, 60)
+	dlg_text.custom_minimum_size = Vector2(806, 60)
 	v.add_child(dlg_text)
-	v.add_child(_label("Click, Space or Enter for more.  The clock stops while they talk.", 14, Color("#9a97a8")))
+	dlg_says = HFlowContainer.new()
+	dlg_says.add_theme_constant_override("h_separation", 8)
+	dlg_says.add_theme_constant_override("v_separation", 6)
+	dlg_says.custom_minimum_size = Vector2(806, 0)
+	v.add_child(dlg_says)
+	dlg_hint = _label("", 14, Color("#9a97a8"))
+	v.add_child(dlg_hint)
 	ui.add_child(dlg)
 
 
@@ -783,11 +800,52 @@ func ask_again() -> void:
 func _show_dialogue_line() -> void:
 	var c: Dictionary = sim.cust(dialogue.customer_id)
 	var name: String = c.name
-	if c.trait != null:
-		name += "  (%s)" % c.trait
+	var like := Person.words(Person.of(c))
+	if like != "":
+		name += "  (%s)" % like
 	dlg_name.text = name
+	dlg_name.add_theme_color_override("font_color", Color("#f2cf5b"))
 	dlg_text.text = dialogue.lines[dialogue.i]
+	for b in dlg_says.get_children():
+		dlg_says.remove_child(b)
+		b.queue_free()
+	for old in dlg_face.get_children():
+		dlg_face.remove_child(old)
+		old.queue_free()
+	dlg_face.add_child(cards.face(world.sheet_of(c), 88))
+	# After they've said why they came, you can say something back. You never have to.
+	var says: Array = sim.replies(c) if dialogue.i == 0 else []
+	for i in says.size():
+		var b := _button("%d  %s" % [i + 1, says[i][1]], say_back.bind(says[i][0]), Color("#4c6b8a"))
+		b.add_theme_font_size_override("font_size", 16)
+		b.custom_minimum_size = Vector2(0, 38)
+		dlg_says.add_child(b)
+	dlg_says.visible = not says.is_empty()
+	dlg_hint.text = "Say something back, or click or press Space to go on." if not says.is_empty() else "Click, Space or Enter for more.  The clock stops while they talk."
 	dlg.visible = true
+	_place_dialogue()
+	_place_dialogue.call_deferred()  # (again once the words have wrapped)
+
+
+func _place_dialogue() -> void:
+	dlg.reset_size()
+	dlg.position = Vector2(20, 706 - dlg.get_combined_minimum_size().y)
+
+
+## You say something back, and they answer. If it's their kind of thing, you can see it.
+func say_back(what: String) -> void:
+	if dialogue.is_empty():
+		return
+	var c: Dictionary = sim.cust(dialogue.customer_id)
+	var answer := sim.chat(c, what)
+	if answer == "":
+		return
+	dialogue.lines[0] = answer
+	_show_dialogue_line()
+	if c.get("warm", false):
+		dlg_name.text = "%s liked that" % c.name
+		dlg_name.add_theme_color_override("font_color", Color("#a5d67b"))
+		Sfx.play("heart")
 
 
 func advance_dialogue() -> void:
@@ -1084,6 +1142,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					advance_dialogue()
 				else:
 					paused = not paused
+			KEY_1, KEY_2, KEY_3 when not dialogue.is_empty():
+				var says := sim.replies(sim.cust(dialogue.customer_id)) if dialogue.i == 0 else []
+				if event.keycode - KEY_1 < says.size():
+					say_back(says[event.keycode - KEY_1][0])
 			KEY_1, KEY_2, KEY_3:
 				speed_i = event.keycode - KEY_1
 				paused = false

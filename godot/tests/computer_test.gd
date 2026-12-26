@@ -66,7 +66,7 @@ func _run() -> void:
 	for kind in Cfg.PRINT_KINDS:
 		for n in 6:
 			var who: Dictionary = s.spawn_customer(kind, {"timing": "wait"})
-			who.trait = null
+			s.be(who, Person.plain())
 			s.next_please()
 			s.start_task({"type": "talk"})
 			s.tick(1.1)

@@ -159,6 +159,10 @@ const RESPOND_MINUTES := {"take": 2, "rush": 2, "self_serve": 1, "turn_away": 1,
 
 const MOOD := {"start": 1, "fed_up": -1, "late": -1, "turned_away": -1, "ignored": -1, "bad_work": -2}
 
+## Talking to people (Talk): how often someone you've met comes back, how often they remark on what's going on, and
+## what saying the right thing is worth (they'll wait longer, and tip a bit more). There's no wrong thing to say.
+const TALK := {"back": 0.3, "back_after_days": 2, "faces": 24, "aside": 0.4, "patience": 1.25, "tip": 1.25}
+
 const PAYS_CASH := 0.35
 const ASK_AGAIN_PATIENCE := 3
 const ANSWER_WITHIN := 16
@@ -193,7 +197,7 @@ const TIMING := {
 
 
 const REACTIONS := {
-	"go_alone": 0.45, "accept_self_serve": {"wait": 1.0, "back": 0.6, "tomorrow": 0.6}, "service_fee_balk": 0.25, "rush_balk": 0.3,
+	"go_alone": 0.45, "accept_self_serve": {"wait": 1.0, "back": 0.6, "tomorrow": 0.6},
 	"balk_instead": {"standard": 4, "self_serve": 3, "leave": 2}, "accept_later": 0.55,
 }
 
@@ -233,14 +237,30 @@ const SURVEY := {"chance": 0.03, "bad_heat": 6, "good_heat": -2}
 
 const THOUGHTS := {"cooldown": 15, "shown_for": 8}
 
+## Who people are (Person). Everyone has a manner of speaking and up to three traits, each with a strength from 0 to 1.
+## `purse` is how freely ordinary people spend on extras: the most extra they'll pay is purse * (extra_cents + the
+## price * extra_share).
+const NATURE := {
+	"how_many": {"0": 35, "1": 40, "2": 20, "3": 5},
+	"weights": {"cheap": 3, "hurried": 3, "chatty": 3, "lost": 2, "patient": 2, "picky": 2, "generous": 1.5, "handy": 1.5, "hands_off": 1},
+	"clash": [["cheap", "generous"], ["hurried", "patient"], ["hurried", "chatty"], ["handy", "hands_off"], ["handy", "lost"], ["patient", "picky"]],
+	"purse": [0.1, 1.5], "extra_cents": 400, "extra_share": 0.25,
+}
+
+## What each trait does, from its mildest to its strongest. `words` is what the player sees: a little, plainly, a lot.
+## Everything multiplies what's usual: patience, purse (extras they'll pay), tips, self_serve (say yes when you send them),
+## alone (walk straight to the copier), stuck (need help there), later (accept a later time), care (how good the work
+## has to be: more is fussier). `talk` is minutes at the counter.
 const TRAITS := {
-	"chance": 0.35,
-	"weights": {"frantic": 3, "confused": 2, "cheapskate": 2, "chatty": 3, "hands-off": 1},
-	"patience": {"frantic": 0.9, "confused": 1.0, "cheapskate": 1.0, "chatty": 1.15, "hands-off": 1.0},
-	"extra_talk": {"frantic": 0, "confused": 1, "cheapskate": 0, "chatty": 1, "hands-off": 0},
-	"self_serve": {"hands-off": 0.0, "confused": 0.5},  # how likely they'll do it themselves (everyone else will: it's cheaper)
-	"needs_help": {"confused": 0.35},  # ...and how likely they'll get stuck (everyone else: SELF_SERVE.help_chance)
-	"fee_balk": 2.0,
+	"cheap": {"words": ["careful with money", "cheap", "a total cheapskate"], "purse": [0.65, 0.12], "tips": [0.85, 0.35], "alone": [1.1, 1.6]},
+	"generous": {"words": ["kind", "generous", "a big tipper"], "purse": [1.6, 4.0], "tips": [1.2, 2.0], "care": [0.98, 0.92]},
+	"hurried": {"words": ["a little rushed", "in a hurry", "frantic"], "patience": [0.98, 0.72], "later": [0.9, 0.3], "purse": [1.0, 1.4]},
+	"patient": {"words": ["easygoing", "patient", "in no hurry at all"], "patience": [1.1, 1.6], "later": [1.15, 1.8], "care": [0.97, 0.88]},
+	"chatty": {"words": ["friendly", "chatty", "never stops talking"], "patience": [1.02, 1.25], "talk": [0.0, 2.0]},
+	"lost": {"words": ["a bit unsure", "confused", "completely lost"], "talk": [0.0, 2.0], "self_serve": [0.85, 0.25], "alone": [0.7, 0.1], "stuck": [2.0, 7.0]},
+	"picky": {"words": ["particular", "picky", "a perfectionist"], "care": [1.01, 1.06], "tips": [1.1, 1.6], "self_serve": [0.95, 0.7]},
+	"handy": {"words": ["good with machines", "handy", "a copier expert"], "alone": [1.3, 2.2], "stuck": [0.5, 0.0]},
+	"hands_off": {"words": ["not a machine person", "hands-off", "won't touch a machine"], "self_serve": [0.6, -0.15], "alone": [0.3, 0.0], "stuck": [2.0, 5.0]},
 }
 
 const MACHINES := {"cards": {"warmup": 3.0, "per_minute": 100.0}, "wide": {"warmup": 3.0, "minutes_each": 6.0}}

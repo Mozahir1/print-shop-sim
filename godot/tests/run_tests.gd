@@ -179,13 +179,14 @@ func run_tests() -> void:
 		se.listen = false
 		se.events_on = false
 		var sc := se.spawn_customer("quick_copies", {"timing": "wait"})
-		sc.trait = "hands-off" if n % 4 == 0 else null
+		var stubborn := n % 4 == 0
+		se.be(sc, {"manner": "plain", "traits": {"hands_off": 0.95} if stubborn else {}})
 		if Orders.self_serve_blocker(sc.spec) != "":
 			continue
 		se.next_please()
 		se.start_task({"type": "talk"})
 		se.start_task({"type": "respond", "choice": "self_serve"})
-		var who: Array = said_yes["plain" if sc.trait == null else "hands-off"]
+		var who: Array = said_yes["hands-off" if stubborn else "plain"]
 		who[1] += 1
 		if sc.state == "self_serve":
 			who[0] += 1
@@ -223,7 +224,7 @@ func run_tests() -> void:
 				var settled: bool = (f == "duplex" and oc.spec.media in Orders.ONE_SIDED and not oc.spec.duplex) or (f == "finishing" and Orders.FIXED_FINISHING.get(oc.spec.media, "") == oc.spec.finishing)
 				if not w.has(f) and not settled:
 					gaps.append("%s: %s" % [kind, f])
-				elif w.has(f) and not spoken.contains(w[f]):
+				elif w.has(f) and not spoken.to_lower().contains(w[f].to_lower()):
 					gaps.append("%s: %s isn't what they said" % [kind, f])
 			if oc.spec.copies > 1 and not w.copies.contains(str(oc.spec.copies)):
 				gaps.append("%s: no number in \"%s\"" % [kind, w.copies])

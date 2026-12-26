@@ -1,0 +1,3215 @@
+{
+ "words": {
+  "who": [
+   "my sister",
+   "my boss",
+   "my neighbor",
+   "my landlord",
+   "my grandmother",
+   "my roommate",
+   "my cousin",
+   "my son",
+   "my daughter",
+   "my uncle",
+   "my dentist",
+   "my old coach",
+   "my mother-in-law",
+   "my best friend",
+   "{friend}",
+   "{friend}",
+   "{friend}",
+   "{friend}"
+  ],
+  "friend": [
+   "Nadine",
+   "Teddy",
+   "Yusuf",
+   "Marge",
+   "Olive",
+   "Desmond",
+   "Kiki",
+   "Walter",
+   "Paloma",
+   "Reggie",
+   "Suki",
+   "Boris",
+   "Fern",
+   "Otis",
+   "Lupe",
+   "Agnes",
+   "Hiro",
+   "Dolores"
+  ],
+  "when": [
+   "this Saturday",
+   "on Sunday",
+   "next week",
+   "in two days",
+   "on Friday",
+   "this weekend",
+   "at the end of the month"
+  ],
+  "event": [
+   "bake sale",
+   "yard sale",
+   "block party",
+   "chili cook-off",
+   "talent show",
+   "pie contest",
+   "dog parade",
+   "spelling bee",
+   "family reunion",
+   "kite festival",
+   "swap meet",
+   "car wash",
+   "costume contest",
+   "tug-of-war",
+   "trivia night",
+   "book swap",
+   "plant sale",
+   "soapbox race",
+   "puppet show",
+   "bingo night",
+   "barn dance",
+   "pancake breakfast",
+   "rubber duck race",
+   "pumpkin contest"
+  ],
+  "mishap": [
+   "The goat got loose.",
+   "It rained sideways.",
+   "Somebody brought a tuba.",
+   "We ran out of forks in ten minutes.",
+   "Two people won and neither would share.",
+   "{who} cried. Happy crying, I think.",
+   "The tent went into the river.",
+   "Nobody came but one man, and he stayed all day.",
+   "The judge ate the first prize.",
+   "We don't talk about the ladder.",
+   "{who} fell asleep on the raffle tickets.",
+   "A goose took over the stage.",
+   "The power went out and it got better."
+  ],
+  "trouble": [
+   "{who} did the design, so don't look too closely.",
+   "{who} was supposed to do this last week.",
+   "I've redone it four times.",
+   "{who} spelled everything right this time. I checked.",
+   "I told everyone it was already done.",
+   "It's my first time doing one of these.",
+   "I lost a bet, so it's my job now.",
+   "{who} has opinions about the font.",
+   "I stayed up all night on it.",
+   "I volunteered before I knew what it was."
+  ],
+  "petkind": [
+   "parrot",
+   "tortoise",
+   "beagle",
+   "ferret",
+   "rabbit",
+   "iguana",
+   "goose",
+   "poodle",
+   "hamster",
+   "pot-bellied pig",
+   "fluffy cat",
+   "hedgehog"
+  ],
+  "petname": [
+   "Pickles",
+   "Duchess",
+   "Mr. Buttons",
+   "Waffles",
+   "Gravy",
+   "Kevin",
+   "Moonbeam",
+   "Sergeant",
+   "Noodle",
+   "Beans",
+   "Princess",
+   "Turnip",
+   "Doctor Paws",
+   "Gerald"
+  ],
+  "clubname": [
+   "{clubwhen} {clubwhat} Club"
+  ],
+  "clubwhen": [
+   "Tuesday",
+   "Midnight",
+   "North Side",
+   "Beginners'",
+   "Slow",
+   "Early Morning",
+   "Retired",
+   "Very Serious",
+   "Second-Best",
+   "Rainy Day"
+  ],
+  "clubwhat": [
+   "Knitting",
+   "Birdwatching",
+   "Accordion",
+   "Kite",
+   "Mushroom",
+   "Juggling",
+   "Puzzle",
+   "Canoe",
+   "Yodeling",
+   "Soup",
+   "Chess",
+   "Moss",
+   "Whittling",
+   "Ghost Story"
+  ],
+  "bizname": [
+   "{bizhow} {bizwhat}"
+  ],
+  "bizhow": [
+   "Honest",
+   "Grandma's",
+   "Second Street",
+   "Lucky Duck",
+   "Pretty Good",
+   "Moonlight",
+   "Two Brothers",
+   "Corner",
+   "Tiny",
+   "Sunny Side",
+   "Old Boot"
+  ],
+  "bizwhat": [
+   "Plumbing",
+   "Dog Wash",
+   "Window Cleaning",
+   "Piano Lessons",
+   "Lawn Care",
+   "Tailoring",
+   "Dumplings",
+   "Locksmiths",
+   "Bike Repair",
+   "Clock Repair",
+   "Pickles",
+   "Candles",
+   "Tutoring",
+   "Haircuts"
+  ],
+  "bandname": [
+   "The {bandhow} {bandwhat}"
+  ],
+  "bandhow": [
+   "Polite",
+   "Damp",
+   "Electric",
+   "Sleepy",
+   "Reluctant",
+   "Screaming",
+   "Part-Time",
+   "Velvet",
+   "Unpaid",
+   "Haunted"
+  ],
+  "bandwhat": [
+   "Spoons",
+   "Uncles",
+   "Radishes",
+   "Elevators",
+   "Geese",
+   "Librarians",
+   "Toasters",
+   "Raccoons",
+   "Weekends",
+   "Lampshades"
+  ],
+  "teamname": [
+   "{teamhow} {teamwhat}"
+  ],
+  "teamhow": [
+   "Mighty",
+   "Eastside",
+   "Fighting",
+   "Flying",
+   "Unlucky",
+   "Downtown",
+   "Thundering",
+   "Gentle"
+  ],
+  "teamwhat": [
+   "Turnips",
+   "Otters",
+   "Accountants",
+   "Pigeons",
+   "Hammers",
+   "Waffles",
+   "Snails",
+   "Badgers"
+  ],
+  "sport": [
+   "bowling",
+   "softball",
+   "dodgeball",
+   "curling",
+   "kickball",
+   "ping-pong",
+   "darts",
+   "roller derby"
+  ],
+  "invention": [
+   "self-buttering toaster",
+   "quiet doorbell",
+   "hat with a kettle in it",
+   "ladder for cats",
+   "umbrella for two and a half people",
+   "sock finder",
+   "backwards bicycle",
+   "chair that apologizes",
+   "fork with a light on it",
+   "pocket trampoline"
+  ],
+  "genre": [
+   "mystery",
+   "romance",
+   "ghost story",
+   "space story",
+   "western",
+   "sad poem",
+   "very long joke"
+  ],
+  "hero": [
+   "a lighthouse keeper",
+   "a detective who's also a baker",
+   "two rival florists",
+   "a haunted canoe",
+   "a horse with a secret",
+   "a retired pirate",
+   "the last mailman on earth"
+  ],
+  "dish": [
+   "meatball",
+   "chowder",
+   "dumpling",
+   "casserole",
+   "pickle",
+   "apple pie",
+   "chili",
+   "noodle",
+   "cornbread",
+   "soup"
+  ],
+  "secret": [
+   "The secret is lemon.",
+   "The secret is more butter than you'd admit to.",
+   "There's no secret. That's the secret.",
+   "The secret is on page two and I've blacked it out.",
+   "It's from the back of a box. Don't tell anyone."
+  ],
+  "nuisance": [
+   "practices the bagpipes at six in the morning",
+   "parks across two driveways",
+   "feeds the raccoons",
+   "waters my plants without asking",
+   "owns eleven wind chimes",
+   "borrows my ladder and names it",
+   "leaves notes on my notes",
+   "mows the lawn at night"
+  ],
+  "cause": [
+   "a bench by the duck pond",
+   "longer library hours",
+   "a crosswalk on Fifth",
+   "the old clock tower",
+   "a name for the town snowplow",
+   "a second ice cream truck",
+   "a stop sign for ducks",
+   "quieter leaf blowers",
+   "a bigger skating rink",
+   "a statue of the town goose"
+  ],
+  "office": [
+   "street captain",
+   "head of the garden committee",
+   "library board",
+   "parade marshal",
+   "class treasurer",
+   "mayor of our cul-de-sac",
+   "president of the bowling league",
+   "dog park commissioner"
+  ],
+  "subject": [
+   "volcanoes",
+   "the water cycle",
+   "the history of cheese",
+   "worms",
+   "bridges",
+   "the moon",
+   "why bread rises",
+   "ancient plumbing",
+   "owls",
+   "magnets"
+  ],
+  "treasure": [
+   "a jar of coins",
+   "a very nice sandwich",
+   "my old bowling trophy",
+   "twelve rubber ducks",
+   "{who}'s birthday present",
+   "a cake, so we have to be quick"
+  ],
+  "thing": [
+   "a ceramic duck",
+   "a jar of buttons",
+   "a ukulele",
+   "a set of bowling pins",
+   "a lamp shaped like a goose",
+   "six pairs of wool socks",
+   "a snow globe collection",
+   "a waffle iron",
+   "a box of old records",
+   "a cuckoo clock",
+   "homemade jam",
+   "a wizard costume",
+   "a typewriter",
+   "one roller skate",
+   "a painted rock",
+   "a scarf that got out of hand",
+   "a birdhouse",
+   "a model ship",
+   "forty puzzle pieces from the same puzzle"
+  ],
+  "flaw": [
+   "It's the wrong color.",
+   "It hums.",
+   "It's for left-handed people.",
+   "It came with no instructions and one extra leg.",
+   "It's meant for a much bigger house.",
+   "It's tiny. The picture did not say tiny.",
+   "It arrived, looked at me, and broke.",
+   "I ordered one. They sent nine.",
+   "It smells like a boat."
+  ],
+  "far": [
+   "two states over",
+   "across the country",
+   "up north",
+   "on the coast",
+   "down south",
+   "on an island",
+   "in the mountains"
+  ],
+  "trip": [
+   "my cousin's wedding, on a boat",
+   "a cheese festival",
+   "a very long train ride",
+   "a beach with no phone signal",
+   "visiting my pen pal",
+   "a walking tour, which I regret already",
+   "a fishing trip I was talked into",
+   "an accordion competition overseas",
+   "my first time on a plane"
+  ],
+  "papers": [
+   "old tax forms",
+   "bank statements",
+   "phone bills",
+   "receipts from the nineties",
+   "job applications",
+   "insurance letters",
+   "notebooks",
+   "catalogs with my address on them"
+  ],
+  "embarrassing": [
+   "my old poetry",
+   "love letters I never sent",
+   "my first business plan",
+   "a diary from ninth grade",
+   "my rap lyrics",
+   "every drawing I did of a horse"
+  ],
+  "odd_job": [
+   "dog walker",
+   "magician",
+   "piano tuner",
+   "house painter",
+   "beekeeper",
+   "wedding singer",
+   "chimney sweep",
+   "tour guide",
+   "clown, but a classy one",
+   "balloon artist",
+   "ghost tour guide",
+   "knife sharpener"
+  ],
+  "typo": [
+   "They said \"Manger\" instead of \"Manager\".",
+   "My own name was wrong.",
+   "The phone number was a pizza place.",
+   "They were upside down. All of them.",
+   "It said \"Profesional\". With one S."
+  ],
+  "photo": [
+   "my grandmother on a motorcycle",
+   "a sunset with my thumb in it",
+   "my truck",
+   "{petname} in a hat",
+   "the whole family blinking",
+   "a really good sandwich",
+   "the lake at five in the morning",
+   "my first car"
+  ],
+  "button": [
+   "the green button",
+   "the one that looks like a snail",
+   "all the buttons",
+   "the button marked with a triangle",
+   "the lid"
+  ],
+  "screen": [
+   "\"PC load\"",
+   "\"close door C\"",
+   "\"are you sure?\"",
+   "\"insert disk\"",
+   "a little picture of a snail",
+   "\"error 41\"",
+   "just a question mark"
+  ],
+  "guess": [
+   "a boot",
+   "a cake",
+   "a very small chair",
+   "a bell",
+   "another box",
+   "a drum"
+  ],
+  "hobby": [
+   "baking",
+   "sailing",
+   "taxidermy",
+   "ballroom dancing",
+   "making soap",
+   "collecting spoons",
+   "metal detecting",
+   "pottery"
+  ],
+  "conf": [
+   "the pencil convention",
+   "a mattress conference",
+   "the regional soup expo",
+   "a gutter trade fair",
+   "the all-state doorknob show",
+   "a carpet summit"
+  ]
+ },
+ "stories": [
+  {
+   "id": "event",
+   "why": [
+    "I'm running the {event} this year. {trouble}",
+    "{who} signed me up to run the {event}.",
+    "The {event} is {when} and nobody's heard about it.",
+    "It's for the {event} {when}. {trouble}",
+    "We're having a {event}. It was supposed to be small."
+   ],
+   "ask": [
+    [
+     "How did the last one go?",
+     "{mishap}"
+    ],
+    [
+     "Who's coming?",
+     "Everyone. Also {who}, who I did not invite."
+    ],
+    [
+     "Is there a prize?",
+     "{thing}. It's better than last year's."
+    ]
+   ],
+   "joke": [
+    "Do I get to be a judge?",
+    "Save me a seat near the snacks.",
+    "I'll bring a tuba."
+   ],
+   "bye": [
+    "The {event} is saved.",
+    "See you at the {event}!",
+    "Now I just need people."
+   ],
+   "items": {
+    "quick_copies": "{event} flyer",
+    "large_job": "{event} program",
+    "poster": "{event} poster",
+    "banner": "{event} banner",
+    "tshirt": "{event} T-shirt",
+    "large_format": "{event} sign",
+    "stickers": "{event} stickers",
+    "booklets": "{event} guide"
+   },
+   "again": [
+    "The {event} went great. {mishap}",
+    "So, the {event} happened. {mishap}",
+    "People are still talking about the {event}. {mishap}"
+   ]
+  },
+  {
+   "id": "club",
+   "why": [
+    "I'm with the {clubname}. We're trying to look official.",
+    "It's for the {clubname}. There are three of us now.",
+    "The {clubname} finally has a budget.",
+    "I started the {clubname}. {trouble}"
+   ],
+   "ask": [
+    [
+     "How do you join?",
+     "You show up twice. Nobody shows up twice."
+    ],
+    [
+     "What do you do there?",
+     "Mostly we argue about snacks. Then {clubwhat}, if there's time."
+    ],
+    [
+     "Who's in charge?",
+     "{who}. There was a vote. There were three votes."
+    ]
+   ],
+   "joke": [
+    "Is there a secret handshake?",
+    "Do I need my own accordion?",
+    "I'm more of a snacks member."
+   ],
+   "bye": [
+    "The {clubname} thanks you.",
+    "You'd fit right in.",
+    "We meet at the library. Bring a chair."
+   ],
+   "items": {
+    "quick_copies": "club newsletter",
+    "large_job": "club newsletter",
+    "tshirt": "club T-shirt",
+    "stickers": "club stickers",
+    "booklets": "club handbook",
+    "banner": "club banner",
+    "poster": "club poster",
+    "business_cards": "business cards"
+   },
+   "again": [
+    "The {clubname} has nine members now. Nine!",
+    "{who} quit the {clubname}, then came back for the snacks.",
+    "The {clubname} got kicked out of the library. We were too good."
+   ]
+  },
+  {
+   "id": "lost_pet",
+   "why": [
+    "My {petkind} got out. Answers to {petname}. Sometimes.",
+    "{petname} is missing. A {petkind}. You'd remember.",
+    "It's {petname}, my {petkind}. Out the back door, no note, nothing."
+   ],
+   "ask": [
+    [
+     "Where did you last see them?",
+     "On the roof of the bakery, looking proud."
+    ],
+    [
+     "Is there a reward?",
+     "{thing}. Or twenty dollars. People pick the twenty."
+    ],
+    [
+     "Are they friendly?",
+     "To strangers. Not to me."
+    ]
+   ],
+   "joke": [
+    "Did you check the fridge?",
+    "Maybe {petname} is out looking for you.",
+    "I'll keep a sandwich ready."
+   ],
+   "bye": [
+    "{petname} is as good as home.",
+    "If you see {petname}, act normal.",
+    "Thank you. {petname} thanks you too."
+   ],
+   "items": {
+    "quick_copies": "lost {petkind} flyer",
+    "poster": "lost {petkind} poster",
+    "large_format": "lost {petkind} sign"
+   },
+   "again": [
+    "{petname} came home! Walked right in like nothing happened.",
+    "We found {petname}. In the bakery. On payroll, basically.",
+    "{petname} is back, and heavier."
+   ]
+  },
+  {
+   "id": "opening",
+   "why": [
+    "I'm opening a place. {bizname}. {when}, if the door gets fixed.",
+    "I quit my job and started {bizname}.",
+    "It's for {bizname}. That's me. And {who}, on weekends.",
+    "{who} and I bought a little shop. It's called {bizname} now."
+   ],
+   "ask": [
+    [
+     "How's business so far?",
+     "One customer. {who}. I gave a discount."
+    ],
+    [
+     "Why {bizname}?",
+     "It was that or \"{bizname2}\"."
+    ],
+    [
+     "Nervous?",
+     "I threw up, but in a good way."
+    ]
+   ],
+   "joke": [
+    "Do I get a print shop discount?",
+    "I'll be your second customer.",
+    "Is there a punch card?"
+   ],
+   "bye": [
+    "{bizname} is official now!",
+    "Come by {bizname}. Please. Anybody.",
+    "It looks like a real business."
+   ],
+   "items": {
+    "business_cards": "business cards",
+    "banner": "grand opening banner",
+    "poster": "opening day poster",
+    "large_format": "shop sign",
+    "quick_copies": "price list",
+    "large_job": "price list",
+    "stickers": "logo stickers",
+    "tshirt": "staff T-shirt"
+   },
+   "again": [
+    "{bizname} had a line on Saturday. Four people!",
+    "{bizname} is doing okay. {who} works there now. Long story.",
+    "Somebody framed one of our price lists. I'm not over it."
+   ]
+  },
+  {
+   "id": "band",
+   "why": [
+    "We're called {bandname}. We have a show {when}.",
+    "It's for my band, {bandname}. {who} plays the spoons.",
+    "{bandname} are playing the {event}. Our first paid gig.",
+    "My band needs this. {bandname}. You haven't heard of us."
+   ],
+   "ask": [
+    [
+     "What kind of music?",
+     "Loud, then sorry about it."
+    ],
+    [
+     "Any good songs?",
+     "One. We play it twice."
+    ],
+    [
+     "What do you play?",
+     "The triangle. It's harder than it looks."
+    ]
+   ],
+   "joke": [
+    "Do you take requests?",
+    "I play the stapler.",
+    "Can I be on the guest list?"
+   ],
+   "bye": [
+    "{bandname} forever!",
+    "We'll dedicate one to you.",
+    "Wear earplugs. I say that with love."
+   ],
+   "items": {
+    "poster": "band poster",
+    "tshirt": "band T-shirt",
+    "stickers": "band stickers",
+    "quick_copies": "set list",
+    "booklets": "songbook",
+    "banner": "stage banner",
+    "business_cards": "business cards"
+   },
+   "again": [
+    "The show went well! {mishap}",
+    "{bandname} got a second gig. Same place. They forgot the first one.",
+    "{who} left the band, so we're better now."
+   ]
+  },
+  {
+   "id": "lease",
+   "why": [
+    "I finally got an apartment. {who} is not invited.",
+    "{who} wants every page in writing. Every page.",
+    "I'm moving out {when}, and suddenly everyone needs copies."
+   ],
+   "ask": [
+    [
+     "Nice place?",
+     "The shower's in the kitchen, but the light is good."
+    ],
+    [
+     "Read the whole thing?",
+     "There's a rule about accordions. That's about me."
+    ]
+   ],
+   "joke": [
+    "Read the small print. I did the small print.",
+    "Any room for a couch? I'm asking for me."
+   ],
+   "bye": [
+    "One step closer to my own fridge.",
+    "Now I never have to do that again."
+   ],
+   "items": {
+    "quick_copies": "lease",
+    "large_job": "house rules sheet"
+   },
+   "again": [
+    "I moved in. There's a goose. Nobody mentioned the goose.",
+    "The new place is great. The upstairs neighbor tap dances."
+   ]
+  },
+  {
+   "id": "school",
+   "why": [
+    "It's a school project about {subject}. Due, um, soon.",
+    "{who} has a project on {subject} and told me about it last night.",
+    "The whole class is doing {subject}. I drew the short straw.",
+    "It's about {subject}. {trouble}"
+   ],
+   "ask": [
+    [
+     "What did you find out?",
+     "That {subject} is a much bigger topic than we thought."
+    ],
+    [
+     "Who did most of the work?",
+     "I did. It's not my homework."
+    ],
+    [
+     "Will it get an A?",
+     "It'll get a \"nice colors\"."
+    ]
+   ],
+   "joke": [
+    "I got a C in {subject}.",
+    "Does it explode?",
+    "Is spelling part of the grade? Asking for you."
+   ],
+   "bye": [
+    "{subject} forever.",
+    "If we get an A, half of it's yours.",
+    "Nobody say \"next project\" near me."
+   ],
+   "items": {
+    "quick_copies": "book report",
+    "large_job": "worksheet",
+    "poster": "science fair poster",
+    "large_format": "science fair board",
+    "booklets": "class yearbook"
+   },
+   "again": [
+    "We got a B plus on {subject}. The plus was for the printing.",
+    "The {subject} project won second place. Robbed.",
+    "The teacher kept the {subject} one. For the wall!"
+   ]
+  },
+  {
+   "id": "invention",
+   "why": [
+    "I invented something. It's a {invention}. Don't tell anyone.",
+    "You're looking at the inventor of the {invention}.",
+    "I'm showing people my {invention} {when}. They need to see it on paper.",
+    "It's plans for a {invention}. {trouble}"
+   ],
+   "ask": [
+    [
+     "Does it work?",
+     "It did once. We're all very excited about that."
+    ],
+    [
+     "What gave you the idea?",
+     "{who} got hurt, and I thought: never again."
+    ],
+    [
+     "How much will it cost?",
+     "Less than the first one. The first one caught fire."
+    ]
+   ],
+   "joke": [
+    "I'd buy two.",
+    "Is it safe? Actually, don't tell me.",
+    "Can I have the old one?"
+   ],
+   "bye": [
+    "You were never here. But thanks.",
+    "When I'm rich I'll remember this shop.",
+    "The {invention} lives!"
+   ],
+   "items": {
+    "poster": "diagram",
+    "quick_copies": "patent sketch",
+    "large_format": "blueprint",
+    "booklets": "instruction manual",
+    "business_cards": "business cards",
+    "large_job": "instruction sheet"
+   },
+   "again": [
+    "I sold a {invention}! To {who}, but still.",
+    "The {invention} is on pause. The fire department asked nicely.",
+    "Someone wants to put the {invention} in a museum. The funny kind."
+   ]
+  },
+  {
+   "id": "writer",
+   "why": [
+    "I wrote a {genre}. It's about {hero}.",
+    "It's my {genre}. {who} said it made them feel something.",
+    "Ten years of work, this. It's about {hero}.",
+    "My writing group reads my {genre} {when}. It's about {hero}."
+   ],
+   "ask": [
+    [
+     "How does it end?",
+     "{who} cries. Not in the book. Every time I read it to them."
+    ],
+    [
+     "Is it based on real life?",
+     "Only {hero}."
+    ],
+    [
+     "Who's it for?",
+     "People who like {hero}. So, me."
+    ]
+   ],
+   "joke": [
+    "Am I in it?",
+    "Does the horse make it?",
+    "I'll wait for the movie."
+   ],
+   "bye": [
+    "Now it feels like a real {genre}.",
+    "I'm going to sit down and just hold it.",
+    "You're in the thank-yous."
+   ],
+   "items": {
+    "booklets": "novel",
+    "large_job": "chapter",
+    "quick_copies": "poem"
+   },
+   "again": [
+    "People read it! {who} read it twice. The second time to find mistakes.",
+    "I'm writing another one. Same hero, more fog.",
+    "The library took a copy. I visit it."
+   ]
+  },
+  {
+   "id": "recipe",
+   "why": [
+    "It's my family's {dish} recipe. Guard it.",
+    "{who} finally gave me the {dish} recipe.",
+    "Everybody keeps asking for my {dish} recipe, so fine.",
+    "I'm entering my {dish} recipe in a contest {when}."
+   ],
+   "ask": [
+    [
+     "What's the secret?",
+     "{secret}"
+    ],
+    [
+     "Who taught you?",
+     "{who}, by yelling."
+    ],
+    [
+     "Is it hard to make?",
+     "No. It's hard to stop making."
+    ]
+   ],
+   "joke": [
+    "I might read it. Professionally.",
+    "Printing makes me hungry.",
+    "I'll trade you a stapler for a taste."
+   ],
+   "bye": [
+    "If this gets out, I'll know it was you.",
+    "I'll bring you some {dish}.",
+    "{who} would be proud. Or furious."
+   ],
+   "items": {
+    "booklets": "cookbook",
+    "quick_copies": "{dish} recipe",
+    "large_job": "{dish} recipe",
+    "poster": "{dish} poster"
+   },
+   "again": [
+    "The {dish} won! Second place, but people went back for more.",
+    "{who} made the {dish} and got it wrong on purpose. I know it.",
+    "I ate {dish} for a week. No regrets, some regrets."
+   ]
+  },
+  {
+   "id": "birthday",
+   "why": [
+    "It's a surprise party for {who}. Shh.",
+    "{who} has a big birthday {when}.",
+    "{who} said \"no fuss\" about the birthday. So here I am, fussing.",
+    "Birthday party {when}. {trouble}"
+   ],
+   "ask": [
+    [
+     "What are you giving them?",
+     "{thing}. It's what they asked for, sort of."
+    ],
+    [
+     "Do they suspect anything?",
+     "They asked why I bought so many balloons. I said \"no reason\"."
+    ],
+    [
+     "Is there cake?",
+     "There are two. One's a backup."
+    ]
+   ],
+   "joke": [
+    "I'm great at yelling \"surprise\".",
+    "I only came for the cake.",
+    "How many candles is it?"
+   ],
+   "bye": [
+    "Not a word to anyone.",
+    "They're going to cry. The good way.",
+    "Now for the balloons."
+   ],
+   "items": {
+    "poster": "birthday poster",
+    "banner": "birthday banner",
+    "tshirt": "birthday T-shirt",
+    "large_format": "birthday sign",
+    "stickers": "birthday stickers",
+    "quick_copies": "birthday invitation",
+    "large_job": "birthday invitation"
+   },
+   "again": [
+    "The party was perfect. {mishap}",
+    "They knew about the surprise party. They'd known for weeks.",
+    "{who} still has the birthday stuff up. It's been a while."
+   ]
+  },
+  {
+   "id": "wedding",
+   "why": [
+    "{who} is getting married {when}, and I said I'd do the printing.",
+    "I'm getting married {when}! {trouble}",
+    "It's a wedding. {who} is doing the music, so pray for us."
+   ],
+   "ask": [
+    [
+     "Where's the wedding?",
+     "A barn. The cows were there first, so they're staying."
+    ],
+    [
+     "Who's giving the speech?",
+     "{who}. We're limiting it to an hour."
+    ],
+    [
+     "How's the planning going?",
+     "I dream about napkins now."
+    ]
+   ],
+   "joke": [
+    "Chicken or fish?",
+    "I'll sit with the cows.",
+    "I cry at printing AND weddings."
+   ],
+   "bye": [
+    "One thing off the list. Two hundred to go.",
+    "It's really happening.",
+    "You're officially invited to the parking lot part."
+   ],
+   "items": {
+    "large_job": "wedding program",
+    "poster": "seating chart",
+    "quick_copies": "guest list",
+    "banner": "\"just married\" banner",
+    "large_format": "seating chart",
+    "stickers": "thank-you stickers"
+   },
+   "again": [
+    "The wedding happened! {mishap}",
+    "Everybody loved the wedding. {who} danced on a table. Not a strong table.",
+    "The wedding was lovely. The cows behaved."
+   ]
+  },
+  {
+   "id": "neighbor",
+   "why": [
+    "My neighbor {nuisance}. I'm handling it on paper.",
+    "I need a polite sign. My neighbor {nuisance}.",
+    "{who} said to talk to my neighbor. I said, better: a sign.",
+    "It says \"please\" three times. My neighbor {nuisance}."
+   ],
+   "ask": [
+    [
+     "Have you tried talking?",
+     "Once. Now we both have signs."
+    ],
+    [
+     "How long has this been going on?",
+     "Since the {event}. We don't talk about the {event}."
+    ],
+    [
+     "What did they say?",
+     "They put up a bigger sign. That's why I'm here."
+    ]
+   ],
+   "joke": [
+    "I could make the \"please\" bigger.",
+    "Are you sure you're not the neighbor?",
+    "I'll do theirs next."
+   ],
+   "bye": [
+    "This ends today. Politely.",
+    "If they come in here, you didn't see me.",
+    "Very polite. Very firm."
+   ],
+   "items": {
+    "quick_copies": "polite notice",
+    "large_format": "yard sign",
+    "poster": "polite notice",
+    "large_job": "polite notice"
+   },
+   "again": [
+    "The sign worked! Now we have dinner on Sundays.",
+    "My neighbor put up a sign about my sign.",
+    "My neighbor moved. The new one yodels."
+   ]
+  },
+  {
+   "id": "petition",
+   "why": [
+    "It's a petition for {cause}.",
+    "I'm fighting for {cause}. Somebody has to.",
+    "The town votes on {cause} {when}.",
+    "{who} said nobody cares about {cause}. We'll see."
+   ],
+   "ask": [
+    [
+     "How many signatures?",
+     "Forty. Thirty are {who}, in different hats."
+    ],
+    [
+     "What does the town say?",
+     "They said \"hmm\". That's not a no."
+    ],
+    [
+     "Can I sign?",
+     "You can sign twice. I'm not a cop."
+    ]
+   ],
+   "joke": [
+    "What do the ducks think?",
+    "I'd march for that. A short march.",
+    "You had me at \"petition\"."
+   ],
+   "bye": [
+    "The people will be heard.",
+    "Tell everyone. {cause}.",
+    "This is how it starts."
+   ],
+   "items": {
+    "quick_copies": "petition",
+    "large_job": "petition",
+    "banner": "petition banner",
+    "stickers": "\"vote yes\" stickers",
+    "booklets": "proposal"
+   },
+   "again": [
+    "We won! {cause}. They're really doing it.",
+    "The vote on {cause} was a tie. A tie! We go again.",
+    "I met the mayor about {cause}. We both cried a little."
+   ]
+  },
+  {
+   "id": "board_game",
+   "why": [
+    "I made a board game. It's about {hero}.",
+    "It's a game {who} and I made up. Nobody's ever finished it.",
+    "My board game has {hero} in it, and forty rules.",
+    "Game night is {when}, and the old one got soup on it."
+   ],
+   "ask": [
+    [
+     "How do you win?",
+     "Nobody knows yet. That's the fun part."
+    ],
+    [
+     "How long does it take?",
+     "{who} is still playing from Sunday."
+    ],
+    [
+     "Is it hard?",
+     "There's only one rule that makes people leave."
+    ]
+   ],
+   "joke": [
+    "I call the little hat.",
+    "Do I lose a turn if I staple it wrong?",
+    "I only play as {hero}."
+   ],
+   "bye": [
+    "Now with fewer rules!",
+    "Game night's back on.",
+    "You should come. Bring snacks and patience."
+   ],
+   "items": {
+    "large_job": "rule sheet",
+    "stickers": "game piece stickers",
+    "poster": "game board",
+    "booklets": "rulebook",
+    "large_format": "game board",
+    "quick_copies": "score sheet"
+   },
+   "again": [
+    "Someone finished the game! It took nine hours. They want another one.",
+    "{who} flipped the board. So it's a real game now.",
+    "The toy shop took five copies of my game."
+   ]
+  },
+  {
+   "id": "team",
+   "why": [
+    "It's for our {sport} team. We're the {teamname}.",
+    "We're the {teamname}. {sport}. We've never won.",
+    "{who} coaches our {sport} team, and we need to look the part {when}.",
+    "The {teamname} made the {sport} finals. By accident."
+   ],
+   "ask": [
+    [
+     "How's the season going?",
+     "We scored once. We still talk about it."
+    ],
+    [
+     "Who's your best player?",
+     "{who}. It's the shoes."
+    ],
+    [
+     "Why the {teamname}?",
+     "It was that or \"{teamname2}\"."
+    ]
+   ],
+   "joke": [
+    "Do you need a bench warmer?",
+    "Go {teamname}!",
+    "I pulled something just hearing that."
+   ],
+   "bye": [
+    "Go {teamname}!",
+    "At least we'll look good losing.",
+    "They'll hear us coming now."
+   ],
+   "items": {
+    "tshirt": "team T-shirt",
+    "banner": "team banner",
+    "stickers": "team stickers",
+    "poster": "team poster",
+    "large_format": "team sign",
+    "quick_copies": "practice schedule"
+   },
+   "again": [
+    "The {teamname} won a game! The other team didn't show up, but still.",
+    "We lost, but everyone asked about the printing.",
+    "The {teamname} are in the paper! Page nine."
+   ]
+  },
+  {
+   "id": "photo",
+   "why": [
+    "It's a photo of {photo}. I want it to be the first thing people see.",
+    "{who} took this one. It's {photo}.",
+    "I found this picture in a drawer. It's {photo}.",
+    "It's a present for {who}. A picture of {photo}."
+   ],
+   "ask": [
+    [
+     "When was that taken?",
+     "Before the {event}. You can tell, everyone's smiling."
+    ],
+    [
+     "Where's it going?",
+     "Over the couch. The couch doesn't get a vote."
+    ],
+    [
+     "What's the story there?",
+     "{mishap}"
+    ]
+   ],
+   "joke": [
+    "That belongs in a museum.",
+    "I'd hang that in here.",
+    "Is that a thumb?"
+   ],
+   "bye": [
+    "That's going right over the couch.",
+    "Wow. Look at it.",
+    "I might get a little emotional in the car."
+   ],
+   "items": {
+    "large_format": "photo",
+    "poster": "photo poster",
+    "stickers": "photo stickers",
+    "tshirt": "photo T-shirt",
+    "quick_copies": "photo page"
+   },
+   "again": [
+    "Everyone asks about the picture over the couch.",
+    "{who} saw the picture and hugged me. Never happened before.",
+    "The picture fell on the couch. The couch is fine."
+   ]
+  },
+  {
+   "id": "mascot",
+   "why": [
+    "It's {petname}. My {petkind}. The public deserves this.",
+    "My {petkind} has fans. {petname}. You might've heard.",
+    "{petname} the {petkind} is getting a birthday. This is for that.",
+    "{who} said nobody would wear my {petkind}. Nobody!"
+   ],
+   "ask": [
+    [
+     "What's {petname} like?",
+     "Rude. But photogenic."
+    ],
+    [
+     "Does {petname} do tricks?",
+     "One. It's leaving."
+    ],
+    [
+     "How old is {petname}?",
+     "Nobody knows. {petname} won't say."
+    ]
+   ],
+   "joke": [
+    "Can I get an autograph?",
+    "{petname} for president.",
+    "That's the best {petkind} I've printed today."
+   ],
+   "bye": [
+    "{petname} is going to be so smug.",
+    "It really gets the eyes.",
+    "{petname} approves. Probably."
+   ],
+   "items": {
+    "tshirt": "{petkind} T-shirt",
+    "stickers": "{petkind} stickers",
+    "poster": "{petkind} portrait",
+    "large_format": "{petkind} portrait",
+    "banner": "{petkind} banner"
+   },
+   "again": [
+    "{petname} bit the mailman, but in the shirt, so people clapped.",
+    "{petname} has a fan club now. I'm not in it.",
+    "I sold three of those. Three people love {petname}."
+   ]
+  },
+  {
+   "id": "election",
+   "why": [
+    "I'm running for {office}. It's going to be close.",
+    "Vote for me for {office}. That's what it says. That's all it says.",
+    "{who} is running for {office}, and I'm the whole campaign.",
+    "The vote for {office} is {when}. The other side has balloons."
+   ],
+   "ask": [
+    [
+     "What's your big promise?",
+     "{cause}. And shorter meetings."
+    ],
+    [
+     "Who's the competition?",
+     "{who}. And a write-in for {petname}, who's a {petkind}."
+    ],
+    [
+     "Can you win?",
+     "I'm up by two. There are five voters."
+    ]
+   ],
+   "joke": [
+    "What's it worth to you? Kidding.",
+    "I'll vote for whoever brings snacks.",
+    "Do I get a parking spot?"
+   ],
+   "bye": [
+    "Remember me on voting day.",
+    "Can't lose now.",
+    "The other side only has balloons."
+   ],
+   "items": {
+    "banner": "campaign banner",
+    "poster": "campaign poster",
+    "stickers": "campaign stickers",
+    "quick_copies": "campaign flyer",
+    "tshirt": "campaign T-shirt",
+    "large_job": "campaign flyer",
+    "business_cards": "business cards",
+    "large_format": "campaign sign"
+   },
+   "again": [
+    "I won! I'm {office}. There's so much email.",
+    "I lost to a {petkind}. It ran a good campaign.",
+    "They're counting the votes again. Both of them."
+   ]
+  },
+  {
+   "id": "treasure",
+   "why": [
+    "It's a treasure hunt for {who}. I buried {treasure}.",
+    "I hid {treasure} and drew a map. I need it to look old. Just print it, I'll do the tea.",
+    "The kids are doing a treasure hunt {when}. The prize is {treasure}."
+   ],
+   "ask": [
+    [
+     "Where's it buried?",
+     "I can't tell you. I also can't remember."
+    ],
+    [
+     "Is it hard to find?",
+     "{who} walked past it twice today."
+    ],
+    [
+     "Any traps?",
+     "One goose. That wasn't me."
+    ]
+   ],
+   "joke": [
+    "X marks the staple.",
+    "I'm going to need a shovel.",
+    "So it's under the couch."
+   ],
+   "bye": [
+    "You saw nothing.",
+    "Let the hunt begin.",
+    "If you find it first, call me."
+   ],
+   "items": {
+    "quick_copies": "treasure map",
+    "large_job": "clue sheet",
+    "large_format": "treasure map",
+    "poster": "treasure map",
+    "booklets": "clue book"
+   },
+   "again": [
+    "They found the treasure in four minutes. FOUR.",
+    "Nobody found the treasure. Now I can't either.",
+    "Somebody dug up the wrong yard. My neighbor's very quiet about it."
+   ]
+  },
+  {
+   "id": "new_title",
+   "why": [
+    "I got promoted! I need cards that say so.",
+    "I'm a {odd_job} now. I need something to hand people.",
+    "I do weekends as a {odd_job}. People keep writing my number on napkins.",
+    "{who} says a real {odd_job} has cards."
+   ],
+   "ask": [
+    [
+     "How'd you get into that?",
+     "{who} dared me. Then someone paid me."
+    ],
+    [
+     "What's the job like?",
+     "Mostly driving. Then ten minutes of glory."
+    ],
+    [
+     "Busy?",
+     "Booked until {when}. That's one booking."
+    ]
+   ],
+   "joke": [
+    "I might need a {odd_job}. You never know.",
+    "Fancy. Should I stand up straighter?",
+    "I'll take the first one."
+   ],
+   "bye": [
+    "Here, take one. You're my first.",
+    "I look employed!",
+    "No more napkins."
+   ],
+   "items": {
+    "business_cards": "business cards"
+   },
+   "again": [
+    "I gave out all my cards. One person called. It was {who}.",
+    "The cards work! I'm booked twice.",
+    "Somebody else is a {odd_job} now too. With worse cards."
+   ]
+  },
+  {
+   "id": "typo_cards",
+   "why": [
+    "I got cards somewhere else first. {typo}",
+    "I need new cards. {typo}",
+    "These are my old ones. {typo} I handed out fifty."
+   ],
+   "ask": [
+    [
+     "Nobody noticed?",
+     "{who} noticed. {who} framed one."
+    ],
+    [
+     "What did you do with the old ones?",
+     "Bookmarks. I have so many bookmarks."
+    ]
+   ],
+   "joke": [
+    "It has a certain charm.",
+    "I'll spell it with you. Slowly.",
+    "I'd call that pizza place."
+   ],
+   "bye": [
+    "Spelled right. Look at that.",
+    "I checked it three times. It's right.",
+    "Fresh start."
+   ],
+   "items": {
+    "business_cards": "business cards"
+   },
+   "again": [
+    "The new cards are perfect. So now the phone number changed.",
+    "People miss the old cards. They were funnier."
+   ]
+  },
+  {
+   "id": "client",
+   "why": [
+    "Hi, I'm with {bizname}. It's a big run for a client, and I'm a little scared of them.",
+    "I'm from {bizname}. We have a trade show {when} and nothing to hand out.",
+    "{bizname} sent me. We changed the logo, so everything has to be redone.",
+    "I have a big one for you. {bizname}. {who} said you could handle it."
+   ],
+   "ask": [
+    [
+     "Who's the client?",
+     "I can't say. It rhymes with \"{bizwhat}\"."
+    ],
+    [
+     "What happened to the old ones?",
+     "{typo}"
+    ],
+    [
+     "Big meeting?",
+     "The biggest. There'll be sandwiches."
+    ]
+   ],
+   "joke": [
+    "No pressure, then.",
+    "Do the sandwiches need brochures?",
+    "I'll wear my good apron."
+   ],
+   "bye": [
+    "You just saved my job.",
+    "The client's going to love it.",
+    "I'm telling everyone at {bizname}."
+   ],
+   "items": {
+    "business": "brochure"
+   },
+   "again": [
+    "The client loved it. They clapped. It was strange.",
+    "We got the contract! There were sandwiches."
+   ]
+  },
+  {
+   "id": "ship_gift",
+   "why": [
+    "It's a present for {who}, {far}. It's {thing}.",
+    "{who} has a birthday {when}, so I'm sending {thing}.",
+    "I'm mailing {thing} to {who}. They'll know what it means."
+   ],
+   "ask": [
+    [
+     "Will they like it?",
+     "They'll say they do. That's what family's for."
+    ],
+    [
+     "Did you wrap it?",
+     "I used a whole roll. It's mostly tape."
+    ]
+   ],
+   "joke": [
+    "Does it bite?",
+    "I can write \"act surprised\" on the box.",
+    "I'd like one too, if they're going."
+   ],
+   "bye": [
+    "Safe travels, little box.",
+    "They're going to be so confused.",
+    "Fly, box. Fly."
+   ],
+   "items": {
+    "ship": ""
+   },
+   "again": [
+    "{who} got the box! They called. They had questions.",
+    "{who} sent something back. It was {thing2}. So that's how it is."
+   ],
+   "thing": "{thing}"
+  },
+  {
+   "id": "ship_sold",
+   "why": [
+    "I sold {thing} online. To a stranger. For money!",
+    "Somebody {far} bought {thing} from me. I've got nine more.",
+    "It's {thing}. They paid extra for the scratches."
+   ],
+   "ask": [
+    [
+     "Who's buying that?",
+     "Someone {far} with a lot of exclamation marks."
+    ],
+    [
+     "Is it hard to let go?",
+     "I said goodbye in the car."
+    ]
+   ],
+   "joke": [
+    "What else have you got?",
+    "I'll be careful with it. I'm not careful with much.",
+    "So there IS a market for that."
+   ],
+   "bye": [
+    "Five stars, here I come.",
+    "One less in the garage.",
+    "Goodbye, old friend."
+   ],
+   "items": {
+    "ship": ""
+   },
+   "again": [
+    "I got a review for {thing}! \"It arrived.\" Beautiful.",
+    "The person who bought {thing} wants two more. I'm a business now."
+   ],
+   "thing": "{thing}"
+  },
+  {
+   "id": "ship_return",
+   "why": [
+    "{who} left {thing} at my house. In spring.",
+    "I borrowed {thing} from {who} years ago. It's time.",
+    "I have to send back {thing}. I've been avoiding it."
+   ],
+   "ask": [
+    [
+     "Will they be mad?",
+     "They forgot they owned it. I could've kept it."
+    ],
+    [
+     "Why now?",
+     "It's been looking at me."
+    ]
+   ],
+   "joke": [
+    "You could just keep it.",
+    "I'll add a sorry sticker.",
+    "Statute of limitations on that?"
+   ],
+   "bye": [
+    "My conscience is so clean.",
+    "And that's the end of that.",
+    "Don't tell them how long I had it."
+   ],
+   "items": {
+    "ship": ""
+   },
+   "again": [
+    "{who} got it back and mailed me a thank-you. So now I feel worse.",
+    "{who} says it wasn't even theirs."
+   ],
+   "thing": "{thing}"
+  },
+  {
+   "id": "ship_care",
+   "why": [
+    "{who} moved {far} and misses home. I packed {thing} and a lot of snacks.",
+    "It's a care package. {thing}, socks, and a note.",
+    "{who} is stuck {far} with bad food. This will help."
+   ],
+   "ask": [
+    [
+     "What does the note say?",
+     "\"Call your mother.\" That's the whole note."
+    ],
+    [
+     "Any good snacks?",
+     "There were. It's a long drive."
+    ]
+   ],
+   "joke": [
+    "Room for me in there?",
+    "I smell cookies. Just saying.",
+    "You're a good person. Suspiciously good."
+   ],
+   "bye": [
+    "They're going to be so happy.",
+    "Hurry, little box. The cookies are fresh.",
+    "I already miss them again."
+   ],
+   "items": {
+    "ship": ""
+   },
+   "again": [
+    "{who} got the care package and ate it all in the hallway.",
+    "{who} says send more. Not \"thank you\". \"More.\""
+   ],
+   "thing": "{thing}"
+  },
+  {
+   "id": "ship_mystery",
+   "why": [
+    "Don't ask what's in it.",
+    "It's just a box. It's a normal box. Why?",
+    "I'm not sure what this is, but it isn't mine and it's {who}'s problem now."
+   ],
+   "ask": [
+    [
+     "Is it heavy?",
+     "Emotionally, yes."
+    ],
+    [
+     "Is it fragile?",
+     "Only its feelings."
+    ],
+    [
+     "Should I ask?",
+     "It's {thing}. Everyone always asks."
+    ]
+   ],
+   "joke": [
+    "It winked at me.",
+    "I heard nothing. I saw nothing.",
+    "If it hums, that's extra."
+   ],
+   "bye": [
+    "We never spoke.",
+    "It's out of my hands.",
+    "You did great. Don't open it."
+   ],
+   "items": {
+    "ship": ""
+   },
+   "again": [
+    "The box got there. That's all I'll say.",
+    "Remember the box? It came back. Different box, though."
+   ],
+   "thing": "a box nobody would talk about"
+  },
+  {
+   "id": "drop_wrong",
+   "why": [
+    "I'm sending this back. {flaw}",
+    "It's {thing}. {flaw}",
+    "Just dropping this off. I ordered {thing} at two in the morning."
+   ],
+   "ask": [
+    [
+     "What's wrong with it?",
+     "{flaw}"
+    ],
+    [
+     "Getting another one?",
+     "I already did. Same problem."
+    ]
+   ],
+   "joke": [
+    "I'd have kept it.",
+    "Two in the morning buys the best stuff.",
+    "It looks sad to go."
+   ],
+   "bye": [
+    "Good riddance.",
+    "I never saw that thing.",
+    "Free at last."
+   ],
+   "items": {
+    "dropoff": ""
+   },
+   "thing": "{thing}"
+  },
+  {
+   "id": "drop_ready",
+   "why": [
+    "It's got a label and everything. I just need to leave it.",
+    "Drop-off. {who} said to get a receipt, so I'm getting a receipt.",
+    "This goes out today, right? {who} is asking. {who} is always asking.",
+    "It's all taped up. Maybe too taped up."
+   ],
+   "ask": [
+    [
+     "Who's it for?",
+     "{who}, {far}. It's {thing}."
+    ],
+    [
+     "Did you use the whole roll?",
+     "Two rolls. I don't trust the first one."
+    ]
+   ],
+   "joke": [
+    "That's a lot of tape.",
+    "Dropped off. Not literally, I hope.",
+    "I'll guard it with a stapler."
+   ],
+   "bye": [
+    "Easy. I like easy.",
+    "Well, that was nice.",
+    "Bye, box."
+   ],
+   "items": {
+    "dropoff": ""
+   },
+   "thing": "{thing}"
+  },
+  {
+   "id": "pick_expected",
+   "why": [
+    "I got a text about a package. It should be {thing}.",
+    "{thing} came! I've been tracking it like a storm.",
+    "I've got a package here. {who} sent {thing}. I hope it's {thing}.",
+    "The app says it's here. The app said that yesterday too."
+   ],
+   "ask": [
+    [
+     "What'd you order?",
+     "{thing}. Don't tell {who}."
+    ],
+    [
+     "Been waiting long?",
+     "I've refreshed the page four hundred times."
+    ]
+   ],
+   "joke": [
+    "We've all been taking turns shaking it.",
+    "It's been very well behaved.",
+    "It asked about you."
+   ],
+   "bye": [
+    "Finally!",
+    "I'm opening it in the car.",
+    "Oh, it's bigger than I thought."
+   ],
+   "items": {
+    "package_pickup": ""
+   },
+   "thing": "{thing}"
+  },
+  {
+   "id": "pick_surprise",
+   "why": [
+    "I got a text about a package. I didn't order anything.",
+    "There's a package for me, and I have no idea what it is.",
+    "{who} said \"something's coming\". Nothing else. Just that."
+   ],
+   "ask": [
+    [
+     "Any guesses?",
+     "{who} once mailed me {thing}. So, that."
+    ],
+    [
+     "Good surprise or bad surprise?",
+     "With {who}? There's no telling."
+    ]
+   ],
+   "joke": [
+    "It's ticking. Kidding.",
+    "It might be a goose.",
+    "I'd open it outside."
+   ],
+   "bye": [
+    "Wish me luck.",
+    "It's light. That's worse.",
+    "If I scream, it's a good scream."
+   ],
+   "items": {
+    "package_pickup": ""
+   },
+   "thing": "{thing}"
+  },
+  {
+   "id": "passport_trip",
+   "why": [
+    "I need passport photos. It's for {trip}.",
+    "Passport photos, please. I leave {when}. It's {trip}.",
+    "I'm finally going somewhere. {trip}. So I need my picture taken."
+   ],
+   "ask": [
+    [
+     "Packed yet?",
+     "{thing}, and no socks. I'll sort it out."
+    ],
+    [
+     "Going alone?",
+     "With {who}. So no. So, sort of."
+    ],
+    [
+     "Excited?",
+     "I've told everyone twice."
+    ]
+   ],
+   "joke": [
+    "Take me with you.",
+    "Bring me back a rock.",
+    "Think of something boring. Perfect."
+   ],
+   "bye": [
+    "I look like I'm wanted somewhere.",
+    "Passport, here I come.",
+    "That's actually not bad. That's my face."
+   ],
+   "items": {
+    "passport_photos": ""
+   },
+   "again": [
+    "I'm back from my trip! {mishap}",
+    "They looked at my passport photo and then at me for a long time. But they let me in."
+   ]
+  },
+  {
+   "id": "passport_redo",
+   "why": [
+    "My passport ran out, and in the old photo I had a mustache.",
+    "I need new passport photos. In the old ones I look like I'm being told bad news.",
+    "They sent my passport photo back. They said I was \"too happy\"."
+   ],
+   "ask": [
+    [
+     "Can I see the old one?",
+     "No. {who} can't even look at it."
+    ],
+    [
+     "What happened last time?",
+     "I sneezed. They used it anyway."
+    ]
+   ],
+   "joke": [
+    "Say \"cheese\". No, don't.",
+    "You have one of the better faces today.",
+    "The mustache was a choice."
+   ],
+   "bye": [
+    "Better. So much better.",
+    "I look awake!",
+    "Ten years with this one. I can live with that."
+   ],
+   "items": {
+    "passport_photos": ""
+   },
+   "again": [
+    "They took the new photo! No notes!",
+    "They sent it back again. Kidding. It's perfect."
+   ]
+  },
+  {
+   "id": "shred_papers",
+   "why": [
+    "It's {papers}. I've been moving the same box for years.",
+    "I cleaned out {who}'s attic. It's all {papers}.",
+    "Can you shred these? {papers}. I read you're not supposed to just throw them out.",
+    "{who} says I'm keeping too many {papers}. {who} is right."
+   ],
+   "ask": [
+    [
+     "Anything good in there?",
+     "A coupon from before I was born. I kept that."
+    ],
+    [
+     "How long did you have these?",
+     "The box has moved house more than I have."
+    ]
+   ],
+   "joke": [
+    "The shredder hasn't had lunch yet.",
+    "I love this part.",
+    "Confetti's on the house."
+   ],
+   "bye": [
+    "I feel ten pounds lighter.",
+    "That's a whole closet back.",
+    "That was weirdly fun."
+   ],
+   "items": {
+    "shredding": ""
+   },
+   "again": [
+    "Remember the {papers}? I needed one of them. Of course I did.",
+    "I cleaned out the garage too. I can't stop now."
+   ]
+  },
+  {
+   "id": "shred_secret",
+   "why": [
+    "It's {embarrassing}. Nobody can ever see it.",
+    "I found {embarrassing}. It has to go. Today.",
+    "Please shred this. It's {embarrassing}. Don't look down."
+   ],
+   "ask": [
+    [
+     "Is it that bad?",
+     "{who} read one page and had to go for a walk."
+    ],
+    [
+     "Not even one for the scrapbook?",
+     "There IS a scrapbook. That's in here too."
+    ]
+   ],
+   "joke": [
+    "I saw one line. It was kind of good.",
+    "My lips are sealed. And stapled.",
+    "The shredder doesn't judge."
+   ],
+   "bye": [
+    "It never happened.",
+    "I'm a new person.",
+    "Thank you for your silence."
+   ],
+   "items": {
+    "shredding": ""
+   },
+   "again": [
+    "I started writing again. It's better now. I'll probably be back to shred it.",
+    "{who} had copies. {who} had COPIES."
+   ]
+  },
+  {
+   "id": "copier",
+   "why": [
+    "This machine isn't doing anything. I pressed {button}.",
+    "It says \"load tray two\". Where's tray one? I've never met tray one.",
+    "I pressed {button}, and now it's humming.",
+    "It only copied my thumb. Twice. It's a good thumb.",
+    "It wants a paper size. I said \"normal\". It didn't like that.",
+    "I put it in face up. Or face down. There's only one other way, and I tried that.",
+    "It printed something, but it's not mine. It's about {subject}.",
+    "It's blinking at me. I blinked back."
+   ],
+   "ask": [
+    [
+     "Did you press {button}?",
+     "That was the first thing I did. And the last."
+    ],
+    [
+     "Have you used one before?",
+     "{who} usually does it. {who} is in the car."
+    ]
+   ],
+   "joke": [
+    "It does that when it's happy.",
+    "Have you tried complimenting it?",
+    "That's a very good thumb."
+   ],
+   "bye": [
+    "Oh. That button.",
+    "It works for you! It hates me.",
+    "I loosened it."
+   ],
+   "items": {
+    "self_serve_help": ""
+   }
+  },
+  {
+   "id": "ship_fragile",
+   "why": [
+    "It's {thing}, and it can't break. {who} would never let it go.",
+    "I'm sending {thing} {far}. I used every pillow I own.",
+    "It's {thing}. Fragile. I wrote it on all six sides."
+   ],
+   "ask": [
+    [
+     "What if it breaks?",
+     "Then it was always in two pieces. That's what I'll say."
+    ],
+    [
+     "How well is it packed?",
+     "If I fell in there, I'd be fine."
+    ]
+   ],
+   "joke": [
+    "I'll carry it like a baby.",
+    "Fragile. Got it. Like my back.",
+    "I'll whisper around it."
+   ],
+   "bye": [
+    "Gently, now.",
+    "I can breathe again.",
+    "Don't let anyone stack a piano on it."
+   ],
+   "items": {
+    "ship": ""
+   },
+   "again": [
+    "{who} says it got there in one piece! One!",
+    "It broke, but {who} glued it, and now it's art."
+   ],
+   "thing": "{thing}"
+  },
+  {
+   "id": "ship_prize",
+   "why": [
+    "I ran a raffle, and somebody {far} won {thing}.",
+    "{who} won {thing} in my contest. Now I have to actually send it.",
+    "It's first prize. It's {thing}. Second prize was two of them."
+   ],
+   "ask": [
+    [
+     "How many people entered?",
+     "Two. It was tense."
+    ],
+    [
+     "What was the contest?",
+     "Guess how many buttons are in the jar. It was forty."
+    ]
+   ],
+   "joke": [
+    "I never win anything.",
+    "Is there still time to enter?",
+    "And they WANTED that?"
+   ],
+   "bye": [
+    "May they enjoy it.",
+    "Next year I'm giving away soup.",
+    "A deal's a deal."
+   ],
+   "items": {
+    "ship": ""
+   },
+   "again": [
+    "The winner wrote back! They want to know where the rest of it is.",
+    "I'm doing another raffle. Nobody's entered. {who} says it's the prize."
+   ],
+   "thing": "{thing}"
+  },
+  {
+   "id": "ship_trade",
+   "why": [
+    "I'm trading {thing} for {thing2}. With a stranger, {far}.",
+    "I met someone online who collects these. It's {thing}. I'm not the only one!",
+    "We swap things by mail, me and {friend}. This month it's {thing}."
+   ],
+   "ask": [
+    [
+     "What are you getting back?",
+     "{thing2}. I think I'm winning."
+    ],
+    [
+     "Do you trust them?",
+     "They sent a photo of their dog. So, yes."
+    ]
+   ],
+   "joke": [
+    "Would you trade for a stapler?",
+    "That's how it starts.",
+    "I'd have asked for two."
+   ],
+   "bye": [
+    "Your move, {friend}.",
+    "Good trade. I think.",
+    "Now I wait by the door."
+   ],
+   "items": {
+    "ship": ""
+   },
+   "again": [
+    "The trade went through! I got {thing2}. It's magnificent.",
+    "They sent the same thing back. We're in a standoff."
+   ],
+   "thing": "{thing}"
+  },
+  {
+   "id": "drop_twin",
+   "why": [
+    "They sent me two by mistake. {thing}, twice. I'm sending one back, because I'm honest.",
+    "I ordered {thing}. Then I forgot and ordered {thing}. This is the second one."
+   ],
+   "ask": [
+    [
+     "Tempted to keep both?",
+     "I had them both out on the table. It looked like a shop."
+    ],
+    [
+     "Which one are you keeping?",
+     "The one that looked at me first."
+    ]
+   ],
+   "joke": [
+    "Two is a collection.",
+    "Honest AND on time.",
+    "I'd have named them."
+   ],
+   "bye": [
+    "That's my good deed.",
+    "One's plenty.",
+    "Bye, twin."
+   ],
+   "items": {
+    "dropoff": ""
+   },
+   "thing": "{thing}"
+  },
+  {
+   "id": "drop_gift_back",
+   "why": [
+    "It was a gift from {who}. It's {thing}. I can't.",
+    "{who} got me {thing} again. I'm sending it back, and nobody's going to talk about it.",
+    "I'm returning a present. If {who} comes in, you never saw me."
+   ],
+   "ask": [
+    [
+     "What will you tell them?",
+     "That I love it, and that it's in storage. Forever."
+    ],
+    [
+     "What did you want instead?",
+     "Socks. I said socks. I said it many times."
+    ]
+   ],
+   "joke": [
+    "I'll take it to my grave.",
+    "It might suit the shop, actually.",
+    "Did you at least try it on?"
+   ],
+   "bye": [
+    "We never spoke.",
+    "The closet can breathe again.",
+    "I feel bad. I feel great."
+   ],
+   "items": {
+    "dropoff": ""
+   },
+   "thing": "{thing}"
+  },
+  {
+   "id": "drop_neighbor",
+   "why": [
+    "This isn't even mine. {who} asked me to drop it off.",
+    "I'm doing {who} a favor. I don't know what it is, and I've decided not to ask.",
+    "It came to my house by mistake, so it goes back. I shook it. Sounds like {guess}."
+   ],
+   "ask": [
+    [
+     "Do they owe you one now?",
+     "They owe me nine. I keep a list."
+    ],
+    [
+     "What do you think it is?",
+     "{guess}. Or parts of {guess}."
+    ]
+   ],
+   "joke": [
+    "You're a good neighbor. Or a nosy one.",
+    "I'll add it to my list of favors.",
+    "Shake it again, I missed it."
+   ],
+   "bye": [
+    "That's one favor done.",
+    "Tell nobody I shook it.",
+    "Out of my hands. Literally."
+   ],
+   "items": {
+    "dropoff": ""
+   },
+   "thing": "somebody else's box"
+  },
+  {
+   "id": "drop_rental",
+   "why": [
+    "It's a costume rental. It's due back today. It was {event} season.",
+    "I rented {thing} for the {event}. It has to go back before anyone sees the stain.",
+    "I'm sending back what I rented. {mishap}"
+   ],
+   "ask": [
+    [
+     "Did you wear it?",
+     "Two days longer than I should've."
+    ],
+    [
+     "How was the {event}?",
+     "{mishap}"
+    ]
+   ],
+   "joke": [
+    "Don't tell me about the stain.",
+    "Did you win?",
+    "You could've kept the hat."
+   ],
+   "bye": [
+    "I'll miss it.",
+    "Back to normal clothes.",
+    "Not my stain anymore."
+   ],
+   "items": {
+    "dropoff": ""
+   },
+   "thing": "a rented costume"
+  },
+  {
+   "id": "drop_repair",
+   "why": [
+    "It's going back to be fixed. It's {thing}. {flaw}",
+    "I tried to fix {thing} myself. Now it goes to somebody who can.",
+    "It's under warranty for one more day. ONE. So I ran."
+   ],
+   "ask": [
+    [
+     "What did you do to it?",
+     "I watched half a video."
+    ],
+    [
+     "Can they fix it?",
+     "They laughed on the phone, but kindly."
+    ]
+   ],
+   "joke": [
+    "Did you try turning it off?",
+    "There's always a screw left over.",
+    "I'd have used tape."
+   ],
+   "bye": [
+    "Get well soon.",
+    "Next time I'll watch the whole video.",
+    "It's somebody else's puzzle now."
+   ],
+   "items": {
+    "dropoff": ""
+   },
+   "thing": "{thing}"
+  },
+  {
+   "id": "pick_missed",
+   "why": [
+    "They left a note on my door. It says you have my package. I was home. I was RIGHT there.",
+    "I missed the delivery by a minute. I ran after the truck. In socks.",
+    "The driver wrote \"nobody home\". I waved at them."
+   ],
+   "ask": [
+    [
+     "Did you run after the truck?",
+     "For three blocks. I almost had it."
+    ],
+    [
+     "Were you really home?",
+     "I was in the bath. That counts as home."
+    ]
+   ],
+   "joke": [
+    "We heard about the socks.",
+    "The truck fears you now.",
+    "I'd have waved back."
+   ],
+   "bye": [
+    "Got you at last.",
+    "Next time I'm waiting on the porch.",
+    "Worth the run."
+   ],
+   "items": {
+    "package_pickup": ""
+   },
+   "thing": "{thing}"
+  },
+  {
+   "id": "pick_other",
+   "why": [
+    "I'm picking it up for {who}. They're \"busy\". They're on the couch.",
+    "It's not for me. It's {who}'s. I just drive.",
+    "{who} sent me. I get paid in sandwiches."
+   ],
+   "ask": [
+    [
+     "What are they getting?",
+     "{thing}. Again."
+    ],
+    [
+     "What kind of sandwich?",
+     "Cheese. I should ask for more."
+    ]
+   ],
+   "joke": [
+    "You're a very good assistant.",
+    "Tell the couch we said hi.",
+    "Hold out for soup."
+   ],
+   "bye": [
+    "One sandwich, coming up.",
+    "I'm asking for a raise.",
+    "{who} better say thanks."
+   ],
+   "items": {
+    "package_pickup": ""
+   },
+   "thing": "{thing}"
+  },
+  {
+   "id": "pick_hobby",
+   "why": [
+    "It's supplies. I took up {hobby}. {who} thinks it's a phase.",
+    "That'll be my {hobby} kit! I've quit three hobbies this year, but this one's different.",
+    "I need it for {hobby}. I start tonight."
+   ],
+   "ask": [
+    [
+     "How's the {hobby} going?",
+     "I've bought everything. I haven't done any."
+    ],
+    [
+     "What was the last hobby?",
+     "We don't talk about the bees."
+    ]
+   ],
+   "joke": [
+    "I give it a month.",
+    "Do you need an apprentice?",
+    "Everybody starts with the kit."
+   ],
+   "bye": [
+    "This is the one. I can feel it.",
+    "Tonight, I begin.",
+    "Don't tell {who} what it cost."
+   ],
+   "items": {
+    "package_pickup": ""
+   },
+   "thing": "a {hobby} kit"
+  },
+  {
+   "id": "pick_heavy",
+   "why": [
+    "There's a package for me. I should warn you, it might be heavy. It's {thing}. And a rock.",
+    "I brought a wagon, just in case.",
+    "Is it a big box? I came on a bicycle."
+   ],
+   "ask": [
+    [
+     "What did you buy?",
+     "{thing}. It looked smaller in my cart."
+    ],
+    [
+     "How are you getting it home?",
+     "Slowly. With breaks."
+    ]
+   ],
+   "joke": [
+    "Lift with your knees.",
+    "It's moved twice on its own.",
+    "I'll get the door. And the other door."
+   ],
+   "bye": [
+    "Okay. One step at a time.",
+    "It fits! Mostly!",
+    "If you see me on the corner, honk."
+   ],
+   "items": {
+    "package_pickup": ""
+   },
+   "thing": "{thing}"
+  },
+  {
+   "id": "pick_long",
+   "why": [
+    "I ordered this in the spring. I forgot what it is.",
+    "It's finally here? I'd moved on. I bought another one.",
+    "This package has been to more towns than I have."
+   ],
+   "ask": [
+    [
+     "Where's it been?",
+     "It went {far} twice. I got the updates."
+    ],
+    [
+     "Still need it?",
+     "No. But I need to see it."
+    ]
+   ],
+   "joke": [
+    "It has so many stories.",
+    "It's older than the shop.",
+    "We were going to throw it a party."
+   ],
+   "bye": [
+    "We meet at last.",
+    "Hello, stranger.",
+    "Oh! Oh, I remember now."
+   ],
+   "items": {
+    "package_pickup": ""
+   },
+   "thing": "{thing}"
+  },
+  {
+   "id": "passport_kid",
+   "why": [
+    "It's for my first passport. I'm a bit old for a first passport.",
+    "I've never had a passport. {who} has two. {who} brings it up.",
+    "First passport. I've been practicing my face at home."
+   ],
+   "ask": [
+    [
+     "Can I see the face?",
+     "That was it. That was the face."
+    ],
+    [
+     "Where to first?",
+     "Nowhere. I just want to be able to leave."
+    ]
+   ],
+   "joke": [
+    "That's a strong face.",
+    "Don't practice too much. It'll stick.",
+    "Now you're international."
+   ],
+   "bye": [
+    "I'm a person of the world!",
+    "Look out, everybody.",
+    "My face did it."
+   ],
+   "items": {
+    "passport_photos": ""
+   },
+   "again": [
+    "The passport came! I keep it on the fridge.",
+    "I used it! I went over the border, had a sandwich, and came back."
+   ]
+  },
+  {
+   "id": "passport_lost",
+   "why": [
+    "I lost my passport. It's in the house. The house won't say where.",
+    "{petname} ate my passport. {petname} is my {petkind}. So: new photo.",
+    "My passport went through the wash. I'm just a smudge now."
+   ],
+   "ask": [
+    [
+     "Where did you last have it?",
+     "In a very safe place. That's the problem."
+    ],
+    [
+     "Did you look in the couch?",
+     "I found {thing} in the couch. No passport."
+    ]
+   ],
+   "joke": [
+    "It's in the other coat.",
+    "You make a handsome smudge.",
+    "It'll turn up the second we're done."
+   ],
+   "bye": [
+    "Now to lose this one too.",
+    "I'm stapling it to my leg.",
+    "Much sharper than the smudge."
+   ],
+   "items": {
+    "passport_photos": ""
+   },
+   "again": [
+    "I found the old passport. It was in the freezer.",
+    "New passport's safe. I told four people where it is, in case I forget."
+   ]
+  },
+  {
+   "id": "passport_group",
+   "why": [
+    "The whole {clubname} is going abroad. I'm the first one to get my photo.",
+    "{bandname} are touring. Overseas! Well, one show.",
+    "Our {sport} team got invited to a tournament overseas. By mistake, I think."
+   ],
+   "ask": [
+    [
+     "Who else is going?",
+     "{who}. And {petname}, if they let {petkind}s on planes."
+    ],
+    [
+     "How did that happen?",
+     "Somebody filled in a form as a joke. The form won."
+    ]
+   ],
+   "joke": [
+    "Will you sign my wall?",
+    "Bring back a trophy. Or a spoon.",
+    "They have no idea what's coming."
+   ],
+   "bye": [
+    "Next stop, the world.",
+    "The others are going to be jealous of this photo.",
+    "Wish us luck. We need it."
+   ],
+   "items": {
+    "passport_photos": ""
+   },
+   "again": [
+    "We came back from overseas! {mishap}",
+    "They invited us again. On purpose, this time."
+   ]
+  },
+  {
+   "id": "passport_other_id",
+   "why": [
+    "It's not for a passport. It's for my {clubname} card. They're very strict.",
+    "I need a photo for my {odd_job} license. Yes, you need a license.",
+    "They want an official photo at work. I've been using a drawing."
+   ],
+   "ask": [
+    [
+     "They check that?",
+     "There's a person at the door. It's {who}. {who} knows me. Still."
+    ],
+    [
+     "What did you use before?",
+     "A photo of {photo}. Nobody noticed for a year."
+    ]
+   ],
+   "joke": [
+    "Look like someone who pays their dues.",
+    "I liked the drawing.",
+    "Very official. Chin up."
+   ],
+   "bye": [
+    "That's an official face.",
+    "{who} will have to let me in now.",
+    "I look licensed."
+   ],
+   "items": {
+    "passport_photos": ""
+   },
+   "again": [
+    "The new ID works! The person at the door still made me show it twice.",
+    "I framed the drawing. It deserved better."
+   ]
+  },
+  {
+   "id": "passport_move",
+   "why": [
+    "I'm moving away. {far}. It needs paperwork, and the paperwork needs my face.",
+    "I got a job overseas! As a {odd_job}!",
+    "{who} moved abroad and says I'd love it. So I'm going to see."
+   ],
+   "ask": [
+    [
+     "Scared?",
+     "I've packed and unpacked four times."
+    ],
+    [
+     "What will you miss?",
+     "The bakery. And you, I suppose. We just met, though."
+    ]
+   ],
+   "joke": [
+    "Do they have print shops there?",
+    "Send a postcard. We'll print it bigger.",
+    "Take a stapler. You never know."
+   ],
+   "bye": [
+    "One step closer.",
+    "This is really happening.",
+    "I'll write. Probably."
+   ],
+   "items": {
+    "passport_photos": ""
+   },
+   "again": [
+    "I was all ready to move, and then I didn't. The bakery got to me.",
+    "I'm back to visit! It's nice there. The paper's a funny size."
+   ]
+  },
+  {
+   "id": "shred_ex",
+   "why": [
+    "It's from my old job. {papers}, mostly. I don't work there anymore, and it feels great.",
+    "I closed {bizname} for good. These are the {papers}.",
+    "I retired! These are forty years of {papers}. Make them disappear."
+   ],
+   "ask": [
+    [
+     "Do you miss it?",
+     "I miss the chair."
+    ],
+    [
+     "Any secrets in there?",
+     "The soup recipe from the break room. I kept a copy."
+    ]
+   ],
+   "joke": [
+    "Do you want to push the button?",
+    "That's forty years in four minutes.",
+    "Do we do a drum roll?"
+   ],
+   "bye": [
+    "Freedom sounds just like that.",
+    "That was better than the retirement party.",
+    "I'm going to go sit down for a year."
+   ],
+   "items": {
+    "shredding": ""
+   },
+   "again": [
+    "Retirement's going well. I've alphabetized the spices.",
+    "My old job called. They need those papers. Oh, well."
+   ]
+  },
+  {
+   "id": "shred_party",
+   "why": [
+    "I need confetti. These are just {papers}. Two birds, one shredder.",
+    "It's for the {event}. We ran out of confetti, and I have a lot of {papers}.",
+    "{who} wants confetti for the {event}. Real confetti costs money."
+   ],
+   "ask": [
+    [
+     "Do you want to keep the bits?",
+     "Yes! Well, some of them. A pocketful."
+    ],
+    [
+     "What's the party for?",
+     "The {event}. It's {when}. {who} is in charge, sadly."
+    ]
+   ],
+   "joke": [
+    "Finally, a fun one.",
+    "I've trained for this.",
+    "Festive tax forms."
+   ],
+   "bye": [
+    "Party time!",
+    "That's the best confetti I've ever seen.",
+    "Somebody's going to read a bit of my phone bill."
+   ],
+   "items": {
+    "shredding": ""
+   },
+   "again": [
+    "The confetti was a hit. {who} found a piece in the soup.",
+    "People put the confetti back together. They know my shoe size now."
+   ]
+  },
+  {
+   "id": "shred_draft",
+   "why": [
+    "It's old drafts of my {genre}. The bad ones. So, all of them.",
+    "These are {invention} plans, version one. Version one can't get out.",
+    "It's the old rules for my board game. If {who} finds these, we have to start over."
+   ],
+   "ask": [
+    [
+     "How many versions were there?",
+     "This is up to nineteen."
+    ],
+    [
+     "Is the new one better?",
+     "It has an ending now. That's a big step."
+    ]
+   ],
+   "joke": [
+    "I'd read the bad ones.",
+    "Every genius has a shredder.",
+    "Goodbye, version one."
+   ],
+   "bye": [
+    "Only the good one's left.",
+    "On to version twenty.",
+    "It's better this way. For everybody."
+   ],
+   "items": {
+    "shredding": ""
+   },
+   "again": [
+    "I'm on version twenty-six. It's getting shorter.",
+    "I rewrote it from memory. It was exactly the same."
+   ]
+  },
+  {
+   "id": "shred_nosy",
+   "why": [
+    "My neighbor reads my mail. So now it's going to be very small mail.",
+    "{who} goes through my trash. I'm making it a challenge.",
+    "Somebody's been reading my {papers}. Let them read this."
+   ],
+   "ask": [
+    [
+     "How do you know?",
+     "They asked how my knee was. I never told them about the knee."
+    ],
+    [
+     "Have you caught them?",
+     "I found a {petkind} in the bin. So maybe it was never them."
+    ]
+   ],
+   "joke": [
+    "Extra small. Coming up.",
+    "How IS your knee?",
+    "We could leave one word in one piece."
+   ],
+   "bye": [
+    "Read THAT.",
+    "My knee's fine, by the way.",
+    "A puzzle for them. Four thousand pieces."
+   ],
+   "items": {
+    "shredding": ""
+   },
+   "again": [
+    "They taped it back together. I'm almost impressed.",
+    "My neighbor got a shredder too. Now we're both very private."
+   ]
+  },
+  {
+   "id": "shred_wrong",
+   "why": [
+    "They printed my name wrong on all of these. Six hundred of them.",
+    "It's flyers for the {event}. The old date. Nobody can see the old date.",
+    "{who} ordered these with a typo. {typo} Destroy them."
+   ],
+   "ask": [
+    [
+     "Whose fault was it?",
+     "{who}'s. {who} says it's mine. It's {who}'s."
+    ],
+    [
+     "How many got out?",
+     "Eleven. We're looking for them."
+    ]
+   ],
+   "joke": [
+    "We can shred the evidence.",
+    "I kind of like the typo.",
+    "Nobody will ever know. Except me."
+   ],
+   "bye": [
+    "It never happened.",
+    "Now we just need the other eleven.",
+    "Clean slate."
+   ],
+   "items": {
+    "shredding": ""
+   },
+   "again": [
+    "We found ten of the eleven. The last one's on {who}'s fridge.",
+    "The new ones had a different typo. I'm tired."
+   ]
+  },
+  {
+   "id": "copier_words",
+   "why": [
+    "The copier says {screen}. What does it want from me?",
+    "I got {screen} on the little screen. I tried saying it out loud.",
+    "It was going so well, and then it said {screen}."
+   ],
+   "ask": [
+    [
+     "What did you do right before?",
+     "I pressed {button}. In my defense, it was lit up."
+    ],
+    [
+     "Did you write it down?",
+     "I drew a picture. It's not a good picture."
+    ]
+   ],
+   "joke": [
+    "It says that to everybody.",
+    "That's copier for \"hello\".",
+    "I'd ignore it, but I work here."
+   ],
+   "bye": [
+    "It stopped saying it!",
+    "You speak copier. Amazing.",
+    "I'm going to tell people about you."
+   ],
+   "items": {
+    "self_serve_help": ""
+   }
+  },
+  {
+   "id": "copier_many",
+   "why": [
+    "I wanted two copies. It's on forty. Please make it stop.",
+    "It won't stop. I said ten. It's made its own decision.",
+    "I think I pressed the two twice. And then the zero."
+   ],
+   "ask": [
+    [
+     "How many did you want?",
+     "Two! I have two friends!"
+    ],
+    [
+     "Did you press stop?",
+     "There's a STOP?"
+    ]
+   ],
+   "joke": [
+    "Now you need more friends.",
+    "It likes you.",
+    "That's a lot of thumbs."
+   ],
+   "bye": [
+    "It stopped. Listen to that. Peace.",
+    "I'll be giving these away for months.",
+    "Free copies! Anybody?"
+   ],
+   "items": {
+    "self_serve_help": ""
+   }
+  },
+  {
+   "id": "copier_jam",
+   "why": [
+    "It ate my page. It just took it. I can see a corner.",
+    "My {genre} is in there! Page six! It's the best page!",
+    "There's paper stuck, and I was told never to pull. So I'm not pulling."
+   ],
+   "ask": [
+    [
+     "Did you pull it?",
+     "A little. It pulled back."
+    ],
+    [
+     "Is it the only copy?",
+     "It's always the only copy, isn't it?"
+    ]
+   ],
+   "joke": [
+    "It must be a good page.",
+    "We'll get it out. We always get it out.",
+    "It was hungry."
+   ],
+   "bye": [
+    "You got it back! It's warm!",
+    "A bit wrinkled. Like me.",
+    "Page six lives!"
+   ],
+   "items": {
+    "self_serve_help": ""
+   }
+  },
+  {
+   "id": "copier_tiny",
+   "why": [
+    "It came out tiny. Look at it. It's a recipe for ants.",
+    "It cut off the top. And the bottom. I have a very good middle.",
+    "It came out sideways. I've been reading it like this."
+   ],
+   "ask": [
+    [
+     "Did you change the size?",
+     "I pressed {button}. Is that the size?"
+    ],
+    [
+     "What was it meant to be?",
+     "A {dish} recipe. Now it's a stamp."
+    ]
+   ],
+   "joke": [
+    "The ants will be thrilled.",
+    "You could squint.",
+    "That's a great middle."
+   ],
+   "bye": [
+    "Look at that! Normal size!",
+    "All four corners! You're a genius.",
+    "I can sit up straight again."
+   ],
+   "items": {
+    "self_serve_help": ""
+   }
+  },
+  {
+   "id": "copier_first",
+   "why": [
+    "I've never used one of these. {who} said it's easy. {who} lies.",
+    "I got as far as opening the lid. Now what?",
+    "Do I put money in it? Do I talk to it?"
+   ],
+   "ask": [
+    [
+     "Want me to show you?",
+     "Yes. Slowly. Pretend I'm from the past."
+    ],
+    [
+     "What do you usually do?",
+     "I ask {who}. {who} moved {far}."
+    ]
+   ],
+   "joke": [
+    "Step one: be brave.",
+    "It can smell fear.",
+    "You already did the hard part."
+   ],
+   "bye": [
+    "I did it! I copied a thing!",
+    "That was easy. {who} was right. Don't tell {who}.",
+    "I'm going to copy everything now."
+   ],
+   "items": {
+    "self_serve_help": ""
+   }
+  },
+  {
+   "id": "biz_conf",
+   "why": [
+    "I'm with {bizname}. We're going to {conf} {when}, and our table's empty.",
+    "It's {conf}, {when}. {bizname} goes every year. We've never won the prize.",
+    "We got a booth at {conf}. The booth next to us has a fountain. We need brochures."
+   ],
+   "ask": [
+    [
+     "What's the prize?",
+     "Best booth. It's a golden stapler."
+    ],
+    [
+     "What does {bizname} do there?",
+     "We hand people things until they stop saying no."
+    ]
+   ],
+   "joke": [
+    "You need a bigger fountain.",
+    "I'd go to that. I would.",
+    "A golden stapler? Now I'm listening."
+   ],
+   "bye": [
+    "Look out, fountain.",
+    "This is our year.",
+    "{bizname} is ready."
+   ],
+   "items": {
+    "business": "brochure"
+   },
+   "again": [
+    "We won best booth! Second best. But the fountain leaked.",
+    "We ran out of brochures by lunch. People took them for the fountain."
+   ]
+  },
+  {
+   "id": "biz_new_boss",
+   "why": [
+    "We have a new boss at {bizname}. The new boss wants everything to be \"fresh\".",
+    "{bizname} got bought. Same people, new brochures.",
+    "My boss saw the old brochure and just said \"no\". So here I am."
+   ],
+   "ask": [
+    [
+     "What was wrong with the old one?",
+     "The photo was from before we had windows."
+    ],
+    [
+     "What's the new boss like?",
+     "It's {who}. So Thanksgiving's going to be odd."
+    ]
+   ],
+   "joke": [
+    "Fresh paper, coming up.",
+    "I'll be sad to see the old one go.",
+    "Is the boss watching right now?"
+   ],
+   "bye": [
+    "That's fresh. That is so fresh.",
+    "I might keep my job.",
+    "The boss can't say no to that."
+   ],
+   "items": {
+    "business": "brochure"
+   },
+   "again": [
+    "The boss loved them. The boss has a boss now, though. So.",
+    "The boss used the word \"crisp\". I went home early."
+   ]
+  },
+  {
+   "id": "biz_map",
+   "why": [
+    "I'm with the visitors' center. We need a brochure that makes this town look busy.",
+    "It's for the tourists. We get six a year. We're hoping for eight.",
+    "It's for {bizname} Tours. We walk past {cause} and point."
+   ],
+   "ask": [
+    [
+     "What's in it?",
+     "The clock tower, the pond, and a goose. That's the town."
+    ],
+    [
+     "Do tourists come here?",
+     "One stayed. It was {who}."
+    ]
+   ],
+   "joke": [
+    "Is the print shop on the map?",
+    "Put the goose on the cover.",
+    "I'd visit. I live here, but I'd visit."
+   ],
+   "bye": [
+    "You made us look like a city.",
+    "Eight tourists. I can feel it.",
+    "The goose looks great."
+   ],
+   "items": {
+    "business": "brochure"
+   },
+   "again": [
+    "We had nine tourists! One was lost, but we're counting it.",
+    "A tourist asked for the goose's autograph. We've made it."
+   ]
+  },
+  {
+   "id": "biz_school",
+   "why": [
+    "I run the music school. {bandname} started with us. We don't put that part in.",
+    "It's for evening classes. {hobby}, {hobby2}, and one called \"soup\".",
+    "It's the summer camp brochure. We lost the canoes, so there's a lot to rewrite."
+   ],
+   "ask": [
+    [
+     "What's the most popular class?",
+     "Soup. Every year. We don't even have a stove."
+    ],
+    [
+     "Do people sign up?",
+     "{who} signs up for everything. That's most of it."
+    ]
+   ],
+   "joke": [
+    "Put me down for soup.",
+    "What happened to the canoes?",
+    "I was in a camp once. I escaped."
+   ],
+   "bye": [
+    "The classes are going to be full.",
+    "Even the canoe page looks nice.",
+    "See you in soup."
+   ],
+   "items": {
+    "business": "brochure"
+   },
+   "again": [
+    "Forty people signed up for soup. We had to get a stove.",
+    "We found the canoes! They were at the other camp."
+   ]
+  },
+  {
+   "id": "biz_office",
+   "why": [
+    "I'm running for {office}, and I got serious. This is the serious brochure.",
+    "The fundraiser for {cause} is {when}. We need brochures people won't fold into boats.",
+    "It's for the town. We're asking for money for {cause}, nicely."
+   ],
+   "ask": [
+    [
+     "How much do you need to raise?",
+     "A lot. We've got eleven dollars and a button."
+    ],
+    [
+     "Is it working?",
+     "{who} gave twice. By accident, but we're keeping it."
+    ]
+   ],
+   "joke": [
+    "They'll still make boats.",
+    "I've got a button too.",
+    "You had me at \"nicely\"."
+   ],
+   "bye": [
+    "Nobody's folding THAT.",
+    "People are going to give. I can feel it.",
+    "It's so serious. I love it."
+   ],
+   "items": {
+    "business": "brochure"
+   },
+   "again": [
+    "We raised it! All of it! Mostly buttons, but all of it.",
+    "They made boats. They were good boats."
+   ]
+  }
+ ],
+ "asides": {
+  "waited": [
+   "I've been in that line so long I made a friend.",
+   "I had a whole different haircut when I got in line.",
+   "Finally! No, it's fine. It's fine.",
+   "I read every sign in here. Twice.",
+   "I was about to name that spot on the floor."
+  ],
+  "rain": [
+   "It's really coming down out there.",
+   "Sorry about the puddle. That's me.",
+   "I came in for the roof, but since I'm here.",
+   "My umbrella turned inside out. So did I."
+  ],
+  "fair": [
+   "There's a crowd out there and somebody on stilts.",
+   "I smell like fried dough. It's the fair.",
+   "I won a goldfish outside, so let's be quick."
+  ],
+  "game": [
+   "Big game today. I've already lost my voice.",
+   "If you hear yelling later, that's the game."
+  ],
+  "market": [
+   "I've got a stall outside and nobody watching it.",
+   "The market's packed. Somebody's selling hats for cats."
+  ],
+  "school": [
+   "Every kid in town has a project due, huh?",
+   "The whole school's in here."
+  ],
+  "early": [
+   "You're open! I've been sitting in the car.",
+   "First one in. Do I win something?",
+   "Smells like fresh toner in here. Good morning."
+  ],
+  "late": [
+   "You're still open, right? Good.",
+   "I ran here. Give me a second.",
+   "I'll be fast. I know how closing time feels."
+  ],
+  "busy": [
+   "Busy in here today.",
+   "Is it always like this?",
+   "I thought I'd beat the crowd. I am the crowd.",
+   "You must be good. Look at this line.",
+   "I've never seen this many people want paper."
+  ],
+  "jam": [
+   "Is that machine supposed to make that noise?",
+   "Something back there sounds like it's eating a spoon."
+  ],
+  "coworker": [
+   "{coworker} waved at me, so I came in. Good sign, right?",
+   "{coworker} looks like they know what they're doing.",
+   "{coworker} said \"next\" and I wasn't sure they meant me.",
+   "I almost went to {coworker}, but you looked friendlier."
+  ],
+  "saw": [
+   "Did somebody just walk out with {seen}? Now I want one.",
+   "The person before me had {seen}. This town's something else.",
+   "I couldn't help overhearing about {seen}. Anyway.",
+   "{seen_name} was just in here, right? With {seen}? I have so many questions.",
+   "Is everybody here for {seen} today, or was that just {seen_name}?",
+   "I held the door for somebody with {seen}. They seemed happy.",
+   "{seen_name} from down the street gets {seen} here? Huh."
+  ]
+ },
+ "review": {
+  "good": [
+   "The {items} came out great. {bye}",
+   "Got my {items} here. Told {who} about it. Told everyone about it.",
+   "I came in worried and left with {items}. Good place.",
+   "My {items} look better than I do.",
+   "They did my {items} and didn't laugh once. Respect.",
+   "{who} asked where I got the {items}. I pretended not to hear. It was here.",
+   "Five stars. The {items} smell like toner and victory."
+  ],
+  "ok": [
+   "The {items} are fine. They're {items}. What do you want.",
+   "My {items} got done. It wasn't magic, but it got done.",
+   "{who} said the {items} look okay, and that's high praise from them."
+  ]
+ },
+ "quick": [
+  "Let's get you sorted.",
+  "Got it. What do you need?",
+  "No problem. Let's do it.",
+  "On it.",
+  "Right, let's go."
+ ]
+}

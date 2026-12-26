@@ -23,6 +23,19 @@ static func sheet(look: Dictionary) -> Image:
 	return img
 
 
+static var _drawn := {}
+
+
+## The same, kept: a customer's is drawn the first time you see them.
+static func of(look: Dictionary) -> ImageTexture:
+	var key := look.hash()
+	if not _drawn.has(key):
+		if _drawn.size() > 150:
+			_drawn.clear()
+		_drawn[key] = texture(look)
+	return _drawn[key]
+
+
 static func texture(look: Dictionary) -> ImageTexture:
 	return ImageTexture.create_from_image(sheet(look))
 
@@ -121,9 +134,10 @@ static func _draw_person(img: Image, ox: int, oy: int, dir: int, f: int, look: D
 			_hl(img, ox + 6, y0 + 13, 4, apron_d)
 		elif has_apron:
 			_hl(img, ox + 4, y0 + 13, 8, apron)
-		if dir == 0 and not has_apron:
+		if dir == 0 and not has_apron and look.get("top", "plain") == "plain":
 			_px(img, ox + 7, y0 + 10, shirt_d)
 			_px(img, ox + 8, y0 + 10, shirt_d)
+	_top(img, ox, y0, dir, look, shirt, shirt_d)
 	# head
 	if dir == 2:
 		_rect(img, ox + 5, y0 + 2, 7, 8, skin)
@@ -191,10 +205,69 @@ static func _hair(img: Image, ox: int, y0: int, dir: int, style: int, hair: Colo
 				_rect(img, ox + 7, y0, 2, 8 if dir == 1 else 4, hair)
 		5:  # none
 			return
+		6:  # a bun on top
+			_rect(img, ox + 4, y0 + 1, 8, 3, hair)
+			_rect(img, ox + 6, y0 - 1, 4, 2, hair)
+			if dir == 1:
+				_rect(img, ox + 4, y0 + 1, 8, 6, hair)
+			elif dir == 2:
+				_rect(img, ox + 7, y0 + 1, 5, 5, hair)
+			else:
+				_vl(img, ox + 4, y0 + 3, 3, hair)
+				_vl(img, ox + 11, y0 + 3, 3, hair)
+		7:  # to the chin
+			_rect(img, ox + 4, y0 + 1, 8, 3, hair)
+			if dir == 1:
+				_rect(img, ox + 3, y0 + 2, 10, 7, hair)
+			elif dir == 2:
+				_rect(img, ox + 7, y0 + 1, 6, 8, hair)
+			else:
+				_rect(img, ox + 3, y0 + 2, 2, 7, hair)
+				_rect(img, ox + 11, y0 + 2, 2, 7, hair)
+				_hl(img, ox + 5, y0 + 4, 4, hair)
+		8:  # only the sides
+			if dir == 1:
+				_rect(img, ox + 4, y0 + 5, 8, 3, hair)
+			elif dir == 2:
+				_rect(img, ox + 8, y0 + 4, 4, 3, hair)
+			else:
+				_vl(img, ox + 4, y0 + 4, 3, hair)
+				_vl(img, ox + 11, y0 + 4, 3, hair)
+			return
 	_hl(img, ox + 6, y0 + 1, 3 if style != 4 else 0, hi)
 
 
-## Shades, a cap in the apron's color, or a beard.
+## What kind of top it is (customers only; yours has the apron).
+static func _top(img: Image, ox: int, y0: int, dir: int, look: Dictionary, shirt: Color, shirt_d: Color) -> void:
+	var x := ox + (5 if dir == 2 else 4)
+	var w := 6 if dir == 2 else 8
+	match look.get("top", "plain"):
+		"stripes":
+			for y in [11, 13, 15]:
+				_hl(img, x, y0 + y, w, shirt.lerp(C.white, 0.6))
+		"jacket":  # open, with something light underneath
+			if dir == 0:
+				_rect(img, ox + 7, y0 + 10, 2, 7, C.white)
+				_vl(img, ox + 6, y0 + 10, 7, shirt_d)
+				_vl(img, ox + 9, y0 + 10, 7, shirt_d)
+			_hl(img, x, y0 + 16, w, shirt_d)
+		"dress":  # it goes down over the knees
+			_rect(img, x, y0 + 17, w, 3, shirt)
+			_hl(img, x, y0 + 14, w, shirt_d)
+			_hl(img, x, y0 + 19, w, shirt_d)
+		"overalls":
+			var o: Color = C[look.pants]
+			_rect(img, x, y0 + 14, w, 3, o)
+			if dir == 0:
+				_rect(img, ox + 6, y0 + 12, 4, 3, o)
+			if dir != 2:
+				_vl(img, ox + 5, y0 + 10, 4, o)
+				_vl(img, ox + 10, y0 + 10, 4, o)
+			else:
+				_vl(img, ox + 7, y0 + 10, 4, o)
+
+
+## Shades, a cap in the apron's color, or a beard. Customers have a few more.
 static func _extra(img: Image, ox: int, y0: int, dir: int, look: Dictionary, hair: Color) -> void:
 	match look.get("extra", "none"):
 		"glasses":  # dark ones, with a glint
@@ -208,6 +281,27 @@ static func _extra(img: Image, ox: int, y0: int, dir: int, look: Dictionary, hai
 				_hl(img, ox + 5, y0 + 5, 6, C.ink)
 				_rect(img, ox + 5, y0 + 5, 2, 3, C.ink)
 				_px(img, ox + 5, y0 + 6, C.blue_l)
+		"specs":  # clear ones
+			if dir == 0:
+				for x in [5, 9]:
+					_hl(img, ox + x, y0 + 5, 2, C.grey_d)
+					_hl(img, ox + x, y0 + 7, 2, C.grey_d)
+				_hl(img, ox + 7, y0 + 6, 2, C.grey_d)
+			elif dir == 2:
+				_hl(img, ox + 5, y0 + 5, 3, C.grey_d)
+				_hl(img, ox + 5, y0 + 7, 2, C.grey_d)
+		"hat":  # with a brim all the way round
+			var felt: Color = C[look.pants].lightened(0.15)
+			_rect(img, ox + 5, y0 - 1, 6, 4, felt)
+			_hl(img, ox + 5, y0 + 2, 6, C[look.shirt])
+			_hl(img, ox + 2, y0 + 3, 12, felt.darkened(0.2))
+		"scarf":
+			var wool: Color = C[look.shirt].lerp(C.yellow, 0.65)
+			_rect(img, ox + (5 if dir == 2 else 4), y0 + 10, 7 if dir == 2 else 8, 2, wool)
+			if dir == 0:
+				_rect(img, ox + 9, y0 + 12, 2, 3, wool.darkened(0.15))
+		"headband":
+			_hl(img, ox + 4, y0 + 3, 8, C[look.shirt].lightened(0.2))
 		"cap":
 			var c: Color = C[look.apron if look.apron != "none" else look.shirt]
 			var brim := c.darkened(0.3)

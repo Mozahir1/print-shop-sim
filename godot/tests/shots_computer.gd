@@ -96,7 +96,7 @@ func _run() -> void:
 		if other.state == "talking":
 			other.state = "gone"
 	var no := s.spawn_customer("quick_copies", {"timing": "wait", "spec": {"item": "handout", "copies": 10, "originals": 1, "media": "letter", "color": "bw", "duplex": false, "finishing": "none"}})
-	no.trait = "hands-off"
+	s.be(no, {"manner": "dry", "traits": {"hands_off": 0.95}})
 	s.next_please()
 	s.start_task({"type": "talk"})
 	main.open_panel("counter")

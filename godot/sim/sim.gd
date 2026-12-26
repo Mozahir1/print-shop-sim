@@ -81,6 +81,9 @@ var rng: Dictionary = {}
 var events: Array = []
 var listen := true
 var reviews: Array = []  # today's store reviews: {name, stars, text, day, at, seen}
+var told: Array = []  # what's been said lately (Talk), so nobody says it again too soon
+var faces: Array = []  # people who've been in before and might be back
+var met: Array = []  # who to remember from today
 var said_lately: Array = []  # the last few reviews' words, so they don't repeat
 var perks: Dictionary = {}  # what your equipment and skills do (Game.perks())
 var steps: Dictionary = {}
@@ -123,6 +126,8 @@ func setup(seed_value: int, opts: Dictionary) -> void:
 		if hired.has(d.id):
 			staff.append({"id": d.id, "name": d.name, "level": int(hired[d.id]), "best": d.best, "workflow": null, "set_aside": null, "task": null, "waiting": "", "at": d.best, "done": 0})
 	said_lately = opts.get("said_lately", []).duplicate()
+	told = opts.get("told", []).duplicate()
+	faces = opts.get("faces", []).duplicate(true)
 	steps = Lines.data("workflows").steps
 	for stream in ["director", "paper", "events", "shelf", "business", "smudge"]:
 		rng[stream] = Rng.new(Rng.hash_keys([seed_value, stream]))
@@ -256,15 +261,18 @@ func mc_say(moment: String) -> void:
 	emit("caption", {"text": text})
 
 
-func customer_say(c: Dictionary, moment: String, ctx: Dictionary = {}) -> void:
-	c.said = Lines.say(Lines.pool("customers"), moment, ctx, c.id)
+func customer_say(c: Dictionary, moment: String, ctx: Dictionary = {}, vars: Dictionary = {}) -> void:
+	c.said = Lines.say(Lines.pool("customers"), moment, ctx, c.id, vars)
 	c.said_at = time
 	emit("said", {"customer_id": c.id, "text": c.said})
 
 
 ## What they say back to your answer, and what comes of it. The counter menu shows it: an answer never goes unexplained.
-func reply(c: Dictionary, reaction: String, result: String) -> void:
-	customer_say(c, "reaction", {"reaction": reaction})
+func reply(c: Dictionary, reaction: String, result: String, vars: Dictionary = {}) -> void:
+	if reaction in ["accept_self_serve", "refuse_self_serve"]:
+		voice_say(c, "yes" if reaction == "accept_self_serve" else "no", ["cheap", "handy"] if reaction == "accept_self_serve" else ["hands_off", "lost", "picky"])
+	else:
+		customer_say(c, "reaction", {"reaction": reaction}, vars)
 	emit("reply", {"customer_id": c.id, "name": c.name, "text": c.said, "result": result, "no": reaction in ["refuse_self_serve", "balk_rush", "balk_fee", "too_late"]})
 
 
@@ -321,17 +329,16 @@ func give_up_for(kind: String) -> float:
 
 func new_customer(name: String, kind: String) -> Dictionary:
 	var id := next_id
-	var trait_name: Variant = null
-	if Rng.keyed([day_seed, "trait", id]) < Cfg.TRAITS.chance:
-		trait_name = Rng.weighted(Rng.keyed([day_seed, "trait-kind", id]), Cfg.TRAITS.weights)
+	var nature := Person.someone([day_seed, "nature", id])
 	new_id()
 	return {
-		"id": id, "name": name, "kind": kind, "state": "away", "trait": trait_name, "spec": null, "timing": "wait",
+		"id": id, "name": name, "kind": kind, "state": "away", "nature": nature, "look": Looks.someone([day_seed, "look", id]),
+		"purse": Person.purse([day_seed, id], nature), "spec": null, "timing": "wait",
 		"need_by": null, "refused_ss": false, "going_ss": false, "lingering": false, "could_ss": false,
 		"ss_until": null, "help_at": null, "weight": 0, "service": "ground", "job_id": -1, "package_id": -1,
 		"fetched": -1, "pays": "cash" if Rng.keyed([day_seed, "pays", id]) < Cfg.PAYS_CASH else "card",
 		"arrived_at": time, "line_ticket": 0, "mood": Cfg.MOOD.start, "choices": 0, "ignored": 0,
-		"give_up": give_up_for(kind) * (Cfg.TRAITS.patience[trait_name] if trait_name != null else 1.0),
+		"give_up": give_up_for(kind) * Person.effect(nature, "patience"),
 		"waited": 0.0, "stage": "fine", "answer_by": null, "about": null, "said": null, "said_at": null,
 		"outcome": null, "left_at": null, "late_said": false,
 	}
@@ -347,11 +354,17 @@ func spawn_customer(kind: String, opts: Dictionary = {}) -> Dictionary:
 			kind = "dropoff"
 	var name: String = opts.get("name", p.to if p != null else unique_name(roll_name(r)))
 	var c := new_customer(name, kind)
+	var back := {} if opts.has("name") or p != null else _someone_you_know(c)
+	if not back.is_empty():
+		c.name = back.name
+		c["look"] = back.look
+		be(c, Person.of(back))
 	c.state = "line"
 	c.line_ticket = next_line_no
 	next_line_no += 1
 	if is_print_kind(kind) or kind == "self_serve_help":
 		c.spec = opts.get("spec", roll_spec(r, kind if is_print_kind(kind) else "quick_copies"))
+	_give_story(c, back, opts.has("spec"))
 	if is_print_kind(kind):
 		var t: Dictionary = Cfg.TIMING[kind]
 		var timing_roll := r.next()
@@ -390,6 +403,42 @@ func _shelf_count() -> int:
 		if p.kind == "held" and (p.status == "held" or p.status == "found"):
 			n += 1
 	return n
+
+
+## Makes them this kind of person: how long they'll wait and what they'll pay follow.
+func be(c: Dictionary, nature: Dictionary) -> void:
+	c["nature"] = nature
+	c["purse"] = Person.purse([day_seed, c.id], nature)
+	c.give_up = give_up_for(c.kind) * Person.effect(nature, "patience")
+
+
+## Sometimes it's someone who's been in before (Game.faces), on another errand.
+func _someone_you_know(c: Dictionary) -> Dictionary:
+	if faces.is_empty() or c.kind in ["dropoff", "self_serve_help", "business"] or Rng.keyed([day_seed, "back", c.id]) >= Cfg.TALK.back:
+		return {}
+	var here := {}
+	for x in customers:
+		here[x.name] = true
+	var could := faces.filter(func(f): return day - f.day >= Cfg.TALK.back_after_days and not here.has(f.name))
+	if could.is_empty():
+		return {}
+	var f: Dictionary = could[int(Rng.keyed([day_seed, "who-back", c.id]) * could.size())]
+	faces.erase(f)
+	return f
+
+
+## Why they're here, made up on the spot (Talk). It names what they want printed, too: that's on the notes all day.
+func _give_story(c: Dictionary, back: Dictionary = {}, own_spec := false) -> void:
+	c["story"] = Talk.story([day_seed, "story", c.id], c.kind, Person.of(c), told, back)
+	if not c.story.is_empty() and is_print_kind(c.kind) and not own_spec:
+		c.spec.item = c.story.item
+
+
+## What someone says at a moment (being kept waiting, saying yes, leaving), in their own way.
+func voice_say(c: Dictionary, moment: String, because: Array = []) -> void:
+	c.said = Talk.way([day_seed, moment, c.id], Talk.ways([day_seed, moment, c.id], Person.of(c), moment, because))
+	c.said_at = time
+	emit("said", {"customer_id": c.id, "text": c.said})
 
 
 ## Packages for pickup only come on the truck (and the few already on the shelf on day 1).
@@ -454,6 +503,8 @@ func place_web_order() -> Dictionary:
 	var kind := "quick_copies" if r.next() < 0.5 else "large_job"
 	var c := new_customer(unique_name(roll_name(r)), "order_pickup")
 	c.spec = roll_spec(r, kind)
+	c["story"] = Talk.story([day_seed, "story", c.id], kind, Person.of(c), told)
+	c.spec.item = c.story.item
 	c.timing = "back"
 	customers.append(c)
 	var today := maxf(time + Cfg.PICKUP_AFTER[0] + floor(r.next() * (Cfg.PICKUP_AFTER[1] - Cfg.PICKUP_AFTER[0] + 1)), estimate_ready_at(c.spec, false) + Cfg.RUSH_BUFFER)
@@ -463,7 +514,7 @@ func place_web_order() -> Dictionary:
 	var j := create_job(c, "web", false, day + 1 if tomorrow else day, due_at)
 	var line := Lines.pick_line(Lines.pool("messages"), "web_order")
 	var vars := {"job": j.id, "name": c.name, "specs": Orders.describe_quantity(c.spec) + ". " + Orders.describe_specs(c.spec), "due": ("tomorrow " if tomorrow else "") + Lines.clock(due_at), "price": Lines.money(j.price)}
-	post_message("web_order", "Website", Lines.fill(line.get("subject", ""), vars), Lines.fill(line.text, vars), j.id)
+	post_message("web_order", "Website", Lines.fill(line.get("subject", ""), vars), Lines.fill(line.text, vars) + " Their note: \"%s\"" % c.story.why, j.id)
 	stats.web_orders += 1
 	return j
 
@@ -482,7 +533,7 @@ func start_self_serve(c: Dictionary) -> void:
 	c.state = "self_serve"
 	c.going_ss = false
 	c.ss_until = time + Orders.self_serve_minutes(c.spec)
-	if Rng.keyed([day_seed, "ss-help", c.id]) < Cfg.TRAITS.needs_help.get(c.trait, Cfg.SELF_SERVE.help_chance):
+	if Rng.keyed([day_seed, "ss-help", c.id]) < Cfg.SELF_SERVE.help_chance * Person.effect(Person.of(c), "stuck"):
 		c.help_at = time + (c.ss_until - time) / 2.0
 	stats.self_served += 1
 	emit("self_serve", {"customer_id": c.id})
@@ -491,17 +542,109 @@ func start_self_serve(c: Dictionary) -> void:
 ## What a customer says at the counter, one line at a time.
 func request_lines(c: Dictionary) -> Array:
 	var scene := scene_of(c)
-	var ctx := {"request": c.kind, "about": c.about, "scene": scene if scene != "" else null}
-	var lines := [Lines.say(Lines.pool("customers"), "request", ctx, c.id)]
-	if c.trait != null and scene == "":
-		lines.push_front(Lines.say(Lines.pool("customers"), "trait", {"trait": c.trait}, c.id))
-	if c.get("regular", "") != "" and scene == "" and c.kind != "order_pickup":
-		lines.push_front(_regular_line(c))
-	if scene != "" and scene != "missing_order":
-		return lines
-	for said in _spoken(c, "order_pickup" if scene == "missing_order" else c.kind):
-		lines.append(said[1])
+	if scene in ["complaint", "copier_broken"]:
+		return [Lines.say(Lines.pool("customers"), "request", {"request": c.kind, "about": c.about, "scene": scene}, c.id)]
+	var lines := order_lines(c)
+	var hello := hello_line(c)
+	if hello != "":
+		lines.push_front(hello)
 	return lines
+
+
+## The first thing they say: hello (or something about what's going on in here), and why they came.
+func hello_line(c: Dictionary) -> String:
+	if c.kind == "order_pickup" or scene_of(c) != "":
+		return c.get("aside", "")
+	if c.get("regular", "") != "":
+		return _regular_line(c)
+	var st: Dictionary = c.get("story", {})
+	if st.is_empty():
+		return ""
+	var first: String = c.aside if c.get("aside", "") != "" and not st.back else st.hello
+	return " ".join([first, st.why, st.tag].filter(func(x): return x != ""))
+
+
+## What they need, without the rest: the part you have to get right.
+func order_lines(c: Dictionary) -> Array:
+	var scene := scene_of(c)
+	var d: Dictionary = Lines.data("dialogue")
+	var kind: String = "order_pickup" if scene == "missing_order" else c.kind
+	var lines := Talk.sentences([_order_key(c), "order"], Person.of(c), _spoken(c, kind), c.get("story", {}).get("who", "my cousin"))
+	var item: String = c.spec.item if c.spec != null else "order"
+	var ways: Array = d.missing if scene == "missing_order" else (d.pickup if kind == "order_pickup" else d.ask.get(kind, [""]))
+	var first := Talk.way([_order_key(c), "ask"], ways, {"item": item, "items": Talk.plural(item)})
+	if first != "" and not lines.is_empty():
+		lines[0] = first + " " + lines[0]
+	elif first != "":
+		lines.append(first)
+	return lines
+
+
+## (An order sounds the same however often you hear it, even the day after.)
+func _order_key(c: Dictionary) -> String:
+	return "order-%d-%s" % [c.id, c.name]
+
+
+## What you could say back to them: [[kind, words], ...], or nothing (you did already, or they aren't here to talk).
+func replies(c: Dictionary) -> Array:
+	var st: Dictionary = c.get("story", {})
+	if st.is_empty() or c.get("chat", "") != "" or c.kind == "order_pickup" or scene_of(c) != "" or not st.has("re_ask"):
+		return []
+	return Talk.REPLIES.map(func(r): return [r, st[r]])
+
+
+## You say something back. The kind of thing they like makes them glad they came (Cfg.TALK); the rest is just talk.
+func chat(c: Dictionary, what: String) -> String:
+	if not replies(c).any(func(r): return r[0] == what):
+		return ""
+	c["chat"] = what
+	if what == c.story.likes:
+		c["warm"] = true
+		c.waited = 0.0
+		c.stage = "fine"
+		c.give_up *= Cfg.TALK.patience
+		emit("warmed", {"customer_id": c.id, "name": c.name})
+	return c.story["re_" + what]
+
+
+## They might say something about what's really going on in here.
+func _notice(c: Dictionary) -> void:
+	var st: Dictionary = c.get("story", {})
+	var waited: bool = c.waited > c.give_up * Cfg.PATIENCE_STAGES.annoyed
+	if st.is_empty() or c.has("aside") or scene_of(c) != "" or (not waited and Rng.keyed([day_seed, "aside", c.id]) >= Cfg.TALK.aside):
+		return
+	var all: Dictionary = Lines.data("stories").asides
+	var could := []
+	var t := Talk.new([day_seed, "aside-words", c.id], told)
+	if waited:
+		could = ["waited"]
+	else:
+		if all.has(special.get("id", "")):
+			could.append(special.id)
+		if time < close_at * 0.08:
+			could.append("early")
+		elif time > close_at * 0.88:
+			could.append("late")
+		if line().size() >= 3:
+			could.append("busy")
+		if printer.status == "jammed":
+			could.append("jam")
+		if not staff.is_empty():
+			could.append("coworker")
+			t.words["coworker"] = staff[c.id % staff.size()].name
+		for i in range(customers.size() - 1, -1, -1):
+			var x: Dictionary = customers[i]
+			var had: Dictionary = x.get("story", {})
+			if x.state == "gone" and x.outcome == "served" and not had.is_empty() and x.id != c.id and time - x.left_at < Cfg.DAY_LENGTH * 0.2:
+				var seen: String = had.thing if had.get("thing", "") != "" else (Talk.plural(had.item) if had.item != "" else "")
+				if seen != "":
+					could.append("saw")
+					t.words["seen"] = seen
+					t.words["seen_name"] = x.name.get_slice(" ", 0)
+					break
+	if could.is_empty():
+		return
+	c["aside"] = Talk.neat(t.fill(t.pick(all[could[int(Rng.keyed([day_seed, "aside-kind", c.id]) * could.size())]])))
 
 
 ## A regular's news: their story moves along a visit at a time, and after that they just like it here.
@@ -529,12 +672,10 @@ func _spoken(c: Dictionary, kind: String) -> Array:
 		fields = d.order[kind]
 	elif is_print_kind(kind):
 		fields = d.order.print
-	var out := []
-	for i in fields.size():
-		var f: String = fields[i]
-		var variants: Array = d.lines[f].get(_dialogue_key(c, f), d.lines[f].values()[0])
-		out.append([f, Lines.fill(variants[(c.id + i) % variants.size()], vars)])
-	return out
+	var keys := {}
+	for f in fields:
+		keys[f] = _dialogue_key(c, f)
+	return Talk.details([_order_key(c)], fields, keys, vars, Person.much(Person.of(c), "hurried") > 0.0)
 
 
 ## What the customer said about each row of the order form: {copies, color, duplex, media, finishing}, the same words
@@ -547,20 +688,20 @@ func order_words(j: Dictionary) -> Dictionary:
 	var out := {}
 	for said in _spoken(c, j.kind):
 		match said[0]:
-			"quantity", "cards", "prints", "shirts", "sheets":
+			"quantity", "cards", "prints", "banners", "shirts", "sheets":
 				out["copies"] = said[1]
 			"color", "duplex", "media", "finishing":
 				out[said[0]] = said[1]
 	if not out.has("media"):
 		# (what they asked for up front says it: "Can you put this on some T-shirts?")
-		out["media"] = Lines.say(Lines.pool("customers"), "request", {"request": j.kind}, c.id)
+		out["media"] = Talk.way([_order_key(c), "ask"], Lines.data("dialogue").ask[j.kind], {"item": c.spec.item, "items": Talk.plural(c.spec.item)})
 	return out
 
 
 func _dialogue_key(c: Dictionary, f: String) -> String:
 	var spec: Dictionary = c.spec if c.spec != null else {}
 	match f:
-		"quantity", "prints", "shirts", "sheets":
+		"quantity", "prints", "banners", "shirts", "sheets":
 			return "one" if spec.get("copies", 0) == 1 else "any"
 		"pages":
 			return "one" if spec.get("originals", 0) == 1 else "many"
@@ -608,7 +749,7 @@ func stage_for(c: Dictionary) -> String:
 func reset_patience(c: Dictionary) -> void:
 	c.waited = 0.0
 	c.stage = "fine"
-	c.give_up = give_up_for(c.kind) * (Cfg.TRAITS.patience[c.trait] if c.trait != null else 1.0)
+	c.give_up = give_up_for(c.kind) * Person.effect(Person.of(c), "patience") * (Cfg.TALK.patience if c.get("warm", false) else 1.0)
 
 
 func record_choice(type: String, what: String, customer_id: int = -1, action: String = "", auto := false) -> void:
@@ -645,10 +786,10 @@ func wear(c: Dictionary, minutes: float) -> void:
 	c.stage = stage
 	emit("mood_changed", {"customer_id": c.id, "stage": stage})
 	if stage == "annoyed":
-		customer_say(c, "annoyed")
+		voice_say(c, "annoyed")
 	elif stage == "angry":
 		c.mood += Cfg.MOOD.fed_up
-		customer_say(c, "angry")
+		voice_say(c, "angry")
 		log_line("%s is getting angry." % c.name)
 	elif stage == "gone":
 		walk_out(c)
@@ -683,9 +824,9 @@ func leave(c: Dictionary, outcome: String) -> void:
 	c.left_at = time
 	c.answer_by = null
 	if outcome == "left":
-		customer_say(c, "leaving_angry")
+		voice_say(c, "leaving")
 	elif outcome == "served":
-		customer_say(c, "mood", {"mood": mood_of(c)})
+		_say_bye(c)
 	if outcome == "served":
 		stats.served += 1
 	if outcome == "left":
@@ -701,6 +842,20 @@ func leave(c: Dictionary, outcome: String) -> void:
 		_regular_left(c, outcome == "served" and mood_of(c) != "angry")
 	_maybe_review(c)
 	emit("customer_left", {"customer_id": c.id, "mood": mood_of(c), "outcome": outcome})
+
+
+## The last thing they say: about the thing they came in for, or just in their own way.
+func _say_bye(c: Dictionary) -> void:
+	var bye: String = c.get("story", {}).get("bye", "")
+	var mood := mood_of(c)
+	voice_say(c, {"happy": "thanks", "neutral": "meh", "angry": "mad"}[mood])
+	if mood == "happy" and bye != "" and Rng.keyed([day_seed, "bye", c.id]) < 0.6:
+		c.said = bye
+	if mood != "angry" and c.get("regular", "") == "" and c.get("story", {}).get("again", "") != "":
+		met.append({
+			"name": c.name, "look": c.get("look", c.id), "nature": Person.of(c), "story": c.story.id,
+			"again": c.story.again, "work": c.get("work", ""), "day": day,
+		})
 
 
 func _regular_left(c: Dictionary, good: bool) -> void:
@@ -1069,6 +1224,9 @@ func _maybe_review(c: Dictionary) -> void:
 		text = Lines.say(Lines.pool("reviews"), "review", t, c.id + i)
 		if not text in said_lately:
 			break
+	var own: String = c.get("story", {}).get("review", {}).get(tags.stars, "")
+	if own != "" and j != null and Rng.keyed([day_seed, "own-review", c.id]) < 0.6:
+		text = own
 	said_lately.append(text)
 	if said_lately.size() > 12:
 		said_lately.pop_front()
@@ -1258,7 +1416,10 @@ func _regular_arrives(who: Dictionary) -> Dictionary:
 	var c := spawn_customer(r.kind, {"name": r.name})
 	c["regular"] = r.id
 	c["hearts"] = int(who.hearts)
-	c.trait = null
+	be(c, Person.plain())
+	c["story"] = {}  # (they have their own)
+	if c.spec != null:
+		c.spec.item = r.get("item", Cfg.PRINT_REQUESTS[r.kind].item)
 	c.give_up = give_up_for(r.kind) * (Cfg.REGULARS.friend_patience if who.hearts >= Cfg.REGULARS.hearts else Cfg.REGULARS.patience)
 	log_line("%s is back." % r.name if who.hearts > 0 else "%s came in." % r.name)
 	return c
@@ -1292,7 +1453,7 @@ func _no_machine(kind: String) -> void:
 func _go_straight_to_self_serve(c: Dictionary) -> bool:
 	if not is_print_kind(c.kind) or c.timing != "wait" or Orders.self_serve_blocker(c.spec) != "":
 		return false
-	if c.trait == "hands-off" or Rng.keyed([day_seed, "go-alone", c.id]) >= Cfg.REACTIONS.go_alone:
+	if Rng.keyed([day_seed, "go-alone", c.id]) >= Cfg.REACTIONS.go_alone * Person.effect(Person.of(c), "alone"):
 		return false
 	if copier.status == "ok":
 		customer_say(c, "reaction", {"reaction": "go_alone"})
@@ -2322,6 +2483,7 @@ func next_please() -> String:
 	var c: Dictionary = line()[0]
 	c["reg"] = free_register()
 	c["with"] = acting
+	_notice(c)
 	c.state = "talking"
 	workflow = {"kind": "counter", "customer_id": c.id, "done": [], "started_at": time}
 	emit("called_up", {"customer_id": c.id})
@@ -2337,8 +2499,10 @@ func duration_for(req: Dictionary) -> float:
 			var m: float = Cfg.RESPOND_MINUTES.get(req.get("choice", "take"), 1)
 			if c != null and not is_print_kind(c.kind):
 				m = 1
-			if c != null and c.trait != null:
-				m += Cfg.TRAITS.extra_talk[c.trait]
+			if c != null:
+				for t in Person.of(c).traits:
+					var talk_: Array = Cfg.TRAITS[t].get("talk", [0.0, 0.0])
+					m += roundf(lerpf(talk_[0], talk_[1], Person.much(Person.of(c), t)))
 			return m
 		"finish", "grommets", "press":
 			var j: Variant = job(req.get("job_id", -1))
@@ -2572,7 +2736,7 @@ func sensible_choice(c: Dictionary) -> String:
 		return "take"
 	var q := quote_for(c)
 	# (little jobs with a fee on them, and ones you couldn't make in time: the rest are worth doing)
-	if q.self_serve_cents != null and c.trait != "hands-off" and (q.standard.fee > 0 or not q.doable):
+	if q.self_serve_cents != null and Person.effect(Person.of(c), "self_serve") > 0.4 and (q.standard.fee > 0 or not q.doable):
 		return "self_serve"
 	if not q.doable:
 		return "turn_away"
@@ -2981,7 +3145,9 @@ func _judge(c: Dictionary, q: float, price: int, job_id := -1) -> void:
 	if q < 0:
 		return
 	stats.judged += 1
-	if q < Cfg.QUALITY.sloppy_below:
+	var nature := Person.of(c)
+	var care := Person.effect(nature, "care")  # (picky people look closer)
+	if q < Cfg.QUALITY.sloppy_below * care:
 		c["work"] = "sloppy"
 		streak = 0
 		c.mood += Cfg.QUALITY.sloppy_mood
@@ -2992,8 +3158,11 @@ func _judge(c: Dictionary, q: float, price: int, job_id := -1) -> void:
 			vars["job"] = job_id
 		record_failure("sloppy_work", vars, c.id, job_id)
 		emit("judged", {"good": false, "text": "Sloppy work"})
-	elif q >= perks.get("tip_at", Cfg.QUALITY.tip_at):
+	elif q >= minf(0.96, perks.get("tip_at", Cfg.QUALITY.tip_at) * care):
 		var tip := maxi(Cfg.QUALITY.tip_min, roundi(price * perks.get("tip_rate", Cfg.QUALITY.tip_rate)))
+		tip = roundi(tip * Person.effect(nature, "tips"))
+		if c.get("warm", false):
+			tip = roundi(tip * Cfg.TALK.tip)
 		tip = _tip(roundi(tip * (1.0 + Cfg.STREAK.per * mini(streak, Cfg.STREAK.most))))
 		streak += 1
 		stats.best_streak = maxi(stats.best_streak, streak)
@@ -3132,9 +3301,14 @@ func _answer(c: Dictionary, action: String, auto: bool) -> void:
 				_take_print(c, q, action)
 
 
+## (Someone saved before people had one gets the usual.)
+func purse_of(c: Dictionary) -> float:
+	return float(c.purse) if c.has("purse") else Person.purse([day_seed, c.id], Person.of(c))
+
+
 func _take_print(c: Dictionary, q: Dictionary, action: String) -> void:
 	if action == "self_serve":
-		var will: float = Cfg.REACTIONS.accept_self_serve[c.timing] * Cfg.TRAITS.self_serve.get(c.trait, 1.0)
+		var will: float = Cfg.REACTIONS.accept_self_serve[c.timing] * Person.effect(Person.of(c), "self_serve")
 		if Rng.keyed([day_seed, "accept-ss", c.id]) < will:
 			reply(c, "accept_self_serve", "They're using the copier.")
 			refund_arrival(c)
@@ -3147,28 +3321,29 @@ func _take_print(c: Dictionary, q: Dictionary, action: String) -> void:
 			workflow = {"kind": "counter", "customer_id": c.id, "done": ["talk"], "started_at": time}
 		return
 	var rush := action == "rush" and q.rush != null
-	var balk_mult: float = Cfg.TRAITS.fee_balk if c.trait == "cheapskate" else 1.0
+	var nature := Person.of(c)
+	# Everyone has a most they'll pay on top of the price. A bit over it and they'll look for another way; far over and
+	# they're more likely to just go.
 	var fee_quote: Dictionary = q.rush if rush else q.standard
-	var balked := false
-	if rush and Rng.keyed([day_seed, "rush-balk", c.id, c.choices]) < Cfg.REACTIONS.rush_balk * balk_mult:
-		balked = true
-	elif fee_quote.fee > 0 and Rng.keyed([day_seed, "fee-balk", c.id, c.choices]) < Cfg.REACTIONS.service_fee_balk * balk_mult:
-		balked = true
-	if balked:
-		var options := {"standard": Cfg.REACTIONS.balk_instead.standard if rush else 0, "self_serve": Cfg.REACTIONS.balk_instead.self_serve if q.self_serve_cents != null and c.trait != "hands-off" else 0, "leave": Cfg.REACTIONS.balk_instead.leave}
+	var extra: int = fee_quote.fee + fee_quote.rush
+	var most := Person.most_extra(purse_of(c), fee_quote.print)
+	if extra > most:
+		var far := clampf(float(extra) / maxi(most, 1) - 1.0, 0.3, 2.0)
+		var options := {"standard": Cfg.REACTIONS.balk_instead.standard if rush and q.standard.fee <= most else 0, "self_serve": Cfg.REACTIONS.balk_instead.self_serve if q.self_serve_cents != null and Person.effect(nature, "self_serve") > 0.2 else 0, "leave": Cfg.REACTIONS.balk_instead.leave * far}
 		var why := "balk_rush" if rush else "balk_fee"
+		var vars := {"extra": Lines.money(extra)}
 		var instead := Rng.weighted(Rng.keyed([day_seed, "balk-instead", c.id, c.choices]), options)
 		if instead == "standard":
-			reply(c, why, "No rush, then. They'll take it at the normal price.")
+			reply(c, why, "No rush, then. They'll take it at the normal price.", vars)
 			rush = false
 		elif instead == "self_serve":
-			reply(c, why, "They're using the copier instead.")
+			reply(c, why, "They're using the copier instead.", vars)
 			start_self_serve(c)
 			refund_arrival(c)
 			workflow = null
 			return
 		else:
-			reply(c, why, "They left.")
+			reply(c, why, "They left.", vars)
 			refund_arrival(c)
 			workflow = null
 			leave(c, "balked")
@@ -3178,7 +3353,7 @@ func _take_print(c: Dictionary, q: Dictionary, action: String) -> void:
 	var due_day := day + 1 if tomorrow else day
 	# Their time: if the promise misses when they need it, some take the later time, the rest leave.
 	if c.need_by != null and (tomorrow or due_at > c.need_by):
-		if Rng.keyed([day_seed, "accept-later", c.id, c.choices]) < Cfg.REACTIONS.accept_later:
+		if Rng.keyed([day_seed, "accept-later", c.id, c.choices]) < Cfg.REACTIONS.accept_later * Person.effect(nature, "later"):
 			reply(c, "accept_later", "It'll be later than they wanted, but they'll take it.")
 		else:
 			reply(c, "too_late", "They left.")

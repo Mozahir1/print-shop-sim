@@ -131,7 +131,7 @@ func _run() -> void:
 	s.time = 10.0
 	for refuses in [true, false]:
 		var sc := s.spawn_customer("quick_copies", {"timing": "wait", "spec": {"item": "handout", "copies": 10, "originals": 1, "media": "letter", "color": "bw", "duplex": false, "finishing": "none"}})
-		sc.trait = "hands-off" if refuses else null
+		s.be(sc, {"manner": "plain", "traits": {"hands_off": 0.95} if refuses else {}})
 		s.next_please()
 		s.start_task({"type": "talk"})
 		main.open_panel("counter")
