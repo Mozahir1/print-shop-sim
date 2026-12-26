@@ -2,8 +2,8 @@
 
 A chill, mechanics-first pixel-art game about running a small print and ship shop, built in **Godot 4.8
 (GDScript)** in `godot/`. Mac and Windows first, mobile later (touch already works). The owner works at a real print
-shop, so the jobs come from the real job. Written 2026-12-19; anything older lives in `legacy/` (an earlier
-TypeScript prototype and its docs, due for deletion: don't build on them, and don't treat their rules as current).
+shop, so the jobs come from the real job. (An earlier TypeScript prototype is only in the git history;
+its rules aren't current.)
 
 ## What the game is (the owner's direction)
 

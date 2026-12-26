@@ -1,6 +1,6 @@
 class_name Bot
 extends RefCounted
-## Plays a day through the same task API as the player, a decision every game minute. (Port of bot.ts, smaller.)
+## Plays a day through the same task API as the player, a decision every game minute.
 ## Styles: smart (self-serves simple jobs, rushes when it helps, turns away the impossible, does things properly),
 ## do_everything (says yes to everything), turn_away (says no and cuts corners), ignore.
 

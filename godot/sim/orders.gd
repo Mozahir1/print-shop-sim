@@ -1,7 +1,7 @@
 class_name Orders
 extends RefCounted
 ## Everything you can work out from an order's specs alone: sheets, prices and fees, self-serve, shipping.
-## (Port of client/src/sim/orders.ts.) A spec is a Dictionary:
+## A spec is a Dictionary:
 ## {item, originals, copies, color: "bw"|"color", media, duplex: bool, finishing}
 
 const MEDIA := ["letter", "legal", "tabloid", "cardstock", "business_card", "large_format", "banner", "transfer"]

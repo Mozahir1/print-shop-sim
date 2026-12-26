@@ -1,6 +1,6 @@
 class_name Rng
 extends RefCounted
-## Seeded random numbers (mulberry32, the same as the TS prototype). Same seed = same day, every time.
+## Seeded random numbers (mulberry32). Same seed = same day, every time.
 ## Never call randf() or randi() inside sim/.
 
 const MASK := 0xFFFFFFFF

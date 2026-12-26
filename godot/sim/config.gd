@@ -1,6 +1,6 @@
 class_name Cfg
 extends RefCounted
-## Tuning numbers, ported from client/src/sim/config.ts. Balance the game by editing this file.
+## Tuning numbers. Balance the game by editing this file.
 ## Money is integer cents. Time is ticks: about what a second and a bit of play takes, and the unit for everything
 ## below (work, patience, promises). A whole day, 9:00 AM to 5:00 PM on the wall clock, is DAY_LENGTH of them, so one
 ## tick shows as CLOCK_MINUTES minutes (Lines.clock, shown_minutes). To make days longer or shorter, change DAY_LENGTH.

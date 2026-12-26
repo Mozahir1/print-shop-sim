@@ -2,7 +2,7 @@ class_name Lines
 extends RefCounted
 ## All text lives in data/*.json as tagged lines: { "moment": "request", "request": "ship", "text": "..." }.
 ## A line fits when every tag it has matches the situation; the most specific fitting lines win, and n picks
-## among them, so the same situation always gets the same line. (Port of client/src/sim/lines.ts.)
+## among them, so the same situation always gets the same line.
 
 const NOT_TAGS := ["moment", "text", "subject"]
 

@@ -29,8 +29,8 @@ func check(ok: bool, name: String) -> void:
 
 
 func run_tests() -> void:
-	# rng matches the TS prototype's mulberry32: createRng(1)() === 0.6270739405881613
-	check(absf(Rng.new(1).next() - 0.6270739405881613) < 1e-12, "mulberry32 matches the prototype")
+	# the random numbers never change, so a seed always gives the same day
+	check(absf(Rng.new(1).next() - 0.6270739405881613) < 1e-12, "mulberry32 gives the numbers it should")
 	check(Rng.keyed([1, "a", 2]) == Rng.keyed([1, "a", 2]), "keyed rolls are stable")
 	# prices
 	var spec := {"item": "flyer", "originals": 2, "copies": 10, "color": "bw", "media": "letter", "duplex": false, "finishing": "none"}

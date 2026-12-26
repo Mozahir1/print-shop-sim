@@ -1,7 +1,6 @@
 class_name Sim
 extends RefCounted
 ## One day at the shop. Plain code: no nodes, no scene tree, so it runs headless in tests and bots.
-## (Port of client/src/sim/: sim.ts, customers.ts, director.ts, mood.ts, quote.ts, consequences.ts, workflow.ts.)
 ##
 ## The only ways to act, for the player, the bots and the tests:
 ##   next_please()          call the next person in line up to the counter
@@ -458,7 +457,7 @@ func start_self_serve(c: Dictionary) -> void:
 	emit("self_serve", {"customer_id": c.id})
 
 
-## What a customer says at the counter, one line at a time (port of dialogue.ts).
+## What a customer says at the counter, one line at a time.
 func request_lines(c: Dictionary) -> Array:
 	var scene := scene_of(c)
 	var ctx := {"request": c.kind, "about": c.about, "scene": scene if scene != "" else null}
@@ -656,7 +655,7 @@ func leave(c: Dictionary, outcome: String) -> void:
 
 
 # =====================================================================================================
-# quotes and timing (quote.ts)
+# quotes and timing
 # =====================================================================================================
 
 func print_minutes(spec: Dictionary) -> float:
@@ -796,7 +795,7 @@ func quote_for(c: Dictionary) -> Dictionary:
 
 
 # =====================================================================================================
-# the manager: heat, complaints, failures, messages (consequences.ts, failures.ts)
+# the manager: heat, complaints, failures, messages
 # =====================================================================================================
 
 func add_heat(amount: float, cause: String) -> void:
@@ -1067,7 +1066,7 @@ func _fire_flag(f: Dictionary) -> void:
 
 
 # =====================================================================================================
-# the flow director (director.ts)
+# the flow director
 # =====================================================================================================
 
 func _create_director() -> Dictionary:
@@ -1609,7 +1608,7 @@ func go_home(sent_home := false) -> String:
 
 
 # =====================================================================================================
-# what needs you (todo.ts)
+# what needs you
 # =====================================================================================================
 
 func line() -> Array:
@@ -1666,7 +1665,7 @@ func active_count() -> int:
 
 
 # =====================================================================================================
-# workflows and steps (workflow.ts)
+# workflows and steps
 # =====================================================================================================
 
 func workflow_label() -> String:
@@ -2976,7 +2975,7 @@ func _take_print(c: Dictionary, q: Dictionary, action: String) -> void:
 
 
 # =====================================================================================================
-# sticky notes (notes.ts)
+# sticky notes
 # =====================================================================================================
 
 ## Your orders as sticky notes, most urgent first: [{job_id, text, next, rank, done}]

@@ -65,5 +65,3 @@ counters, chairs, rugs, walls and decorations to put around the place (there's a
 ```bash
 cd godot && /Applications/Godot.app/Contents/MacOS/Godot --headless --script res://tests/run_tests.gd
 ```
-
-`legacy/` holds an earlier TypeScript prototype and its docs, due for deletion.
