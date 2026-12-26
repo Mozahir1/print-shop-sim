@@ -1,11 +1,11 @@
 extends SceneTree
-## Screenshots of the shop computer's screens, to ../playtest/godot-v9/. Needs a window:
+## Screenshots of the shop computer's screens, to ../playtest/godot-v12/. Needs a window:
 ##   godot --path . --script res://tests/shots_computer.gd
 var main: Node
 var dir := ""
 
 func _initialize() -> void:
-	dir = ProjectSettings.globalize_path("res://").path_join("../playtest/godot-v9")
+	dir = ProjectSettings.globalize_path("res://").path_join("../playtest/godot-v12")
 	DirAccess.make_dir_recursive_absolute(dir)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -88,8 +88,27 @@ func _run() -> void:
 			s.start_task(s._req_for(s.current_step()))
 	main.close_panel()
 	await process_frame
-	main.open_panel("shipping")
+	main.open_panel("counter")
 	await shot("08_label")
+	main.close_panel()
+	s.workflow = null  # (a customer who won't use the copier)
+	for other in s.customers:
+		if other.state == "talking":
+			other.state = "gone"
+	var no := s.spawn_customer("quick_copies", {"timing": "wait", "spec": {"item": "handout", "copies": 10, "originals": 1, "media": "letter", "color": "bw", "duplex": false, "finishing": "none"}})
+	no.trait = "hands-off"
+	s.next_please()
+	s.start_task({"type": "talk"})
+	main.open_panel("counter")
+	s.start_task({"type": "respond", "choice": "self_serve"})
+	main._drain_events()
+	await shot("10_refused")
+	main.close_panel()
+	main.world.set_process(false)  # (what the mouse is over)
+	main.world.player = Vector2(320, 232)
+	main.world.hover = main.world.hit_at(Vector2(434, 150))
+	main.world.queue_redraw()
+	await shot("09_hover")
 	quit()
 
 

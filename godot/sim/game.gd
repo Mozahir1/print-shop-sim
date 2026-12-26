@@ -56,7 +56,7 @@ func start_day() -> Sim:
 		"day": day, "next_id": next_id, "customers": carried.customers, "jobs": carried.jobs,
 		"packages": carried.packages, "heat": heat, "flags": flags, "morning": morning, "perks": perks(),
 		"machines": machines.duplicate(), "staff": staff.duplicate(),
-		"special": special, "word": word_of_mouth(), "streak": streak, "regulars": regulars_today(), "independent": independent,
+		"special": special, "word": word_of_mouth(), "streak": streak, "wing": "wing" in owned, "regulars": regulars_today(), "independent": independent,
 		"said_lately": reviews.slice(-12).map(func(r): return r.text),
 	})
 
@@ -159,6 +159,11 @@ func perks() -> Dictionary:
 	for e in Cfg.EQUIPMENT:
 		if e.id in owned:
 			out.merge(e.perk, true)
+	for e in Cfg.SPACE:
+		if e.id in owned:
+			for k in ["room", "lane"]:  # (how many more of these you have)
+				if e.has(k):
+					out[k + "_" + e[k]] = out.get(k + "_" + e[k], 0) + 1
 	for k in Cfg.SKILLS:
 		if k.id in skills:
 			out.merge(k.perk, true)
@@ -178,10 +183,26 @@ func _pay(cents: int) -> String:
 
 
 ## Buying a machine or a piece of equipment.
+## How many more people work here than there are spots for: two fit in the shop you start with, and each extra spot makes
+## room for one more. At 0 nobody's in the way; the higher it is, the more you wait on each other.
+func crowding() -> int:
+	var spots := Cfg.SPACE.filter(func(e): return e.id in owned and e.get("room", "") in ["counter", "computer", "finishing", "printer"]).size()
+	return maxi(0, staff.size() + 1 - 2 - spots)
+
+
+## Where people waited on each other the most yesterday, or "".
+func slow_spot() -> String:
+	return results[-1].get("slow", "") if not results.is_empty() else ""
+
+
 func can_buy(id: String) -> String:
-	var it := Cfg.entry(Cfg.EQUIPMENT + Cfg.MACHINE_SHOP, id)
+	var it := Cfg.entry(Cfg.EQUIPMENT + Cfg.MACHINE_SHOP + Cfg.SPACE, id)
 	if it.is_empty():
 		return "No such thing."
+	if id == "wing" and not independent:
+		return "It's corporate's building. Buy the shop first."
+	if it.get("own", false) and not "wing" in owned:
+		return "No room for it. Expand the shop first."
 	if id in owned or id in machines:
 		return "You have it."
 	return "" if cash >= it.cost else "Not enough cash."
@@ -192,22 +213,25 @@ func buy(id: String) -> String:
 	if why != "":
 		return why
 	var machine := Cfg.entry(Cfg.MACHINE_SHOP, id)
-	cash -= machine.cost if not machine.is_empty() else Cfg.entry(Cfg.EQUIPMENT, id).cost
+	cash -= Cfg.entry(Cfg.EQUIPMENT + Cfg.MACHINE_SHOP + Cfg.SPACE, id).cost
 	(machines if not machine.is_empty() else owned).append(id)
 	return ""
 
 
 ## What hiring someone costs, or their next round of training. -1 when there's no more to teach them.
 func staff_cost(id: String) -> int:
-	var costs: Array = Cfg.entry(Cfg.STAFF, id).cost
 	var level: int = staff.get(id, 0)
-	return costs[level] if level < costs.size() else -1
+	if level == 0:
+		return Cfg.entry(Cfg.STAFF, id).cost
+	return Cfg.STAFF_LEVELS[level].train if level < Cfg.STAFF_LEVELS.size() else -1
 
 
 func can_hire(id: String) -> String:
 	var cost := staff_cost(id)
 	if cost < 0:
 		return "Fully trained."
+	if Cfg.entry(Cfg.STAFF, id).get("own", false) and not "wing" in owned:
+		return "There's no room for more people. Expand the shop first."
 	return "" if cash >= cost else "Not enough cash."
 
 
@@ -217,7 +241,7 @@ func hire(id: String) -> String:
 	if why != "":
 		return why
 	cash -= staff_cost(id)
-	staff[id] = staff.get(id, 0) + 1
+	staff[id] = staff[id] + 1 if staff.has(id) else Cfg.entry(Cfg.STAFF, id).level
 	return ""
 
 
@@ -350,6 +374,7 @@ func end_day(s: Sim) -> Dictionary:
 	streak = s.streak
 	reviews.append_array(s.reviews.duplicate(true))
 	reviews = reviews.slice(maxi(0, reviews.size() - Cfg.REVIEWS.keep))
+	result["slow"] = s.bottleneck(owned).get("station", "")
 	results.append(result)
 	if outcome == "fired":
 		fired = true
@@ -390,7 +415,7 @@ func end_day(s: Sim) -> Dictionary:
 				break
 	var keep_packages := []
 	for p in s.packages:
-		if p.status in ["labeled", "scanned", "binned"] or (p.kind == "shred" and p.status == "paid") or (p.kind == "ship" and p.paid):
+		if (p.status in ["labeled", "scanned", "binned"] and p.paid) or (p.kind == "shred" and p.status == "paid"):
 			keep_packages.append(p.duplicate(true))
 		elif p.kind == "held" and (p.status == "held" or p.status == "found"):
 			var cp: Dictionary = p.duplicate(true)
@@ -467,6 +492,16 @@ static func from_dict(d: Dictionary) -> Game:
 			continue  # (keeps what a new game has)
 		if d.has(k):
 			g.set(k, d[k])
+	for id in g.staff:  # (people hired before everyone could do everything)
+		g.staff[id] = maxi(int(g.staff[id]), Cfg.entry(Cfg.STAFF, id).level)
+	for id in Cfg.NO_LONGER_SOLD:
+		if id in g.owned:
+			g.owned.erase(id)
+			g.cash += Cfg.NO_LONGER_SOLD[id]
+	for p in g.carried.get("packages", []):  # (from when they paid first and you packed after)
+		if p.kind == "ship" and p.get("paid", false) and p.status in ["new", "boxed", "packed", "weighed"]:
+			p.status = "labeled"
+			p.label = {"weight": p.weight, "service": p.service}
 	g.look = Looks.fill_look(g.look)
 	g.shop = Looks.fill_shop(g.shop)
 	return g

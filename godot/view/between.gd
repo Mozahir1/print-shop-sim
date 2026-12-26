@@ -227,6 +227,25 @@ func day_card() -> void:
 # the end of one
 # ---------------------------------------------------------------------------------------------------
 
+## Where people got in each other's way today, and what would fix it.
+func _held_up(v: Container, s: Sim, g: Game) -> bool:
+	var slow := s.bottleneck(g.owned)
+	if slow.is_empty():
+		return false
+	var where: String = {"counter": "the register", "computer": "the computer", "finishing": "the finishing table", "shipping": "the shipping bench", "printer": "the printers", "press": "the heat press", "shredder": "the shredder", "photo": "the photo corner"}.get(slow.station, "the " + slow.station)
+	var fix: Dictionary = slow.fix
+	var text := "You have all of them that fit. Quicker hands would help."
+	if not fix.is_empty():
+		if not fix.get("own", false) or "wing" in g.owned:
+			text = "A %s would help (%s, under Extra spots)." % [fix.name.to_lower(), dollars(fix.cost)]
+		elif g.independent:
+			text = "There's no room for another. Expand the shop."
+		else:
+			text = "There's no room for another in here. In your own shop you could expand."
+	v.add_child(label("People waited on each other for %s. %s" % [where, text], 16, WARN, 740))
+	return true
+
+
 func report(result: Dictionary, r: Dictionary) -> void:
 	var g: Game = main.game
 	var s: Sim = main.sim
@@ -280,9 +299,10 @@ func report(result: Dictionary, r: Dictionary) -> void:
 			if x[0] > 0:
 				parts.append("%d %s" % [x[0], x[1] if x[0] == 1 else x[2]])
 		v.add_child(label(",  ".join(parts), 16, WARN))
-	for i in mini(3 if bad > 0 else 4, r.failures.size()):
+	var held := not g.fired and _held_up(v, s, g)
+	for i in mini(1 if held else (3 if bad > 0 else 4), r.failures.size()):
 		v.add_child(label("- " + r.failures[i], 15, SOFT, 740))
-	if r.failures.size() > 4:
+	if r.failures.size() > 4 and not held:
 		v.add_child(label("...and %d more like that." % (r.failures.size() - 3), 15, DIM))
 	if not g.independent:
 		if result.outcome == "none":

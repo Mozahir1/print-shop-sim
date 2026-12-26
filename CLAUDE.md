@@ -13,6 +13,14 @@ its rules aren't current.)
 - **It starts easy and gets busier.** Days are short (about 1.5 to 3 minutes). Kinds of jobs start one at a time and
   some need a machine you have to buy. Difficulty comes from volume, never from harder mini-games: someone who never
   buys anything should lose the shop in about two weeks, someone who keeps up should last (`tests/balance.gd`).
+- **Employees never take the game away from you.** They do everything you do, beside you, because there's enough work for
+  all of you: more people means more customers, and you should always have something to do (`Bot.idle`). What gets in the
+  way then is the shop: one computer, one worktable, one printer. You fix that by buying more. They're good, so they're
+  expensive, and training is worth it.
+- **Bottlenecks build up, they don't start out.** The shop has two registers, so one hire almost always helps. Two more
+  without extra spots gets sketchy, four is a mess, and buying spots fixes it. `run_tests.gd` checks that curve. There
+  should always be something to buy that helps (up to what corporate's shop fits).
+- **Corporate's shop always fits what it needs** (volume is capped there). Only your own shop can expand.
 - **The mechanics are the game.** Every job is a small, tactile, slightly silly action with good feedback (drag the
   cutter along the line, time the grommets, let go of the heat press in the green, feed the shredder). New content
   means new actions. Not "click, hold or drag" a button.
@@ -27,15 +35,24 @@ its rules aren't current.)
 - **Pictures, not menus.** Choices are icon tiles (`Computer.tiles()`), never drop-downs.
 - **Always one obvious thing to do.** The next station glows with an arrow and a few words.
 - **One visit per area.** A job's steps in the same place happen back to back; no walking back and forth. Shipping
-  is: talk and charge at the counter (they leave), then pack, tape, weigh, label and bin at the bench. Only go back
-  to the counter when you have to hand something over (pickups, packages, passport photos).
+  is all at the register with the customer there: pack, tape, weigh, pick the service and print the label, *then* charge,
+  then drop it in the bin at the bench. Nobody refuses the price. The only thing to get right is the service: it sets the
+  price, they pay it either way, and the wrong one makes them unhappy (`wrong_service`).
+- **"Done" means done.** What you do by hand has no wait after it (`Sim.start_task`: 0 for you, only `CHECKOUT` takes
+  time), and walking away while the result still shows keeps it (`StationPanel.close()`). Employees do take time
+  (`Cfg.HANDS`).
+- **Self-serve really is self-serve.** Simple jobs can go to the copier, many people walk straight there, and nearly all
+  manage alone and pay there. People you send accept (it's cheaper), unless they have a quirk: "hands-off" never will,
+  "confused" might not and gets stuck more (`Cfg.TRAITS.self_serve`, `needs_help`). Jobs they'd come back for: some of the time.
+- **Click a thing, go to it, it opens.** `World.hit_boxes()`: everything you see of a station (sprite and name), front-most
+  first, with brackets and a hand cursor under the mouse. People in line count as the counter. `world_test.gd` clicks all of it.
 - **Pixel art** per `ART_DIRECTION.md`: 3/4 top-down, plum outlines, a 34-color palette.
 
 ## How it's built (`godot/`)
 
 | Path | What |
 |---|---|
-| `sim/` | Plain GDScript, no nodes (runs headless): `config.gd` (`Cfg`: all tuning, prices, the day plan, the machine, equipment, staff and skill catalogs), `sim.gd` (one day: customers, the flow director, counter choices, workflows and the task API, machines, the truck, bad luck, quality and tips, heat, notes), `game.gd` (days, carry-over, cash, XP, levels, buying, perks, saves to `user://save.json`), `orders.gd`, `lines.gd`, `rng.gd`, `bot.gd` |
+| `sim/` | Plain GDScript, no nodes (runs headless): `config.gd` (`Cfg`: all tuning, prices, the day plan, the machine, equipment, space, staff and skill catalogs), `sim.gd` (one day: customers, the flow director, counter choices, workflows and the task API, machines, the truck, bad luck, quality and tips, heat, notes), `game.gd` (days, carry-over, cash, XP, levels, buying, perks, saves to `user://save.json`), `orders.gd`, `lines.gd`, `rng.gd`, `bot.gd` |
 | `data/*.json` | All text: tagged lines picked by situation (`Lines.pick_line`), plus `workflows.json` step definitions |
 | `view/` | `main.gd` (controller, clock pacing, top bar, sticky-note rail, dialogue box, between-day screens incl. "Buy and hire"), `world.gd` (the shop in sprites, depth-sorted; walking on `AStarGrid2D`; people with walk cycles; machine status on the machines), `station_panel.gd` (each station's panel; `_game_for()` picks a step's mini-game, `_mount()` pixelates it), `corporate_meter.gd` (heat and strikes in the top bar), `art.gd` (sprites, pixel UI styles), `minigames/` |
 | `art/`, `tools/` | Sprites drawn in code by `tools/make_art.gd`; hand-drawn PNGs replace them by name. `tools/contact_sheet.gd` puts them all on one image |
@@ -48,7 +65,7 @@ Key ideas:
   `Shutter`, `Shredder`, `Peel` (stickers), `WindCoil` (booklets). Each returns `{quality: 0..1, ...}`. The sim averages an order's qualities at hand-over:
   0.9+ tips, under 0.45 is sloppy (`Sim._judge`, `Cfg.QUALITY`).
 - **Progression:** `Game.perks()` merges what your equipment and skills do into one dictionary, passed to the sim
-  (`sim.perks`: printer speed, work speed, patience, tips, no card-reader failures) and read by the view (mini-game
+  (`sim.perks`: printer speed, a slower clock while you work, patience, tips, no card-reader failures) and read by the view (mini-game
   zones, the cutter rail, auto-filled forms, walk speed). New upgrade = an entry in `Cfg.EQUIPMENT`/`SKILLS` plus
   reading its perk where it applies. All sales are yours.
 - **The computer** (`view/computer.gd`) is a desktop with four apps: Orders (the list, and the order form in icon
@@ -64,7 +81,7 @@ Key ideas:
   there; between days it's on "Buy and hire"). `PersonArt` draws people at runtime; `World.dress(game)` puts the
   look on. Your own look is free. The shop's colors and decorations cost cash once (`Looks.STYLE_COST`,
   `DECOR`) and only change how things look: tapping one tries it on, "Buy it" keeps it. A new shop starts plain.
-- **The shop fits one screen, zoomed:** `World` draws in shop units at `ZOOM` 1.5, so 3 screen pixels per art pixel.
+- **The shop fits one screen, zoomed:** `World` draws in shop units at `ZOOM` 1.5, so 3 screen pixels per art pixel (until you expand it).
   Words go through `World._text()` (sharp at any zoom); mouse positions need `get_local_mouse_position()`. Machines you
   don't own are a taped outline: not drawn, not solid, no station (`MACHINE_AT`, `has_station()`).
 - **Everything on the floor is solid**, for you and for customers (they walk `_route()`s on the same grid). New
@@ -98,9 +115,22 @@ Key ideas:
 - **The day plan** (`Cfg.DAYS`, then `GROWTH` up to `LIMIT`): customers, how many at once, patience and corporate's
   sales goal. `Cfg.STARTS` is the day each job begins, `Cfg.NEEDS` the machine it takes (`Cfg.MACHINE_SHOP`). Without
   the machine they leave and corporate hears. After changing any of it, run `balance.gd`.
-- **Employees** (`Cfg.STAFF`, `Sim.run_staff()`): hired once, trained twice, no wages. Each covers some task types and
-  picks up that work by itself; `can_start()` says who's on something. Events they cause carry `by`. The view walks
-  them around (`World._move_staff()`).
+- **Employees** (`Cfg.STAFF`, `STAFF_LEVELS`, `Sim.run_staff()`) are full coworkers: anyone can do any job, start to
+  finish, through the same task API as you. `Sim._as(m, what)` puts one of them in your place (`workflow`, `set_aside`,
+  `task`) while they act; events they cause carry `by`. They take the next thing off `Sim._todo()` that nobody's on
+  (`on_it()`), leaning toward their `best` station. Hired once, no wages, four levels (pace, quality).
+- **Stations have room for so many** (`Cfg.ROOM`, `room_at()`, `using()`, `_no_spot()`); registers are numbered (a
+  customer's `reg`). No spot for your next step: the order goes back to the pool (`put_down`) for whoever's free. The
+  spot you're at (`sim.here`, set by the view) or heading for, and what your arrow points at, are yours for
+  `Cfg.DIBS` ticks from the last thing you did.
+- **More room** (`Cfg.SPACE`, the Extra spots tab; `Game.crowding()` says how much you need it, on the People tab): more registers, computers, tools, printers (`room`: a spot, `lane`: a
+  machine that runs its own orders, in `sim.machines`). `own` ones need the back room (`wing`), which needs the shop
+  to be yours. `World.EXTRAS` says where they stand and `World.spots()` where people do. The end-of-day report names the
+  worst wait (`Sim.bottleneck()`).
+- **Volume follows the crew:** `Cfg.plan_for()` adds each person's customers and goal to the day's plan, up to `MOST`:
+  corporate's cap is what the original room can handle; your own shop, and the back room, raise it.
+- **With the back room** the view steps back to `zoom` 1 (980 units wide, with the lot and the street showing). Heights
+  that go with words use `World._tall()`.
 - **Corporate** (`Cfg.HEAT`): heat 0 to 100 through the day. 60 at closing is a strike, 95 is two, three good days in a
   row clear one, three strikes end the game and delete the save (`Game.end_day()`).
 - **Old saves** load through `Game._from_v1()`. Bump `Game.VERSION` and add a step like it when a save's shape changes.
@@ -110,9 +140,9 @@ Key ideas:
 - Play: `$G --path .` (or open `project.godot` in the editor, F5)
 - Tests: `$G --headless --script res://tests/run_tests.gd`, then `minigames_test.gd`, `panel_test.gd`, `computer_test.gd`, `title_test.gd`,
   `world_test.gd`, `extras_test.gd`,
-  `ui_smoke.gd` the same way
+  `ui_smoke.gd` the same way (they can all run at once; `ui_smoke.gd -- first` and `-- busy` are its two halves, `shots_days.gd -- 1`, `2`, `3` its three parts)
 - Screenshots: `$G --path . --script res://tests/shots.gd` (jobs), `shots_days.gd` (hiring, buying, a busy day, losing), `shots_computer.gd` (every
-  computer screen, all to `playtest/godot-v9/`);
+  computer screen, all to `playtest/godot-v12/`);
   `$G --path . --script res://tests/peek.gd -- out.png [shop]`
 - Sounds: `$G --headless --script res://tools/make_sounds.gd && $G --headless --import`
 - Art: `$G --headless --script res://tools/make_art.gd && $G --headless --import`

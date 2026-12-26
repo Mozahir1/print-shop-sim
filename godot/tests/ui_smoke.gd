@@ -1,7 +1,7 @@
 extends SceneTree
 ## Drives the real main scene for a whole day: opens each station's panel for every step (so every hands-on
 ## widget gets built), then does the step through main.act(), the way a click would. Catches script errors in
-## the view. Run: godot --headless --script res://tests/ui_smoke.gd
+## the view. Run: godot --headless --script res://tests/ui_smoke.gd        (or one half: -- first, or -- busy)
 
 var main: Node
 var frames := 0
@@ -28,13 +28,20 @@ func _process(_dt: float) -> bool:
 	if frames < 3:
 		return false
 	var s: Sim = main.sim
-	if main.screen == "report" and stage == 0:
+	var only: String = OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else ""
+	if main.screen == "report" and stage == 0 and only == "first":
+		print("UI smoke: day 1 done, served %d, steps seen: %s" % [s.stats.served, steps_seen.keys()])
+		quit(0)
+		return true
+	if (main.screen == "report" or only == "busy") and stage == 0:
 		print("UI smoke: day 1 done, served %d" % s.stats.served)
 		stage = 1
 		main.game.day = 16
 		main.game.machines = Cfg.MACHINE_SHOP.map(func(m): return m.id)
-		main.game.staff = {"finisher": 1, "desk": 1, "clerk": 2, "cashier": 3}
-		for tab in ["staff", "machines", "equipment", "skills"]:
+		main.game.staff = {"finisher": 3, "desk": 2, "clerk": 2, "cashier": 3}
+		main.game.independent = true
+		main.game.owned = Cfg.SPACE.map(func(e): return e.id)
+		for tab in ["staff", "machines", "space", "equipment", "skills"]:
 			main.shop_tab = tab
 			main._show_upgrades()
 		main._start_day()

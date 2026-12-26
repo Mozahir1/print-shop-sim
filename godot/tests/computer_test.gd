@@ -129,7 +129,7 @@ func _run() -> void:
 	check(main.panel.pc.draft.media == "transfer" and main.panel.pc.draft.copies == c.spec.copies, "walking away keeps the form")
 	check(not main.panel.computer.buttons.enter.disabled, "everything picked: it can be entered")
 	await press("enter")
-	check(s.task != null and s.task.type == "enter_order", "Enter enters it")
+	check(s.task == null and s.current_step().get("type", "") == "send_job", "Enter enters it, with no wait after")
 	await finish_task()
 	check(Orders.wrong_fields(j.asked, j.spec).is_empty(), "the tiles entered what they asked for (%s)" % [Orders.wrong_fields(j.asked, j.spec)])
 	await press("send")

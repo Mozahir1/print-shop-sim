@@ -123,7 +123,7 @@ func run_tests() -> void:
 	check(ss.pkg(shc.package_id).status == "shredded", "shredded")
 	# new print kinds route to the right machines
 	check(Orders.machine_for({"media": "banner"}) == "wide" and Orders.machine_for({"media": "transfer"}) == "printer", "banners on the wide-format, transfers on the printer")
-	# shipping: charge at the counter, then everything at the bench in one visit
+	# shipping: all of it at the counter while they wait, then charge, then the bin
 	var sh := Sim.create(41, {})
 	sh.director.enabled = false
 	sh.listen = false
@@ -145,8 +145,69 @@ func run_tests() -> void:
 		stations.append(st.station)
 		sh.start_task(sh._req_for(st))
 		sh.tick(6)
-	check(order == ["ring_up", "pack", "tape", "weigh", "label", "bin"], "shipping order: ring up, then pack, tape, weigh, label, bin (%s)" % [order])
-	check(stations.slice(1).all(func(x): return x == "shipping"), "after ringing up, every step is at the shipping bench")
+	check(order == ["pack", "tape", "weigh", "label", "ring_up", "bin"], "shipping order: pack, tape, weigh, label, ring up, bin (%s)" % [order])
+	check(stations == ["counter", "counter", "counter", "counter", "counter", "shipping"], "all of it at the register but the bin (%s)" % [stations])
+	check(sh.revenue == Orders.ship_quote(ship_c.weight, ship_c.service).store and Sim.mood_of(ship_c) == "happy", "the right service: the right price and they're happy")
+	# the wrong service: they pay what it says, and they aren't happy
+	for service in Orders.SERVICES:
+		var ws := Sim.create(42, {})
+		ws.director.enabled = false
+		ws.listen = false
+		var wc := ws.spawn_customer("ship", {"service": "two_day"})
+		ws.next_please()
+		ws.start_task({"type": "talk"})
+		ws.start_task({"type": "respond", "choice": "take"})
+		var steps := 0
+		while ws.workflow != null and ws.current_step().type != "bin" and steps < 20:
+			steps += 1
+			var wr := ws._req_for(ws.current_step())
+			if wr.type == "label":
+				wr.service = service
+			check(ws.start_task(wr) == "", "%s goes ahead" % wr.type)
+			if wr.type in Sim.CHECKOUT:
+				ws.tick(6)
+			else:
+				check(ws.task == null, "%s is done when your hands are" % wr.type)
+		check(ws.revenue == Orders.ship_quote(wc.weight, service).store, "they pay for the service on the label (%s)" % service)
+		check((Sim.mood_of(wc) == "angry") == (service != "two_day"), "and only the one they asked for is right (%s: %s)" % [service, Sim.mood_of(wc)])
+	# self-serve: people with nothing against it take you up on it, and nearly all of them manage by themselves
+	var said_yes := {"plain": [0, 0], "hands-off": [0, 0]}
+	var stuck := [0, 0]
+	for n in 200:
+		var se := Sim.create(5000 + n, {})
+		se.director.enabled = false
+		se.listen = false
+		se.events_on = false
+		var sc := se.spawn_customer("quick_copies", {"timing": "wait"})
+		sc.trait = "hands-off" if n % 4 == 0 else null
+		if Orders.self_serve_blocker(sc.spec) != "":
+			continue
+		se.next_please()
+		se.start_task({"type": "talk"})
+		se.start_task({"type": "respond", "choice": "self_serve"})
+		var who: Array = said_yes["plain" if sc.trait == null else "hands-off"]
+		who[1] += 1
+		if sc.state == "self_serve":
+			who[0] += 1
+			check(se.workflow == null, "you don't have to walk them over")
+			se.tick(30)
+			stuck[1] += 1
+			if sc.state != "gone" or sc.outcome != "served":
+				stuck[0] += 1
+			elif sc.kind == "quick_copies":
+				check(se.revenue == Orders.self_serve_price(sc.spec), "they paid at the copier")
+	check(said_yes.plain[1] > 50 and said_yes.plain[0] == said_yes.plain[1], "ordinary people say yes to self-serve %s" % [said_yes])
+	check(said_yes["hands-off"][1] > 10 and said_yes["hands-off"][0] == 0, "hands-off people never do")
+	check(stuck[0] > 0 and stuck[0] < stuck[1] * 0.12, "hardly anyone gets stuck %s" % [stuck])
+	# over some ordinary days, most of the people using the copier never need you
+	var alone := 0
+	var helped := 0
+	for n in 12:
+		var od := Sim.create(700 + n, {"day": 6})
+		Bot.new("smart").play_day(od)
+		alone += od.stats.self_served
+		helped += od.customers.filter(func(c): return c.kind == "self_serve_help").size()
+	check(alone >= 20 and helped * 5 <= alone, "over 12 days %d used the copier and %d needed help" % [alone, helped])
 	check(ship_c.state == "gone" and sh.pkg(ship_c.package_id).status == "binned", "they leave after paying; the box ends up in the bin")
 	# every order gives you everything the form asks for: what they said, or the paper settles it
 	var gaps := []
@@ -219,7 +280,8 @@ func run_tests() -> void:
 	plain.spawn_customer("ship")
 	plain.next_please()
 	plain.start_task({"type": "talk"})
-	check(absf(fast.task.duration / plain.task.duration - 0.8) < 0.01, "quick hands: steps take 80% of the time")
+	check(fast.task == null and plain.task == null, "talking doesn't make you wait")
+	check(fast.perks.work_speed == 0.8, "quick hands: the clock runs slower while you work")
 	var g_save := Game.from_dict(Lines.ints(JSON.parse_string(JSON.stringify(gp.to_dict()))))
 	check(g_save.owned == gp.owned and g_save.skills == gp.skills and g_save.cash == gp.cash, "progress saves")
 	# a run of days carries over
@@ -231,6 +293,14 @@ func run_tests() -> void:
 	check(g.day == 4, "three days played")
 	var g2 := Game.from_dict(Lines.ints(JSON.parse_string(JSON.stringify(g.to_dict()))))
 	check(g2 != null and g2.day == 4, "saves round-trip")
+	# things we don't sell any more come back as money, and a paid box that was never packed is ready for the bin
+	var old := gp.to_dict().duplicate(true)
+	old.owned = ["packing_2", "bench_2", "register_2", "tools_2"]
+	old.cash = 500
+	old.carried = {"customers": [], "jobs": [], "packages": [{"id": 3, "customer_id": 1, "kind": "ship", "to": "Ann B.", "weight": 4, "service": "ground", "box": "small", "price": 500, "charge": 900, "status": "boxed", "taped": false, "paid": true, "label": null}]}
+	var back := Game.from_dict(Lines.ints(JSON.parse_string(JSON.stringify(old))))
+	check(back.owned == ["tools_2"] and back.cash == 500 + 15000 + 25000 + 70000, "old packing spots are refunded")
+	check(back.start_day().suggested().get("action", {}).get("type", "") == "bin", "and old boxes go in the bin")
 	# the ignore bot gets fired
 	var gi := Game.create(11)
 	for d in 10:
@@ -298,60 +368,158 @@ func _machines() -> void:
 		check(s.stats.served == 1 and s.stats.no_machine == 0, "with a camera you can take passport photos")
 
 
-## Each employee finishes their kind of work with nobody else touching it, and never what you're holding.
+## Runs a shop with nobody at the counter but the people you hired. Checks every tick that no station's over full and
+## nobody's on the same thing.
+func _run_alone(s: Sim, ticks: int) -> bool:
+	var fine := true
+	for i in ticks:
+		s.tick(0.5)
+		var at := {}
+		var on := {}
+		for m in s.staff:
+			if m.task != null:
+				at[m.task.station] = at.get(m.task.station, 0) + 1
+			for w in [m.workflow, m.set_aside]:
+				if w == null:
+					continue
+				for k in ["job_id", "package_id"]:
+					if w.get(k, -1) != -1:
+						var key := "%s%d" % [k, w[k]]
+						fine = fine and not on.has(key)
+						on[key] = true
+		for st in at:
+			if st != "counter":
+				fine = fine and at[st] <= s.room_at(st)
+		var regs := s.customers.filter(func(c): return c.state == "talking" and c.get("reg", -1) != -1).map(func(c): return c.reg)
+		for r in regs:
+			fine = fine and regs.count(r) == 1 and r < s.room_at("counter")
+	return fine
+
+
+## Everyone you hire can do everything you do, start to finish, and they share the shop's stations with you.
 func _staff() -> void:
 	var g := Game.create(8)
-	g.cash = 1000000
+	g.cash = 100000000
+	var spent := 0
 	for m in Cfg.STAFF:
-		for i in m.cost.size():
-			check(g.staff_cost(m.id) == m.cost[i] and g.hire(m.id) == "", "%s: hire and train %d" % [m.name, i + 1])
-		check(g.hire(m.id) != "", "%s can't be trained forever" % m.name)
-	check(g.cash == 1000000 - Cfg.STAFF.reduce(func(sum, m): return sum + m.cost.reduce(func(a, b): return a + b, 0), 0), "hiring costs what it says")
-	var spec := {"item": "flyer", "originals": 1, "copies": 10, "color": "bw", "media": "letter", "duplex": false, "finishing": "staple"}
-	var s: Sim
-	var c: Dictionary
-	for n in 20:  # (some people change their mind; find one who stays)
-		s = Sim.create(60 + n, {"staff": {"desk": 1, "finisher": 1, "cashier": 1, "clerk": 1}})
-		s.director.enabled = false
-		s.listen = false
-		c = s.spawn_customer("quick_copies", {"timing": "wait", "spec": spec})
-		s.next_please()
-		s.start_task({"type": "talk"})
-		s.tick(1.1)
-		s.start_task({"type": "respond", "choice": "take"})
-		s.tick(1)
-		if c.job_id != -1:
-			break
+		if m.get("own", false):
+			check(g.hire(m.id) != "", "%s needs the back room" % m.name)
+	g.buy("wing")
+	check(not "wing" in g.owned, "you can't expand corporate's building")
+	check(g.buy("printer_3") != "", "or fit a third printer in it")
+	g.buy_shop()
+	check(g.buy("wing") == "" and g.buy("printer_3") == "", "your own shop can grow")
+	g.cash = 100000000
+	for m in Cfg.STAFF:
+		check(g.staff_cost(m.id) == m.cost and g.hire(m.id) == "" and g.staff[m.id] == m.level, "hire %s, a level %d" % [m.name, m.level])
+		spent += m.cost
+		for lv in range(m.level, Cfg.STAFF_LEVELS.size()):
+			spent += Cfg.STAFF_LEVELS[lv].train
+			g.hire(m.id)
+		check(g.staff[m.id] == Cfg.STAFF_LEVELS.size() and g.hire(m.id) != "", "%s can't be trained forever" % m.name)
+	check(g.cash == 100000000 - spent, "hiring costs what it says")
+	# Anyone can do any job, alone, from hello to goodbye.
+	for m in Cfg.STAFF:
+		var worst := ""
+		for kind in Cfg.JOB_NAME:
+			var s := Sim.create(70, {"staff": {m.id: 2}, "machines": Cfg.MACHINE_SHOP.map(func(x): return x.id)})
+			s.director.enabled = false
+			s.here = ""
+			if kind == "web_order":
+				continue
+			var c := s.spawn_customer(kind)
+			_run_alone(s, 500)
+			var stuck := s.jobs.any(func(j): return j.status in ["new", "entered", "printed", "collected", "finished"]) or s.packages.any(func(p): return p.status in ["accepted", "paid", "packed", "taped", "weighed", "labeled"])
+			if c.state in ["line", "talking"] or stuck:
+				worst = kind
+		check(worst == "", "%s can do every kind of job alone %s" % [m.name, worst])
+	# A whole busy day with a full house, and you standing around.
+	var all := {}
+	for m in Cfg.STAFF:
+		all[m.id] = 3
+	var served := []
+	for second in [false, true]:
+		var perks := {"room_counter": 1, "room_computer": 1, "room_finishing": 1, "lane_printer": 1} if second else {}
+		var s := Sim.create(71, {"day": 20, "staff": all, "perks": perks, "machines": Cfg.MACHINE_SHOP.map(func(x): return x.id)})
+		check(_run_alone(s, 300), "a full house shares the stations%s" % (" and the second ones" if second else ""))
+		check(s.stats.served >= 8, "without you (%d served)" % s.stats.served)
+		served.append(s.stats.served)
+		if not second:
+			check(not s.bottleneck([]).is_empty(), "they get in each other's way")
+	check(served[1] > served[0], "second ones help (%d, up from %d)" % [served[1], served[0]])
+	# The first hire always helps. After that, more people sharing the same things get in each other's way, more each time,
+	# and extra spots fix it.
+	var crew := ["cashier", "clerk", "desk", "finisher"]
+	var by_size := []  # [ticks waited, customers served, heat] for 0 to 4 hires with nothing extra
+	for n in 6:
+		var sum := [0.0, 0.0, 0.0]
+		for i in 6:
+			var cg := Game.create(3000 + i * 17)
+			cg.day = 13
+			cg.machines = Cfg.MACHINE_SHOP.map(func(x): return x.id)
+			for k in mini(n, 4):
+				cg.staff[crew[k]] = Cfg.entry(Cfg.STAFF, crew[k]).level
+			if n == 5:  # (the same four, with the extra spots)
+				cg.owned = Cfg.SPACE.filter(func(e): return not e.get("own", false) and e.id != "wing").map(func(e): return e.id)
+			check(cg.crowding() == [0, 0, 1, 2, 3, 0][n], "crowding with %d hires" % n)
+			var cs := cg.start_day()
+			var cb := Bot.new("smart")
+			cb.human = true
+			cb.play_day(cs)
+			sum[0] += cs.waits.values().reduce(func(a, b): return a + b, 0.0) / 6.0
+			sum[1] += cs.stats.served / 6.0
+			sum[2] += cs.manager.heat / 6.0
+		by_size.append(sum)
+	check(by_size[1][0] < 8 and by_size[1][1] > by_size[0][1] * 1.3 and by_size[1][2] < by_size[0][2], "one hire helps, and is hardly ever in the way %s" % [by_size])
+	check(by_size[2][0] > by_size[1][0] and by_size[3][0] > by_size[2][0] * 1.5 and by_size[4][0] > by_size[3][0] * 1.3, "each one after that means more waiting")
+	check(by_size[5][0] < by_size[4][0] * 0.5 and by_size[5][1] > by_size[4][1], "and extra spots fix it")
+	# Two printers take two orders at once.
+	var two := Sim.create(72, {"perks": {"lane_printer": 1}})
+	two.director.enabled = false
+	for i in 2:
+		var c := two.spawn_customer("quick_copies", {"timing": "wait"})
+		var j := two.create_job(c, "counter", false, two.day, 100.0)
+		two.queue_job(j)
+	var both := false
+	for i in 40:
+		two.tick(0.25)
+		both = both or (two.printer.current != -1 and two.machines.printer_2.current != -1)
+	check(both, "two printers print two orders at once")
+	for i in 120:
+		two.tick(0.5)
+	check(two.jobs.all(func(j): return j.status == "printed"), "and finish them both")
+	# You come first: the spot you're at is yours, and so is what your arrow points at.
+	var s2 := Sim.create(73, {"staff": {"cashier": 4}})
+	s2.director.enabled = false
+	s2.spawn_customer("dropoff")
+	s2.here = "counter"
+	for i in 10:
+		s2.tick(0.5)
+	check(s2.line().size() == 1 and s2.next_please() == "", "nobody takes the register you're standing at")
+	s2.here = ""
+	var s3 := Sim.create(73, {"staff": {"cashier": 4}})
+	s3.director.enabled = false
+	s3.spawn_customer("dropoff")
+	s3.tick(1.0)
+	check(s3.line().size() == 1, "you get first pick")
 	for i in 60:
-		s.tick(1)
-	var j: Dictionary = s.job(c.job_id)
-	check(j.status == "bagged" or j.status == "picked_up", "you take the order, they do the rest (%s)" % j.status)
-	var box := s.spawn_customer("ship")
-	s.next_please()
-	s.start_task({"type": "talk"})
-	s.tick(1.1)
-	s.start_task({"type": "respond", "choice": "take"})
-	s.tick(2)
-	check(box.state != "gone", "they're having it shipped")
-	if s.current_step().get("type", "") == "ring_up":
-		s.start_task(s._req_for(s.current_step()))
-	for i in 60:
-		s.tick(1)
-	check(s.pkg(box.package_id).status in ["binned", "shipped"], "the clerk packs and bins it (%s)" % s.pkg(box.package_id).status)
-	var alone := Sim.create(60, {})
-	alone.director.enabled = false
-	for i in 60:
-		alone.tick(1)
-	check(alone.staff.is_empty(), "nobody works for free")
+		s3.tick(0.5)
+	check(s3.line().is_empty() and s3.stats.served == 1, "but it doesn't wait for you all day")
 	var one := func(level: int) -> int:
 		var st := Sim.create(61, {"staff": {"cashier": level}})
 		st.director.enabled = false
 		for i in 12:
 			st.spawn_customer("dropoff")
-		for i in 14:
+		for i in 22:
 			st.tick(1)
 		return st.staff[0].done
-	check(one.call(3) > one.call(1), "training makes them faster (%d vs %d)" % [one.call(3), one.call(1)])
+	check(one.call(4) > one.call(1), "training makes them faster (%d vs %d)" % [one.call(4), one.call(1)])
+	# More people, more customers, up to what the place can take.
+	var few := Cfg.plan_for(20, {}, {}, {})
+	var more := Cfg.plan_for(20, {"cashier": 1, "clerk": 3}, {}, {})
+	check(more.customers > few.customers and more.goal > few.goal, "people bring more customers, and more is expected")
+	check(Cfg.plan_for(60, all, {}, {}).customers <= Cfg.MOST.corporate, "corporate caps it at what fits")
+	check(Cfg.plan_for(60, all, {}, {}, true, true).customers > Cfg.MOST.corporate, "a bigger shop of your own takes more")
 
 
 ## Strikes: a bad day is one, an awful day is two, good days take one back, three and it's over.
@@ -396,6 +564,9 @@ func _old_saves() -> void:
 		Bot.new("smart").play_day(s)
 		g.end_day(s)
 	var d: Dictionary = Lines.ints(JSON.parse_string(JSON.stringify(g.to_dict())))
+	var hired: Dictionary = d.duplicate(true)
+	hired.staff = {"finisher": 1, "cashier": 3}
+	check(Game.from_dict(hired).staff == {"finisher": 3, "cashier": 3}, "people hired before keep their job, at least at the level they'd start at now")
 	for k in ["machines", "staff", "styles_owned", "good_days"]:
 		d.erase(k)
 	d.merge({"version": 1, "cash": 0, "write_ups": 2, "day": 8}, true)

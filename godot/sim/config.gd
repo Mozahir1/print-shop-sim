@@ -56,11 +56,11 @@ const LIMIT := {"customers": 32, "at_once": 20, "patience": 0.8, "goal": 95000}
 
 ## The day each kind of job starts coming in. (Anything not here comes from day 1.)
 const STARTS := {
-	"ship": 2, "self_serve_help": 2, "passport_photos": 3, "large_job": 4, "shredding": 5, "poster": 6,
+	"ship": 2, "passport_photos": 3, "large_job": 4, "shredding": 5, "poster": 6,
 	"web_order": 6, "tshirt": 7, "business_cards": 9, "stickers": 10, "large_format": 11, "banner": 13, "business": 15, "booklets": 17,
 }
 const JOB_NAME := {
-	"ship": "Shipping", "self_serve_help": "Self-serve help", "passport_photos": "Passport photos",
+	"ship": "Shipping", "passport_photos": "Passport photos",
 	"large_job": "Big copy jobs", "shredding": "Shredding", "poster": "Laminated posters", "web_order": "Web orders",
 	"tshirt": "Custom T-shirts", "business_cards": "Business cards", "large_format": "Large prints",
 	"banner": "Vinyl banners", "business": "Business clients", "stickers": "Stickers", "booklets": "Coil-bound booklets",
@@ -99,8 +99,8 @@ static func smudge_chance(day: int) -> float:
 
 
 const MIX := {
-	"quick_copies": 5, "large_job": 3, "poster": 2, "ship": 3, "dropoff": 2, "order_pickup": 0,
-	"package_pickup": 2, "self_serve_help": 2, "complaint": 0, "business": 0, "web_order": 2,
+	"quick_copies": 7, "large_job": 3, "poster": 2, "ship": 3, "dropoff": 2, "order_pickup": 0,
+	"package_pickup": 2, "complaint": 0, "business": 0, "web_order": 2,
 	"business_cards": 2, "large_format": 2,
 	"banner": 1, "tshirt": 2, "passport_photos": 2, "shredding": 2, "stickers": 2, "booklets": 2,
 }
@@ -193,7 +193,7 @@ const TIMING := {
 
 
 const REACTIONS := {
-	"go_alone": 0.2, "accept_self_serve": 0.65, "service_fee_balk": 0.25, "rush_balk": 0.3,
+	"go_alone": 0.45, "accept_self_serve": {"wait": 1.0, "back": 0.6, "tomorrow": 0.6}, "service_fee_balk": 0.25, "rush_balk": 0.3,
 	"balk_instead": {"standard": 4, "self_serve": 3, "leave": 2}, "accept_later": 0.55,
 }
 
@@ -235,9 +235,11 @@ const THOUGHTS := {"cooldown": 15, "shown_for": 8}
 
 const TRAITS := {
 	"chance": 0.35,
-	"weights": {"frantic": 3, "confused": 2, "cheapskate": 2, "chatty": 3},
-	"patience": {"frantic": 0.9, "confused": 1.0, "cheapskate": 1.0, "chatty": 1.15},
-	"extra_talk": {"frantic": 0, "confused": 1, "cheapskate": 0, "chatty": 1},
+	"weights": {"frantic": 3, "confused": 2, "cheapskate": 2, "chatty": 3, "hands-off": 1},
+	"patience": {"frantic": 0.9, "confused": 1.0, "cheapskate": 1.0, "chatty": 1.15, "hands-off": 1.0},
+	"extra_talk": {"frantic": 0, "confused": 1, "cheapskate": 0, "chatty": 1, "hands-off": 0},
+	"self_serve": {"hands-off": 0.0, "confused": 0.5},  # how likely they'll do it themselves (everyone else will: it's cheaper)
+	"needs_help": {"confused": 0.35},  # ...and how likely they'll get stuck (everyone else: SELF_SERVE.help_chance)
 	"fee_balk": 2.0,
 }
 
@@ -271,7 +273,7 @@ const PRINT_REQUESTS := {
 }
 
 const FULL_SERVICE := {"service_fee_cents": 200, "service_fee_under_cents": 1000, "rush_rate": 0.25, "rush_min_cents": 200}
-const SELF_SERVE := {"help_chance": 0.2, "setup_minutes": 5.0, "sides_per_minute": 20.0, "max_minutes": 20.0}
+const SELF_SERVE := {"help_chance": 0.06, "setup_minutes": 5.0, "sides_per_minute": 20.0, "max_minutes": 20.0}
 const SELF_SERVE_PER_SIDE := {"bw": {"letter": 10, "legal": 12, "tabloid": 20}, "color": {"letter": 45, "legal": 52, "tabloid": 90}}
 const PRICE_PER_SIDE := {"bw": {"letter": 15, "legal": 18, "tabloid": 30}, "color": {"letter": 59, "legal": 69, "tabloid": 118}}
 const CARDSTOCK_UPCHARGE := 20
@@ -348,42 +350,101 @@ const EQUIPMENT := [
 	{"id": "fast_printer", "name": "Faster printer", "cost": 25000, "text": "Prints 70% faster.", "perk": {"printer_speed": 1.7}},
 ]
 
-## People you can hire. Pay once and they're yours: they find their own work, in the steps they cover, and leave the
-## rest to you. cost is hiring, then each round of training. (Sim.run_staff does the working.)
+## More of what you have, for when people are waiting on each other: each adds a spot at a station (room), and a second
+## printer, card machine or wide printer runs its own orders too (lane). own: only fits once you've bought the shop and
+## knocked through the wall (the "wing" itself only needs the shop to be yours). Where they stand is World.EXTRAS.
+const SPACE := [
+	{"id": "computer_2", "name": "Second computer", "room": "computer", "cost": 30000, "text": "Two people can enter orders at once."},
+	{"id": "tools_2", "name": "Second set of tools", "room": "finishing", "cost": 30000, "text": "Two people can work at the finishing table."},
+	{"id": "printer_2", "name": "Second printer", "room": "printer", "lane": "printer", "cost": 50000, "text": "Two orders print at once, even when one jams."},
+	{"id": "register_3", "name": "Third register", "room": "counter", "cost": 40000, "text": "Three people can help customers at once."},
+	{"id": "wing", "name": "Expand the shop", "cost": 400000, "text": "Knock through the wall: a whole back room, for more machines and more people."},
+	{"id": "register_4", "name": "Fourth register", "room": "counter", "cost": 90000, "own": true, "text": "The whole length of the counter, open."},
+	{"id": "computer_3", "name": "Third computer", "room": "computer", "cost": 70000, "own": true, "text": "Its own desk, in the back room."},
+	{"id": "table_2", "name": "Second worktable", "room": "finishing", "cost": 90000, "own": true, "text": "A whole second finishing table."},
+	{"id": "printer_3", "name": "Third printer", "room": "printer", "lane": "printer", "cost": 120000, "own": true, "text": "Another full-size printer."},
+	{"id": "press_2", "name": "Second heat press", "room": "press", "cost": 60000, "own": true, "text": "Two people can press shirts at once."},
+	{"id": "shredder_2", "name": "Second shredder", "room": "shredder", "cost": 40000, "own": true, "text": "Twice the shredding."},
+	{"id": "wide_2", "name": "Second wide printer", "lane": "wide", "cost": 90000, "own": true, "text": "Two banners print at once."},
+	{"id": "cards_2", "name": "Second card machine", "lane": "cards", "cost": 60000, "own": true, "text": "Two boxes of cards at once."},
+]
+## Things the shop used to sell (every shop has two registers now): what you paid comes back.
+const NO_LONGER_SOLD := {"register_2": 15000, "packing_2": 25000, "bench_2": 70000}
+## How many people fit at each station before you buy more. Two registers, so your first hire always helps; after that
+## it's more people sharing the same things, until it catches up with you.
+const ROOM := {"counter": 2, "computer": 1, "finishing": 1, "shipping": 2, "press": 1, "shredder": 1, "photo": 1, "printer": 2, "shelf": 3, "self_serve": 2}
+
+## People you can hire. They do everything you do, start to finish, beside you: they take the next thing nobody's on.
+## Pay once. level is how good they are when they start (STAFF_LEVELS); best is the station they're quicker at and
+## drift toward. own: they need the back room. (Sim.run_staff does the working.)
 const STAFF := [
-	{"id": "cashier", "name": "Jules", "role": "Cashier", "station": "counter", "cost": [9000, 30000, 70000],
-		"text": "Hands over finished orders and packages, and takes drop-offs.", "about": "Knows everyone in town.",
-		"covers": ["serve"],
+	{"id": "cashier", "name": "Jules", "best": "counter", "level": 1, "cost": 20000, "about": "Knows everyone in town.",
 		"look": {"skin": "skin2", "hair": "ink", "style": 2, "extra": "none"}},
-	{"id": "clerk", "name": "Brody", "role": "Shipping clerk", "station": "shipping", "cost": [11000, 35000, 80000],
-		"text": "Packs, labels and bins packages, meets the truck, and shreds.", "about": "Moves slowly. Never drops a box.",
-		"covers": ["hand_off", "bin", "pack", "tape", "weigh", "label", "shred"],
+	{"id": "clerk", "name": "Brody", "best": "shipping", "level": 1, "cost": 45000, "about": "Moves slowly. Never drops a box.",
 		"look": {"skin": "skin0", "hair": "orange", "style": 0, "extra": "cap"}},
-	{"id": "desk", "name": "Corinne", "role": "Order desk", "station": "computer", "cost": [12000, 40000, 90000],
-		"text": "Types in orders, opens web orders, and fixes jams, paper and the Wi-Fi.", "about": "Reads every email twice.",
-		"covers": ["clear_jam", "load_paper", "fix_card_reader", "restart_router", "open_message", "enter_order", "send_job", "fix_copier"],
+	{"id": "desk", "name": "Corinne", "best": "computer", "level": 2, "cost": 130000, "about": "Reads every email twice.",
 		"look": {"skin": "skin4", "hair": "grey", "style": 3, "extra": "glasses"}},
-	{"id": "finisher", "name": "Walt", "role": "Finisher", "station": "finishing", "cost": [15000, 45000, 100000],
-		"text": "Collects prints, then staples, cuts, laminates, presses and bags them.", "about": "Folds napkins into perfect thirds.",
-		"covers": ["collect", "trim", "reprint", "finish", "press", "grommets", "roll", "bag"],
+	{"id": "finisher", "name": "Walt", "best": "finishing", "level": 3, "cost": 260000, "about": "Folds napkins into perfect thirds.",
 		"look": {"skin": "skin3", "hair": "grey", "style": 5, "extra": "beard"}},
+	{"id": "printer", "name": "Nadia", "best": "printer", "level": 2, "cost": 200000, "own": true, "about": "Can hear a paper jam coming.",
+		"look": {"skin": "skin1", "hair": "wood_d", "style": 1, "extra": "none"}},
+	{"id": "press", "name": "Theo", "best": "press", "level": 3, "cost": 350000, "own": true, "about": "Irons everything. Even socks.",
+		"look": {"skin": "skin4", "hair": "ink", "style": 0, "extra": "glasses"}},
 ]
-## What each level of staff is like: ticks a step takes on top of its own time, how fast they are, how good.
+## What each level is like. pace: times how long your hands would take. quality: how their work turns out. train: what
+## it costs to get someone up to this level. customers, at_once, goal: a shop with more hands gets sent more people, and
+## more is expected of it (all of these are for the person, not on top of the level before).
 const STAFF_LEVELS := [
-	{"extra": 4.0, "pace": 1.3, "quality": [0.55, 0.85]},
-	{"extra": 3.0, "pace": 1.0, "quality": [0.7, 0.95]},
-	{"extra": 2.0, "pace": 0.75, "quality": [0.85, 1.0]},
+	{"name": "Trainee", "pace": 1.4, "quality": [0.5, 0.8], "about": "Slow, and it shows.", "train": 0, "customers": 4, "at_once": 2, "goal": 5000},
+	{"name": "Associate", "pace": 1.15, "quality": [0.6, 0.92], "about": "Steady hands.", "train": 40000, "customers": 5, "at_once": 2, "goal": 7000},
+	{"name": "Senior", "pace": 1.0, "quality": [0.75, 1.0], "about": "As good as you.", "train": 90000, "customers": 7, "at_once": 3, "goal": 10000},
+	{"name": "Expert", "pace": 0.8, "quality": [0.88, 1.0], "about": "Fast, and nearly perfect.", "train": 180000, "customers": 9, "at_once": 4, "goal": 14000},
 ]
+## Quicker at their best station. And whatever your arrow points at is yours for a while before anyone else takes it.
+const STAFF_BEST := 0.75
+## Ticks to walk over to another station.
+const STAFF_WALK := 0.5
+const DIBS := 9.0
+## About how many ticks a step takes someone's hands, on top of its own time. Anything not here is "other".
+const HANDS := {
+	"talk": 1.0, "respond": 1.5, "enter_order": 5.0, "send_job": 0.5, "collect": 2.0, "trim": 5.0, "finish": 4.5, "roll": 3.5,
+	"grommets": 5.0, "press": 5.0, "bag": 2.0, "pack": 4.0, "tape": 3.0, "weigh": 1.5, "label": 3.5, "take_photo": 4.5,
+	"cut_photos": 4.5, "shred": 6.0, "clear_jam": 4.5, "fix_copier": 4.0, "other": 2.0,
+}
+## The most people corporate sends one shop in a day, whoever works there: what the original room can take. Your own
+## shop goes by what you make of it, and a bigger one gets noticed.
+const MOST := {"corporate": 46, "own": 56, "wing": 90}
+const WING := {"customers": 8, "at_once": 4}
+
+
+## How a day goes for this shop: the day's plan, the people who work there, the kind of day, and what people say.
+static func plan_for(day: int, hired: Dictionary, sp: Dictionary, word: Dictionary, independent := false, wing := false) -> Dictionary:
+	var plan := day_plan(day).duplicate()
+	for id in hired:
+		var lv: Dictionary = STAFF_LEVELS[int(hired[id]) - 1]
+		for k in ["customers", "at_once", "goal"]:
+			plan[k] += lv[k]
+	if wing:
+		plan.customers += WING.customers
+		plan.at_once += WING.at_once
+	var most: int = MOST.wing if wing else (MOST.own if independent else MOST.corporate)
+	plan["full"] = plan.customers >= most  # (as many as the place can take)
+	plan.customers = mini(plan.customers, most)
+	plan.customers = maxi(3, roundi(plan.customers * sp.get("customers", 1.0) * word.get("customers", 1.0)))
+	plan.patience *= sp.get("patience", 1.0)
+	plan.goal = goal_for(plan.goal, sp)
+	return plan
+
 
 ## Skills: one point a level.
 const SKILLS := [
 	{"id": "order_entry", "name": "Order entry", "text": "Orders fill themselves in correctly on the computer.", "perk": {"auto_order": true}},
-	{"id": "label_pro", "name": "Label pro", "text": "Shipping labels fill themselves in.", "perk": {"auto_label": true}},
-	{"id": "quick_hands", "name": "Quick hands", "text": "Every job takes 20% less time.", "perk": {"work_speed": 0.8}},
+	{"id": "label_pro", "name": "Label pro", "text": "The right shipping service picks itself.", "perk": {"auto_label": true}},
+	{"id": "quick_hands", "name": "Quick hands", "text": "The clock runs 20% slower while you're working.", "perk": {"work_speed": 0.8}},
 	{"id": "people_person", "name": "People person", "text": "Customers wait 25% longer before they get annoyed.", "perk": {"patience": 1.25}},
 	{"id": "perfectionist", "name": "Perfectionist", "text": "Tips start at 80% quality instead of 90%, and they're bigger.", "perk": {"tip_at": 0.8, "tip_rate": 0.2}},
 	{"id": "steady_hands", "name": "Steady hands", "text": "Every timing bar's green zone is 30% wider.", "perk": {"timing_zone": 1.3}},
-	{"id": "good_boss", "name": "Good boss", "text": "Everyone you hire works 25% faster.", "perk": {"staff_speed": 0.75}},
+	{"id": "good_boss", "name": "Good boss", "text": "Everyone who works for you is 25% faster.", "perk": {"staff_speed": 0.75}},
 ]
 
 

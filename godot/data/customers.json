@@ -63,6 +63,30 @@
     {
       "speaker": "customer",
       "moment": "request",
+      "request": "self_serve_help",
+      "text": "Which way up do these go in?"
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
+      "request": "self_serve_help",
+      "text": "It's asking me for a paper size. I don't have an answer."
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
+      "request": "self_serve_help",
+      "text": "I pressed the green button. Then I pressed all of them."
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
+      "request": "self_serve_help",
+      "text": "It only copied my thumb."
+    },
+    {
+      "speaker": "customer",
+      "moment": "request",
       "request": "complaint",
       "about": "damaged_box",
       "text": "This box came back damaged."
@@ -106,8 +130,56 @@
     {
       "speaker": "customer",
       "moment": "reaction",
+      "reaction": "accept_self_serve",
+      "text": "Oh, that's cheaper. Sure."
+    },
+    {
+      "speaker": "customer",
+      "moment": "reaction",
+      "reaction": "accept_self_serve",
+      "text": "I can press a button. Okay."
+    },
+    {
+      "speaker": "customer",
+      "moment": "reaction",
+      "reaction": "accept_self_serve",
+      "text": "Works for me."
+    },
+    {
+      "speaker": "customer",
+      "moment": "reaction",
+      "reaction": "go_alone",
+      "text": "Just using the copier. Don't mind me."
+    },
+    {
+      "speaker": "customer",
+      "moment": "reaction",
+      "reaction": "go_alone",
+      "text": "I know how it works. I've got it."
+    },
+    {
+      "speaker": "customer",
+      "moment": "reaction",
+      "reaction": "go_alone",
+      "text": "Copier's free? Great."
+    },
+    {
+      "speaker": "customer",
+      "moment": "reaction",
       "reaction": "refuse_self_serve",
       "text": "I'd rather you did it."
+    },
+    {
+      "speaker": "customer",
+      "moment": "reaction",
+      "reaction": "refuse_self_serve",
+      "text": "Me? No. You do it."
+    },
+    {
+      "speaker": "customer",
+      "moment": "reaction",
+      "reaction": "refuse_self_serve",
+      "text": "I don't touch those."
     },
     {
       "speaker": "customer",
@@ -191,6 +263,16 @@
     },
     {
       "speaker": "customer",
+      "moment": "wrong_service",
+      "text": "That's not the shipping I asked for."
+    },
+    {
+      "speaker": "customer",
+      "moment": "wrong_service",
+      "text": "I said how fast it had to be. That's not it."
+    },
+    {
+      "speaker": "customer",
       "moment": "wrong_bag",
       "text": "This isn't mine."
     },
@@ -266,6 +348,18 @@
       "moment": "trait",
       "trait": "chatty",
       "text": "Hello! Love the store. Have you worked here long?"
+    },
+    {
+      "speaker": "customer",
+      "moment": "trait",
+      "trait": "hands-off",
+      "text": "Hi. I don't do machines. That's what you're for."
+    },
+    {
+      "speaker": "customer",
+      "moment": "trait",
+      "trait": "hands-off",
+      "text": "Last time I used a copier, they had to call someone. You do it."
     },
     {
       "speaker": "customer",

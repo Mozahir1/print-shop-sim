@@ -330,7 +330,7 @@ func _start_day() -> void:
 	world.vis.clear()
 	world.player = World.STATIONS.counter.stand
 	world.svis.clear()
-	world.truck_x = 760.0
+	world.truck_x = world.width() + 107.0
 	world.stop()
 	notes_sig = ""
 	panel.pc = Computer.fresh_state()  # (nothing half-typed from a day you left)
@@ -392,12 +392,15 @@ func _end_day() -> void:
 	else:
 		game.save()
 	screen = "report"
+	var fix: Dictionary = sim.bottleneck(game.owned).get("fix", {})
+	if not fix.is_empty() and game.can_buy(fix.id) == "":
+		shop_tab = "space"  # (the shop opens on what would have helped)
 	if result.outcome in ["write_up", "fired"]:
 		Sfx.play("strike")
 	cards.report(result, r)
 
 
-const SHOP_TABS := [["staff", "People"], ["machines", "Machines"], ["equipment", "Equipment"], ["skills", "Skills"], ["regulars", "Regulars"]]
+const SHOP_TABS := [["staff", "People"], ["machines", "Machines"], ["space", "Extra spots"], ["equipment", "Equipment"], ["skills", "Skills"], ["regulars", "Regulars"]]
 
 
 ## Between days: hire people, buy machines and equipment with cash, and spend skill points.
@@ -427,11 +430,11 @@ func _show_upgrades() -> void:
 	_buyout(top)
 	var bar := "Cash %s     Level %d (%d / %d XP)%s" % [Lines.money(game.cash), game.level, game.xp, game.xp_to_next(), "" if game.independent else "     Strikes: %d of %d" % [game.write_ups, Cfg.HEAT.strikes]]
 	v.add_child(_label(bar, 20, Color("#a3d07a")))
-	var plan := Cfg.day_plan(game.day)
+	var plan := Cfg.plan_for(game.day, game.staff, Cfg.entry(Cfg.SPECIALS, game.special), game.word_of_mouth(), game.independent, "wing" in game.owned)
 	var sp := Cfg.entry(Cfg.SPECIALS, game.special)
-	var word := game.word_of_mouth()
-	var coming := maxi(3, roundi(plan.customers * sp.get("customers", 1.0) * word.get("customers", 1.0)))
-	v.add_child(_label("Day %d: about %s, %s %s in sales.%s" % [game.day, Lines.plural(coming, "customer"), "aim for" if game.independent else "and corporate wants", Lines.money(Cfg.goal_for(plan.goal, sp)).trim_suffix(".00"), "  %s: %s" % [sp.name, sp.text] if not sp.is_empty() else ""], 17))
+	v.add_child(_label("Day %d: about %s, %s %s in sales.%s" % [game.day, Lines.plural(plan.customers, "customer"), "aim for" if game.independent else "and corporate wants", Lines.money(plan.goal).trim_suffix(".00"), "  %s: %s" % [sp.name, sp.text] if not sp.is_empty() else ""], 17))
+	if plan.full:
+		v.add_child(_label("That's as many as %s." % ("this place can take" if "wing" in game.owned else ("fit in here. Expand the shop to take more" if game.independent else "corporate sends a shop this size. Your own shop could take more")), 15, Color("#c8c6d0")))
 	for l in _new_job_lines(game.day, "New on day %d" % game.day) + _new_job_lines(game.day + 1, "And on day %d" % (game.day + 1)):
 		v.add_child(_label(l[0], 17, l[2]))
 	var tabs := HBoxContainer.new()
@@ -443,21 +446,32 @@ func _show_upgrades() -> void:
 			shop_tab = id
 			_show_upgrades()
 		var b := _button(x[1] + (" (%d)" % game.skill_points if id == "skills" and game.skill_points > 0 else ""), pick, Color("#c9a53a") if shop_tab == id else Color("#5a4e66"))
-		b.custom_minimum_size = Vector2(172, 42)
+		b.custom_minimum_size = Vector2(156, 42)
 		shop_buttons["tab:" + id] = b
 		tabs.add_child(b)
+	if shop_tab in ["staff", "space"]:
+		_sharing(v)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 10)
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(grid)
+	if shop_tab == "space":  # (a long list)
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.add_child(grid)
+		v.add_child(scroll)
+	else:
+		v.add_child(grid)
 	if shop_tab == "regulars":
 		grid.columns = 3
 		for r in Lines.data("regulars").people:
 			grid.add_child(_regular_card(r))
 	else:
-		for it in {"staff": Cfg.STAFF, "machines": Cfg.MACHINE_SHOP, "equipment": Cfg.EQUIPMENT, "skills": Cfg.SKILLS}[shop_tab]:
+		for it in {"staff": Cfg.STAFF, "machines": Cfg.MACHINE_SHOP, "equipment": Cfg.EQUIPMENT, "skills": Cfg.SKILLS, "space": Cfg.SPACE}[shop_tab]:
+			if it.get("own", false) and not game.independent:
+				continue  # (nothing for a shop that isn't yours)
 			grid.add_child(_shop_card(it))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -468,6 +482,38 @@ func _show_upgrades() -> void:
 		shop_buttons[b[0]] = go
 		row.add_child(go)
 	v.add_child(row)
+
+
+## How many of you there are and what you share, and where to get more of it.
+func _sharing(into: Container) -> void:
+	var people := game.staff.size() + 1
+	var pk := game.perks()
+	var have := func(st: String) -> int: return Cfg.ROOM[st] + int(pk.get("room_" + st, 0))
+	var share := "%s, %s and %s" % [Lines.plural(have.call("counter"), "register"), Lines.plural(have.call("computer"), "computer"), Lines.plural(have.call("finishing"), "worktable spot")]
+	var crowd := game.crowding()
+	var words := "Just you, with %s. One more person fits right in." % share
+	var color := Color("#a3d07a")
+	if people > 1:
+		words = "%d of you share %s. " % [people, share]
+		if crowd == 0:
+			words += "Plenty to go around."
+		elif crowd == 1:
+			words += "You'll bump into each other now and then."
+			color = Color("#f2cf5b")
+		else:
+			words += "You'll be waiting on each other a lot."
+			color = Color("#f2a65a")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var l := _label(words, 17, color)
+	row.add_child(l)
+	if shop_tab == "staff" and crowd > 0:
+		var pick := func():
+			shop_tab = "space"
+			_show_upgrades()
+		shop_buttons["more_spots"] = _button("Get extra spots", pick, Color("#5f9e4a"))
+		row.add_child(shop_buttons["more_spots"])
+	into.add_child(row)
 
 
 ## What a day starts, as lines for the shop screen: [words, size, color].
@@ -547,24 +593,31 @@ func _regular_card(r: Dictionary) -> Control:
 	return card
 
 
+const STAFF_BEST := {"counter": "at the counter", "shipping": "at shipping", "computer": "on the computer", "finishing": "at finishing", "printer": "at the printers", "press": "on the heat press"}
+
+
 ## One thing to hire, buy or learn: what it is, what it does, and a button.
 func _shop_card(it: Dictionary) -> Control:
 	var id: String = it.id
 	var why := ""
 	var label := ""
 	var title: String = it.name
-	var text: String = it.text
+	var text: String = it.get("text", "")
 	var have := false
 	match shop_tab:
 		"staff":
 			var level: int = game.staff.get(id, 0)
 			have = level > 0
 			why = game.can_hire(id)
-			title = "%s, %s" % [it.name, it.role.to_lower()]
-			if have:
-				title += "  (level %d of %d)" % [level, it.cost.size()]
+			var lv: Dictionary = Cfg.STAFF_LEVELS[(level if have else it.level) - 1]
+			title = "%s, %s" % [it.name, lv.name.to_lower()]
 			label = "Fully trained" if game.staff_cost(id) < 0 else "%s %s" % ["Train" if have else "Hire", Lines.money(game.staff_cost(id)).trim_suffix(".00")]
-			text = "%s %s" % [it.text, it.about if not have else "Training makes them faster and better at it."]
+			text = "%s Quickest %s. %s" % [lv.about, STAFF_BEST[it.best], it.about]
+			if not have:
+				text = "Does everything you do. %s Brings in about %d more customers a day." % [text, lv.customers]
+			elif level < Cfg.STAFF_LEVELS.size():
+				var up: Dictionary = Cfg.STAFF_LEVELS[level]
+				text = "%s\nNext: %s. %s About %d more customers a day." % [text, up.name.to_lower(), up.about, up.customers - lv.customers]
 		"skills":
 			have = id in game.skills
 			why = game.can_learn(id)
@@ -594,6 +647,10 @@ func _shop_card(it: Dictionary) -> Control:
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(300, 0)
 	words.add_child(desc)
+	if shop_tab in ["staff", "space"] and not have and why != "" and why != "Not enough cash.":
+		words.add_child(_label(why, 13, Color("#f2a65a")))
+	if shop_tab == "space" and not have and it.get("room", "") != "" and it.room == game.slow_spot():
+		words.add_child(_label("People waited on each other for this yesterday.", 13, Color("#f2cf5b")))
 	row.add_child(words)
 	var get_it := func():
 		var err: String = game.hire(id) if shop_tab == "staff" else (game.learn(id) if shop_tab == "skills" else game.buy(id))
@@ -623,6 +680,8 @@ func _shop_picture(it: Dictionary) -> Control:
 		tex = face
 	elif shop_tab == "machines":
 		tex = Art.tex(it.id)
+	elif shop_tab == "space":
+		tex = Art.tex(World.EXTRAS.get(it.id, {}).get("art", "register" if it.id != "wing" else "icon_keys"))
 	if tex == null:
 		return null
 	var pic := TextureRect.new()
@@ -674,12 +733,12 @@ func act(req: Dictionary) -> void:
 		toast(err, Color("#f2a65a"))
 
 
-func go_to(station: String) -> void:
+func go_to(station: String, near := world.player) -> void:
 	close_panel()
-	if world.near_station() == station:
+	if world.near_station() == station and near.distance_to(world.player) < 90.0:
 		open_panel(station)
 	else:
-		world.walk_to_station(station)
+		world.walk_to_station(station, near)
 
 
 func open_panel(st: String) -> void:
@@ -689,7 +748,7 @@ func open_panel(st: String) -> void:
 	_auto_checkout()
 	panel.open(st)
 	world.stop()
-	world.player = World.STATIONS[st].stand
+	world.walk_to(world.spot_for(st).at)  # (the last step, up to where you work)
 
 
 ## Checkout isn't something you do, it just happens: at the counter with their order, it runs by itself.
@@ -780,7 +839,9 @@ func _rate() -> float:
 		return base * Cfg.CLOCK.overtime
 	if sim.task != null:
 		return base
-	if not sim.current_step().is_empty() or not sim.line().is_empty() or panel.visible:
+	if not sim.current_step().is_empty() or panel.visible:
+		return base * Cfg.CLOCK.deciding * sim.perks.get("work_speed", 1.0)
+	if not sim.line().is_empty():
 		return base * Cfg.CLOCK.deciding
 	if sim.active_count() == 0 and sim.workflow == null:
 		return base * Cfg.CLOCK.quiet
@@ -801,6 +862,7 @@ func _process(dt: float) -> void:
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 			dir.y += 1
 		world.move(dir, dt)
+	sim.here = "counter" if not dialogue.is_empty() else (panel_station if panel.visible else "")
 	sim.tick(_rate() * dt)
 	_drain_events()
 	_auto_checkout()
@@ -843,6 +905,13 @@ func _drain_events() -> void:
 			"paper_out":
 				Sfx.play("warn")
 				toast("The printer's out of paper.", Color("#f2a65a"))
+			"put_down":
+				toast("%s Someone will pick this one up." % e.text, Color("#c8c6d0"))
+				close_panel()
+			"reply":
+				if e.get("by", "") == "":
+					panel.reply = e if panel_station == "counter" else {}
+					toast("%s: \"%s\" %s" % [e.name, e.text, e.result], Color("#f2a65a") if e.no else Color("#f2cf5b"))
 			"caption":
 				toast("\"%s\"" % e.text, Color("#c8c6d0"))
 			"task_done":
@@ -870,6 +939,8 @@ func _drain_events() -> void:
 
 ## Where something just happened: at you, or at whichever employee did it.
 func _where(e: Dictionary) -> Vector2:
+	if e.has("at"):  # (paid at the machine)
+		return World.STATIONS[e.at].rect.get_center()
 	return world.svis.get(e.get("by", ""), world.player)
 
 
@@ -1031,12 +1102,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if sim.task != null:
 			return
 		var p := world.get_local_mouse_position()
-		if p.y < 0 or p.x * World.ZOOM > RAIL_X:
+		if p.y < 0 or p.x > world.width():
 			return
 		if panel.visible:
 			close_panel()
-		var st := world.station_at(p)
-		if st != "":
-			go_to(st)
+		var hit := world.hit_at(p)
+		if not hit.is_empty():
+			go_to(hit.station, hit.near)
 		else:
 			world.walk_to(p)

@@ -100,7 +100,7 @@ func _run() -> void:
 			w.walk_to_station(b)
 			if a != b and (w.path.is_empty() or w.path[-1] != World.STATIONS[b].stand):
 				check(false, "no way from the %s to the %s" % [a, b])
-	var places := {"counter": World.TALK_SPOT, "cashier": Vector2(World.CASHIER_X, World.TALK_SPOT.y), "photo": World.PHOTO_SPOT, "copier": Vector2(100, 402), "copier 2": Vector2(142, 402)}
+	var places := {"counter": World.TALK_SPOT, "second register": Vector2(246, World.TALK_SPOT.y), "photo": World.PHOTO_SPOT, "copier": Vector2(100, 402), "copier 2": Vector2(142, 402)}
 	for i in World.CHAIRS:
 		places["chair %d" % i] = World.chair_at(i) - Vector2(0, 6)
 	for i in 3:
@@ -125,17 +125,83 @@ func _run() -> void:
 			check(w.vis[1].distance_to(leg) < 1, "customers get to %s and back" % name)
 		check(not through, "without walking through anything (%s)" % name)
 	w.vis.clear()
-	# --- your people can reach everything they work at
-	for m in Cfg.STAFF:
-		for at in World.STATIONS:
-			if at == "door":
-				continue
-			var spot := w.staff_spot(m.id, at)
-			w.svis[m.id] = w.staff_spot(m.id, m.station)
-			w.cpath.clear()
+	# --- click anywhere on a thing and you go to it, and it opens
+	for id in World.MACHINE_AT:
+		check(w.has_machine(id), "has the %s" % id)
+	for k in World.PLACES:
+		for p in w._sprites_at(k):
+			var size := Art.size_of(p[0])
+			var missed := 0
+			for fx in [0.04, 0.3, 0.5, 0.7, 0.96]:
+				for fy in [0.04, 0.3, 0.5, 0.7, 0.96]:
+					if w.station_at(p[1] + Vector2(size.x * fx, size.y * (fy - 1.0))) != k and w.station_at(p[1] + Vector2(size.x * fx, size.y * (fy - 1.0))) != "counter":
+						missed += 1
+			check(missed == 0, "all of the %s is clickable (%d missed)" % [p[0], missed])
+	check(w.station_at(Vector2(434, 141)) == "computer", "the top of the monitor is the computer")
+	check(w.station_at(Vector2(434, 218)) == "computer", "and so is its name on the floor")
+	check(w.station_at(Vector2(434, 234)) == "", "but not the floor where you stand")
+	w.set_process(true)
+	for k in World.STATIONS:
+		for from in [Vector2(434, 142), Vector2(320, 400)]:
+			w.player = from
+			main.close_panel()
+			var hit: Dictionary = w.hit_at(w._bounds(k).get_center())
+			main.go_to(hit.station, hit.near)
 			for i in 400:
-				w._step_along(w.svis, m.id, spot, 5.0)
-			check(not w.solid_at(spot) and w.svis[m.id].distance_to(spot) < 1, "%s can get to the %s" % [m.name, at])
+				if main.panel_station != "":
+					break
+				w._process(1.0 / 20.0)
+			check(main.panel_station == k and w.player.distance_to(World.STATIONS[k].stand) < 40, "clicking the %s goes there and opens it (%s, %s)" % [k, main.panel_station, w.player])
+	main.close_panel()
+	w.stop()
+	w.set_process(false)
+	# --- everyone can reach every spot, in the shop as it is and with the back room, without going through anything
+	main.game.independent = true
+	for owned in [["register_3", "computer_2", "tools_2", "printer_2"], Cfg.SPACE.map(func(e): return e.id)]:
+		main.game.owned = owned.duplicate()
+		w.dress(main.game)
+		w.splace.clear()
+		var all_spots := []
+		for at in World.STATIONS:
+			for sp in w.spots(at):
+				check(not w.solid_at(sp.at), "room to stand at the %s %s" % [at, sp.id])
+				all_spots.append(sp.at)
+		for id in owned:
+			if World.EXTRAS.has(id) and World.EXTRAS[id].has("art"):
+				var e: Dictionary = World.EXTRAS[id]
+				var hit: Dictionary = w.hit_at(e.at + Vector2(Art.size_of(e.art).x / 2.0, -Art.size_of(e.art).y / 2.0))
+				check(hit.get("station", "") == e.station and (not e.has("stand") or w.spot_for(e.station, hit.near).id == id), "clicking the %s goes to it" % id)
+		for a in all_spots:
+			var lost := 0
+			for b in all_spots:
+				w.svis["cashier"] = a
+				w.cpath.clear()
+				for i in 500:
+					var was: Vector2 = w.svis["cashier"]
+					w._step_along(w.svis, "cashier", b, 5.0)
+					if was == w.svis["cashier"]:
+						break
+				w.player = a
+				w.walk_to(b)
+				if w.svis["cashier"].distance_to(b) > 1 or (a != b and a.distance_to(b) > 12 and (w.path.is_empty() or w.path[-1] != b)):
+					lost += 1
+			check(lost == 0, "a way from %s to everywhere (%d)" % [a, lost])
+		for reg in w.spots("counter").size():
+			w.vis[1] = w.outside(1)
+			w.cpath.clear()
+			for i in 1500:
+				w._walk_customer(1, w.talk_spot(reg), 4.0)
+			check(w.vis[1].distance_to(w.talk_spot(reg)) < 1, "customers get to register %d" % reg)
+	check(w.zoom == 1.0, "the view steps back for a bigger shop")
+	w.player = World.EXTRAS.table_2.stand
+	check(w.near_station() == "finishing" and w.spot_for("finishing").id == "table_2", "the back room's worktable is a finishing table")
+	w.splace = {"clerk": {"key": "", "at": World.EXTRAS.table_2.stand, "face": 1, "busy": true}}
+	check(w.spot_for("finishing").id != "table_2", "you go to one nobody's using")
+	w.splace.clear()
+	main.game.owned = []
+	main.game.independent = false
+	w.vis.clear()
+	w.dress(main.game)
 	w.svis.clear()
 	w.set_process(true)
 	# --- making it yours
@@ -202,13 +268,16 @@ func _run() -> void:
 	check(not main.game.shop.decor.has("door_left") and not w.shop.decor.has("door_left") and main.game.cash == 40000, "leaving without buying costs nothing")
 	check(main.screen == "upgrades", "between days, Done goes back")
 	# --- hiring and buying from the screen between days
+	main.game.cash = 400000
+	main._show_upgrades()
+	await frames(2)
 	for x in [["tab:staff", "finisher"], ["tab:machines", "camera"], ["tab:equipment", "comfy_shoes"]]:
 		main.shop_buttons[x[0]].pressed.emit()
 		await frames(2)
 		main.shop_buttons[x[1]].pressed.emit()
 		await frames(2)
-	check(main.game.staff == {"finisher": 1} and main.game.machines == ["camera"] and main.game.owned == ["comfy_shoes"], "hire, buy a machine, buy equipment")
-	check(w.has_station("photo") and Game.load_saved().staff == {"finisher": 1}, "the camera's in the shop, and it saves")
+	check(main.game.staff == {"finisher": 3} and main.game.machines == ["camera"] and main.game.owned == ["comfy_shoes"], "hire, buy a machine, buy equipment")
+	check(w.has_station("photo") and Game.load_saved().staff == {"finisher": 3}, "the camera's in the shop, and it saves")
 	main._start_day()
 	main._clear_overlay()
 	main.screen = "play"

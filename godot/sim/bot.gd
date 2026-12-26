@@ -19,6 +19,7 @@ var human := false
 var busy_until := 0.0
 var seconds := 0.0  # about how long the day would take a person, at 1x
 var style := "smart"
+var idle := 0.0  # ticks of the open day with nothing for you to do
 
 
 func _init(s: String = "smart") -> void:
@@ -33,6 +34,8 @@ func play_day(s: Sim) -> void:
 		act(s)
 		var pace: float = 1.0 if s.task != null else (Cfg.CLOCK.quiet if s.workflow == null and s.active_count() == 0 and s.time >= busy_until else Cfg.CLOCK.deciding)
 		seconds += 0.5 / (Cfg.CLOCK.speeds[0] * pace)
+		if s.task == null and s.time >= busy_until and s.time < s.close_at:
+			idle += 0.5
 		s.tick(0.5)
 		guard += 1
 	if not s.over:
@@ -42,6 +45,7 @@ func play_day(s: Sim) -> void:
 func act(s: Sim) -> void:
 	if human and s.time < busy_until:
 		return
+	s.here = ""
 	for i in 6:
 		if s.task != null or s.over:
 			return
@@ -55,7 +59,9 @@ func act(s: Sim) -> void:
 				secs = 2.0
 			if doing == "label" and s.perks.get("auto_label", false):
 				secs = 2.0
+			secs *= s.perks.get("work_speed", 1.0)
 			secs -= 0.4 if s.perks.has("walk_speed") else 0.0
+			s.here = next.get("station", "")
 			busy_until = s.time + secs * Cfg.CLOCK.speeds[0] * Cfg.CLOCK.deciding + (s.task.duration if s.task != null else 0.0)
 			return
 
@@ -108,18 +114,7 @@ func _choose(s: Sim, c: Dictionary) -> String:
 			return "turn_away"
 		"do_everything":
 			return "take"
-	var q := s.quote_for(c)
-	if s.scene_of(c) == "missing_order":
-		return "rush"
-	if not Sim.is_print_kind(c.kind):
-		return "take"
-	if q.self_serve_cents != null and not c.refused_ss:
-		return "self_serve"
-	if not q.doable:
-		return "turn_away"
-	if q.rush != null and c.need_by != null and q.standard_ready_at > c.need_by:
-		return "rush"
-	return "take"
+	return s.sensible_choice(c)
 
 
 ## Spends the evening's money the way a sensible player would: the machine for tomorrow's new job, then people, then
@@ -134,17 +129,33 @@ static func shop_for(g: Game) -> void:
 		for kind in Cfg.new_jobs(g.day + ahead):
 			if Cfg.NEEDS.has(kind):
 				g.buy(Cfg.NEEDS[kind])
-	var hands: int = g.staff.values().reduce(func(a, b): return a + b, 0)
+	var need_first: bool = g.staff.size() * 4 + 6 < g.day  # (too much to do already: people before machines)
 	for kind in Cfg.NEEDS:
-		if hands * 4 + 5 < g.day:
-			break  # (too much to do already: people before machines)
+		if need_first:
+			break
 		if Cfg.STARTS[kind] <= g.day + 1 and not Cfg.NEEDS[kind] in g.machines:
 			return  # (saving up)
-	for level in 3:
-		for id in ["finisher", "desk", "clerk", "cashier"]:
-			if g.staff.get(id, 0) <= level:
-				if g.hire(id) != "":
-					return
+	# Then hands, and a spot for them to use, in the order they help.
+	for want in ["cashier", "clerk", "tools_2", "cashier", "computer_2", "clerk", "register_3", "desk", "printer_2", "cashier", "clerk", "desk", "finisher"]:
+		var staff: bool = not Cfg.entry(Cfg.STAFF, want).is_empty()
+		if staff and g.staff.has(want) and g.staff_cost(want) >= 0 and _trained(g, want):
+			continue
+		if not staff and want in g.owned:
+			continue
+		if staff and g.staff_cost(want) < 0:
+			continue
+		if (g.hire(want) if staff else g.buy(want)) != "":
+			return
 	for e in Cfg.EQUIPMENT:
 		g.buy(e.id)
 	g.buy_shop()
+	if g.independent:
+		for e in [{"id": "wing"}] + Cfg.SPACE:
+			g.buy(e.id)
+		for m in Cfg.STAFF:
+			g.hire(m.id)
+
+
+## Trained as far as this day calls for.
+static func _trained(g: Game, id: String) -> bool:
+	return g.staff[id] >= clampi(1 + g.staff.size() - 1, 1, 3) or g.staff[id] >= 4

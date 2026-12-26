@@ -72,7 +72,9 @@ func _run() -> void:
 		check(g2 != null, "%s has a game" % step_type)
 		if g2 != null:
 			g2.complete(1.0)
-			check(await moved_on(s, step_type), "%s moves on once finished" % step_type)
+			# Walk away the moment it says "Done": it's done, with nothing left to wait for.
+			main.close_panel()
+			check(s.task == null and s.current_step().get("type", "") != step_type, "%s is done as soon as it says so" % step_type)
 	# Checkout runs by itself: step up to the counter and touch nothing.
 	check(s.current_step().get("type", "") == "ring_up", "next is checkout")
 	var before: int = s.revenue
@@ -124,8 +126,74 @@ func _run() -> void:
 			if s.printer.status != "jammed":
 				break
 	check(s.printer.status != "jammed", "the jam gets cleared")
+	# --- whatever they say back to you, the counter menu says it (a refusal once changed nothing you could see)
+	main.close_panel()
+	s.time = 10.0
+	for refuses in [true, false]:
+		var sc := s.spawn_customer("quick_copies", {"timing": "wait", "spec": {"item": "handout", "copies": 10, "originals": 1, "media": "letter", "color": "bw", "duplex": false, "finishing": "none"}})
+		sc.trait = "hands-off" if refuses else null
+		s.next_please()
+		s.start_task({"type": "talk"})
+		main.open_panel("counter")
+		await frames(3)
+		var send := button("Self-serve")
+		check(send != null and not send.disabled, "self-serve is offered")
+		if send == null:
+			continue
+		send.pressed.emit()
+		await frames(4)
+		check(shows(sc.said) and shows("won't use the copier" if refuses else "using the copier"), "the menu shows what they said (%s)" % sc.said)
+		if refuses:
+			check(button("Self-serve") != null and button("Self-serve").disabled and shows("They said no"), "and doesn't offer it again")
+			check(button("Take it") != null, "the job's still there to take")
+			s.start_task({"type": "respond", "choice": "turn_away"})
+			await frames(3)
+			check(shows(sc.said) and shows("They left."), "turning them away shows it too")
+		else:
+			check(sc.state == "self_serve", "and they go do it")
+		main.close_panel()
+		await frames(2)
+		check(main.panel.reply.is_empty(), "it's gone once you move on")
+	# --- someone's in your spot: you see who, you wait or do something else, and then it's yours
+	main.close_panel()
+	main.game.staff = {"cashier": 2}
+	main._start_day()
+	main._clear_overlay()
+	main.screen = "play"
+	s = main.sim
+	s.director.enabled = false
+	main.set_process(false)
+	var them: Dictionary = s.staff[0]
+	s.packages.append({"id": 900, "customer_id": -1, "kind": "shred", "status": "paid", "to": "Ann", "from": "Ann", "paid": true, "weight": 4})
+	them.workflow = {"kind": "chore", "type": "clear_jam", "customer_id": -1, "done": [], "started_at": 0.0}
+	them.task = {"type": "shred", "station": "shredder", "elapsed": 2.0, "duration": 8.0, "doing": "shredding"}
+	main.open_panel("shredder")
+	main.panel._rebuild()
+	check(main.panel.theirs != null and s._no_spot({"type": "shred", "package_id": 900}) == "Jules is on the shredder.", "the panel says who's in your spot")
+	them.task = null
+	them.workflow = null
+	check(main.panel._signature(s) != main.panel.sig, "and it's yours when they're done")
+	main.panel._rebuild()
+	check(main.panel.theirs == null, "so the job comes up")
+	main.set_process(true)
 	print("\npanel: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+
+## A button in the open panel that starts with these words, or null.
+func button(words: String) -> Button:
+	for b in main.panel.find_children("*", "Button", true, false):
+		if b.text.begins_with(words) and not b.is_queued_for_deletion():
+			return b
+	return null
+
+
+func shows(words: String) -> bool:
+	for kind in ["Label", "Button"]:
+		for l in main.panel.find_children("*", kind, true, false):
+			if words in l.text and not l.is_queued_for_deletion():
+				return true
+	return false
 
 
 func _mouse(at: Vector2, down: bool) -> void:

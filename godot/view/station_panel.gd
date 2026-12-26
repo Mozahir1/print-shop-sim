@@ -11,6 +11,7 @@ var station := ""
 var sig := ""
 var status_label: Label
 var progress: ProgressBar
+var theirs: ProgressBar = null  # someone else's, while you wait for the spot
 var body: VBoxContainer
 var holding: Dictionary = {}  # {bar, req, t}
 var turn_away_armed := false
@@ -44,7 +45,18 @@ func open(st: String) -> void:
 	reset_size()
 
 
+var service := ""  # the shipping service you've picked, and for which package (kept if the panel rebuilds)
+var service_for := -1
+
+
+var reply := {}  # what a customer just said back to you (Sim.reply), until you move on
+
+
 func close() -> void:
+	reply = {}
+	# Walking away once it says "Done": it's done.
+	if game != null and is_instance_valid(game) and game.is_over() and not game.sent:
+		game.hand_over()
 	visible = false
 	station = ""
 	holding = {}
@@ -73,6 +85,8 @@ func _process(dt: float) -> void:
 		return
 	if status_label:
 		status_label.text = _status(s)
+	if theirs != null:
+		theirs.value = 100.0 * s.progress_at(station)
 	if progress and s.task != null:
 		progress.value = 100.0 * s.task.elapsed / maxf(0.01, s.task.duration)
 	if not holding.is_empty():
@@ -84,10 +98,21 @@ func _process(dt: float) -> void:
 			main.act(req)
 
 
+## Who's in the spot you need here, or "".
+func _in_your_spot(s: Sim) -> String:
+	if s.task != null or station == "door":
+		return ""
+	var step := s.current_step()
+	if step.get("station", "") == station:
+		return s._no_spot(s._req_for(step))
+	return s.full_at(station) if s.no_room(station) else ""
+
+
 func _signature(s: Sim) -> String:
 	var parts := [station, s.task.type if s.task != null else "", pc.app if station == "computer" else "", pending]
 	var step := s.current_step()
 	parts.append(step.get("type", ""))
+	parts.append(_in_your_spot(s))
 	# While a hands-on job is being played, only a change of step rebuilds (so it isn't reset under your hands).
 	if game != null and is_instance_valid(game) and not game.sent:
 		return str(parts)
@@ -98,6 +123,11 @@ func _signature(s: Sim) -> String:
 		parts.append(o.label + str(o.get("why", "")))
 	if station == "door":
 		parts.append(s.closed)
+	if station == "counter":
+		parts.append(reply.get("text", ""))
+		var c: Variant = s.talking()
+		if step.get("type", "") == "respond" and c != null:  # (what you can offer them changed)
+			parts.append([c.refused_ss, c.choices, s.copier.status])
 	return str(parts)
 
 
@@ -142,16 +172,6 @@ func _grow(c: Control) -> Control:
 	return c
 
 
-func _spin(lo: int, hi: int, value: int) -> SpinBox:
-	var sp := SpinBox.new()
-	sp.min_value = lo
-	sp.max_value = hi
-	sp.value = value
-	sp.custom_minimum_size = Vector2(220, 40)
-	sp.get_line_edit().add_theme_font_size_override("font_size", 18)
-	return sp
-
-
 # ---------------------------------------------------------------------------------------------------
 # the panel
 # ---------------------------------------------------------------------------------------------------
@@ -168,6 +188,7 @@ func _build(s: Sim) -> void:
 	for ch in get_children():
 		ch.queue_free()
 	progress = null
+	theirs = null
 	computer = null
 	status_label = null
 	if station == "computer":
@@ -188,6 +209,10 @@ func _build(s: Sim) -> void:
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation", 8)
 	v.add_child(body)
+	if station == "counter" and not reply.is_empty():
+		body.add_child(_label("%s: \"%s\"" % [reply.name, reply.text], 20, Color("#f2a65a") if reply.no else Color("#f2cf5b")))
+		body.add_child(_label(reply.result, 16))
+		body.add_child(HSeparator.new())
 	# Busy: just the progress.
 	if s.task != null:
 		var doing := "%s..." % str(s.task.doing).capitalize()
@@ -214,6 +239,13 @@ func _build(s: Sim) -> void:
 		return
 	var step := s.current_step()
 	var here: bool = not step.is_empty() and step.station == station
+	var who := _in_your_spot(s)
+	if who != "":
+		body.add_child(_label("%s You're next." % who, 20, Color("#f2cf5b")))
+		_their_progress()
+		if here and s.set_aside == null and s.can_set_aside():
+			body.add_child(_label("Or go do something else. Whoever's free will pick this up.", 15, Color("#c8c6d0")))
+		return
 	if here:
 		_build_step(s, step)
 	elif not step.is_empty():
@@ -246,6 +278,14 @@ func _build(s: Sim) -> void:
 				body.add_child(_label(o.why, 14, Color("#9a97a8")))
 	if not here and others.is_empty() and station != "door":
 		body.add_child(_label("Nothing to do here right now.", 18, Color("#9a97a8")))
+
+
+## How far along whoever's in your spot is.
+func _their_progress() -> void:
+	theirs = ProgressBar.new()
+	theirs.custom_minimum_size = Vector2(0, 26)
+	theirs.show_percentage = false
+	body.add_child(theirs)
 
 
 func _status(s: Sim) -> String:
@@ -453,7 +493,9 @@ func _respond(s: Sim, req: Dictionary) -> void:
 			var tight: bool = c.need_by != null and q.rush_ready_at > c.need_by
 			choices.append(["Rush it  %s" % Lines.money(q.rush.total), "Ready by %s%s" % [Lines.clock(q.rush_ready_at), ", too late" if tight else ""], "rush", "do" if not tight else "plain"])
 		if q.self_serve_cents != null:
-			choices.append(["Self-serve  %s" % Lines.money(q.self_serve_cents), "They make it themselves", "self_serve", "do"])
+			choices.append(["Self-serve  %s" % Lines.money(q.self_serve_cents), "They do it, and save %s" % Lines.money(maxi(0, q.standard.total - q.self_serve_cents)), "self_serve", "do"])
+		elif c.refused_ss:
+			choices.append(["Self-serve", "They said no", "", "plain"])
 		choices.append(["Turn away", "", "turn_away", "dont"])
 		if q.behind != null:
 			note = "You're behind on order #%d." % q.behind.id
@@ -462,7 +504,7 @@ func _respond(s: Sim, req: Dictionary) -> void:
 	else:
 		var small := ""
 		if c.kind == "ship":
-			small = "%s, and you keep %s" % [Lines.money(q.ship.total), Lines.money(q.ship.store)]
+			small = "Pack it here, then they pay"
 		elif c.kind == "passport_photos":
 			small = Lines.money(Cfg.PASSPORT_CENTS)
 		elif c.kind == "shredding":
@@ -488,6 +530,8 @@ func _respond(s: Sim, req: Dictionary) -> void:
 				else:
 					turn_away_armed = true
 					b.text = "Really?")
+		elif ch[2] == "":
+			b = _button(words2, func(): pass, ch[3], false)
 		else:
 			b = _act_button(words2, r, ch[3])
 		b.custom_minimum_size = Vector2(0, 66)
@@ -548,34 +592,33 @@ func _pick(s: Sim, req: Dictionary, packages: bool) -> void:
 		body.add_child(_label("The shelf's empty.", 16, Color("#ef8a7d")))
 
 
+## The one thing that matters about shipping: which service. What they said, and what each one costs them.
 func _label_form(s: Sim, req: Dictionary) -> void:
 	var p: Dictionary = s.pkg(req.package_id)
 	var c: Variant = s.cust(req.customer_id)
-	body.add_child(_label("The scale reads %d lb." % p.weight, 18, Color("#a3d07a")))
+	body.add_child(_label("The scale reads %d lb. How should it go?" % p.weight, 17, Color("#c8c6d0")))
 	if c != null:
 		_transcript(s, c)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 14)
 	var skilled: bool = s.perks.get("auto_label", false)
-	if skilled:
-		body.add_child(_label("Filled in for you (Label pro skill).", 16, Color("#a3d07a")))
-	var weight := _spin(0, 200, p.weight if skilled else 0)
-	var picked := {"service": p.service if skilled else "ground"}
-	var kinds := []
-	for k in Orders.SERVICES:
-		kinds.append([k, k, Orders.SERVICE_LABEL[k]])
-	var service := Computer.tiles(kinds, picked.service, func(id): picked.service = id, 110)
-	grid.add_child(_label("Weight (lb)", 18, Color("#f2efe6"), false))
-	grid.add_child(weight)
-	grid.add_child(_label("Service", 18, Color("#f2efe6"), false))
-	grid.add_child(service)
-	body.add_child(grid)
+	if service_for != p.id:
+		service_for = p.id
+		service = p.service if skilled else ""
 	var submit := func():
 		var r := req.duplicate()
-		r.label = {"weight": int(weight.value), "service": picked.service}
+		r.service = service
 		main.act(r)
-	body.add_child(_button("Print the label", submit, "do"))
+	var print_it := _button("Print the label", submit, "do", service != "")
+	var kinds := []
+	for k in Orders.SERVICES:
+		kinds.append([k, k, "%s\n%s" % [Orders.SERVICE_LABEL[k], Lines.money(Orders.ship_quote(p.weight, k).total)]])
+	var pick := func(id):
+		service = id
+		print_it.disabled = false
+	var tiles := Computer.tiles(kinds, service, pick, 150)
+	body.add_child(tiles)
+	if skilled:
+		body.add_child(_label("Picked for you (Label pro skill).", 15, Color("#a3d07a")))
+	body.add_child(print_it)
 
 
 func _pack(s: Sim, req: Dictionary) -> void:

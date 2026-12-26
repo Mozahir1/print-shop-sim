@@ -32,6 +32,7 @@ func _initialize() -> void:
 	finish_table()
 	wide_printer()
 	table_machines()
+	second_ones()
 	ship_bench()
 	shelf()
 	desk()
@@ -327,6 +328,55 @@ func table_machines() -> void:
 		px(2 + i * 2, 4, C.grey)
 	outline()
 	save("coil_binder")
+
+
+## The small second ones that share a table, desk or counter with the first, and a car for the street.
+func second_ones() -> void:
+	canvas(16, 13)  # a laptop
+	rect(2, 1, 12, 8, C.dark)
+	rect(3, 2, 10, 6, C.teal)
+	hl(4, 3, 6, C.teal_l)
+	hl(4, 5, 8, C.teal_l)
+	rect(1, 9, 14, 3, C.grey_l)
+	dither(2, 9, 12, 2, C.grey)
+	outline()
+	save("laptop")
+	canvas(20, 11)  # a cutting mat with a knife and a stapler
+	rect(1, 3, 13, 7, C.green_d)
+	dither(1, 3, 13, 7, C.green)
+	line(3, 8, 9, 4, C.grey_l)
+	px(9, 4, C.red)
+	block(14, 2, 5, 2, 4, C.red_l, C.red, C.red_d)
+	outline()
+	save("tools_2")
+	canvas(20, 13)  # a stack of flat boxes with a tape gun on it
+	block(1, 4, 14, 3, 5, C.card.lerp(C.white, 0.2), C.card, C.card_d)
+	hl(1, 9, 14, C.card_d)
+	rect(5, 1, 6, 4, C.blue)
+	ellipse(12, 4, 2, 2, C.grey_l)
+	outline()
+	save("packing_2")
+	canvas(26, 20)  # a desktop printer
+	block(1, 5, 24, 6, 8, C.grey_l, C.white, C.grey)
+	rect(1, 11, 24, 2, C.blue)
+	rect(5, 1, 14, 5, C.paper)
+	hl(6, 3, 10, C.grey_l)
+	rect(19, 7, 4, 2, C.green_l)
+	rect(5, 15, 16, 2, C.dark)
+	outline()
+	save("small_printer")
+	for c in [["car_red", C.red, C.red_l, C.red_d], ["car_blue", C.blue, C.blue_l, C.blue_d], ["car_yellow", C.yellow, C.white, C.orange]]:
+		canvas(48, 22)  # seen from above, driving right
+		rect(1, 2, 46, 18, c[1])
+		hl(2, 2, 44, c[2])
+		hl(2, 19, 44, c[3])
+		rect(10, 4, 6, 14, C.dark)
+		rect(16, 3, 16, 16, c[2])
+		rect(32, 4, 6, 14, C.blue_l)
+		rect(45, 3, 2, 4, C.white)
+		rect(45, 15, 2, 4, C.white)
+		outline()
+		save(c[0])
 
 
 func wide_printer() -> void:

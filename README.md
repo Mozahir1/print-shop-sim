@@ -34,9 +34,10 @@ is what to do next. Space stops the clock, 1 to 3 set the speed, Esc steps back 
 | Stickers | Rub the scrap off the sheet, all in one go if you can |
 | Booklets | Turn the crank to wind the coil on, not too fast |
 | Passport photos | Snap them with the face in the oval and eyes open, trim them |
-| Shipping | Pick a box, pack it, tape it, weigh it, print the label, bin it for the truck |
+| Shipping | At the register: pick a box, pack it, tape it, weigh it, pick the service they asked for, print the label. They pay, then it goes in the bin for the truck |
 | Shredding | Feed the bundles in without overheating the motor |
-| Drop-offs, pickups, self-serve help | Quick ones |
+| Drop-offs, pickups | Quick ones |
+| Self-serve | Send simple copy jobs to the copier: most people are happy to save the money, and nearly all of them manage alone. "Hands-off" people never will |
 
 ## The shop computer
 
@@ -57,8 +58,12 @@ presents.
 
 Save $12,000 and you can buy the shop from corporate. No more goals, no more strikes, and you can keep playing.
 
-Hire people and they work beside you: Jules on the register, Brody on shipping, Corinne at the computer and Walt on
-finishing. Train them to make them faster.
+Hire people and they do everything you do, right beside you. They aren't cheap, and more hands bring in more customers, so
+there's always plenty for you too. Each starts at their own level, from trainee to expert, and training makes them
+faster and better. The shop starts with two registers, so your first
+hire fits right in. Past that you start waiting on each other for the computer, the worktable or a register: the People
+tab says how crowded it is, and Extra spots sells more of each. Once the shop is really yours you can knock through the wall and fill a whole back
+room, with room for two more people.
 
 Between days you can also buy equipment (a faster printer, a straight-edge cutter, an electric stapler, a
 heat press with a timer, a heavy-duty shredder, a photo light, a reliable card reader, comfy shoes) and spend skill

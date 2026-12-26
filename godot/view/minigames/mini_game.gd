@@ -89,9 +89,8 @@ func _process(dt: float) -> void:
 		b.pos += b.v * dt
 	if result_t >= 0.0:
 		result_t += dt
-		if result_t > 0.85 and not sent:
-			sent = true
-			finished.emit(final)
+		if result_t > 0.6 and not sent:
+			hand_over()
 	else:
 		tick(dt)
 	queue_redraw()
@@ -123,6 +122,12 @@ func _gui_input(e: InputEvent) -> void:
 			pressed = false
 			on_release(mouse)
 		accept_event()
+
+
+## Gives the result back (once).
+func hand_over() -> void:
+	sent = true
+	finished.emit(final)
 
 
 ## The job's done: show how it went, then hand the result back.

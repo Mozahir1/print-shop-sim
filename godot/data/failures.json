@@ -177,6 +177,12 @@
     {
       "speaker": "system",
       "moment": "failure",
+      "kind": "wrong_service",
+      "text": "{name} asked for {asked}. You sent it {sent}."
+    },
+    {
+      "speaker": "system",
+      "moment": "failure",
       "kind": "crew_mistake",
       "text": "{name}'s mistake never got fixed."
     },

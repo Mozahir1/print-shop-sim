@@ -323,16 +323,6 @@
       "block": "tap",
       "hint": "Help at self-serve"
     },
-    "escort": {
-      "station": "self_serve",
-      "held": null,
-      "pose": "talk",
-      "duration": 1,
-      "thought": "It's this one.",
-      "doing": "showing someone the copier",
-      "block": "tap",
-      "hint": "Show them the copier"
-    },
     "fix_copier": {
       "station": "self_serve",
       "held": "wrench",
@@ -361,7 +351,7 @@
       "hint": "Put up a sign"
     },
     "weigh": {
-      "station": "shipping",
+      "station": "counter",
       "held": "box",
       "pose": "work",
       "duration": 1,
@@ -379,7 +369,7 @@
       ]
     },
     "pack": {
-      "station": "shipping",
+      "station": "counter",
       "held": "box",
       "pose": "work",
       "duration": 4,
@@ -406,7 +396,7 @@
       ]
     },
     "tape": {
-      "station": "shipping",
+      "station": "counter",
       "held": "tape",
       "pose": "work",
       "duration": 1,
@@ -423,7 +413,7 @@
       ]
     },
     "tape_shut": {
-      "station": "shipping",
+      "station": "counter",
       "held": "tape",
       "pose": "work",
       "duration": 1,
@@ -450,14 +440,14 @@
       ]
     },
     "label": {
-      "station": "shipping",
+      "station": "counter",
       "held": "label",
       "pose": "work",
       "duration": 2,
       "thought": "Label it.",
       "doing": "labeling a package",
       "block": "form",
-      "hint": "Label it",
+      "hint": "Pick the service and print the label",
       "hands": [
         {
           "form": "label"
@@ -489,7 +479,7 @@
       ]
     },
     "scan_dropoff": {
-      "station": "shipping",
+      "station": "counter",
       "held": "box",
       "pose": "work",
       "duration": 1,
@@ -665,24 +655,16 @@
         "send_job"
       ]
     },
-    "self_serve": {
-      "label": "Send to self-serve",
-      "steps": [
-        "talk",
-        "respond",
-        "escort"
-      ]
-    },
     "ship": {
       "label": "Ship a package",
       "steps": [
         "talk",
         "respond",
-        "ring_up",
         "pack",
         "tape",
         "weigh",
         "label",
+        "ring_up",
         "bin"
       ]
     },

@@ -29,6 +29,7 @@ var badges := {}  # app -> Label
 var glows := {}  # app -> Panel, lit on the app to open next
 var clock: Label
 var progress: ProgressBar
+var taken: ProgressBar = null  # whoever's on it instead of you
 var marks := {}  # order form row -> its check mark
 
 
@@ -91,9 +92,29 @@ func setup(p: StationPanel, state: Dictionary) -> void:
 	for i in APPS.size():
 		_app_icon(APPS[i][0], APPS[i][1], Vector2(8, 10 + i * 112))
 	_taskbar()
-	if st.app != "":
+	if panel._in_your_spot(s) != "":
+		_taken(s)
+	elif st.app != "":
 		_window(s)
 	live(s)
+
+
+## Someone else is on it: who, and how long they'll be.
+func _taken(s: Sim) -> void:
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", _card_style(Color("#f2efe6")))
+	box.position = Vector2(220, 200)
+	box.custom_minimum_size = Vector2(500, 150)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	box.add_child(v)
+	v.add_child(_text("%s You're next." % s.full_at("computer"), 22))
+	taken = ProgressBar.new()
+	taken.custom_minimum_size = Vector2(0, 24)
+	taken.show_percentage = false
+	v.add_child(taken)
+	v.add_child(_text("Or do something else, and whoever's free will pick this up.%s" % ("" if s.perks.has("room_computer") else " A second computer would help."), 16, SOFT, 480))
+	add_child(box)
 
 
 func _app_icon(app: String, title: String, at: Vector2) -> void:
@@ -172,6 +193,8 @@ func open_app(app: String) -> void:
 
 ## Called every frame: the clock, the badges, the progress bar, and the glow on the app to open next.
 func live(s: Sim) -> void:
+	if taken != null:
+		taken.value = 100.0 * s.progress_at("computer")
 	clock.text = "%s   Day %d%s" % [Lines.clock(s.time), s.day, "   No internet" if s.wifi.down else ""]
 	var counts := {"orders": 0, "email": 0, "web": 0, "devices": 0}
 	for o in s.offers("computer"):
@@ -778,6 +801,10 @@ func _devices(s: Sim) -> void:
 		return
 	var p := s.printer
 	var waiting: String = "" if p.queue.is_empty() else ", %d waiting" % p.queue.size()
+	for name in s.machines:  # (the extra ones you bought)
+		var m: Dictionary = s.machines[name]
+		if m.has("feed"):
+			_device({"printer": "Printer", "cards": "Card machine", "wide": "Wide-format printer"}[m.feed] + " " + name.get_slice("_", 1), "Printing order #%d" % m.current if m.current != -1 else "Ready", true)
 	var printer_now: String = {"jammed": "Jammed. Clear it at the printer.", "tray_empty": "Out of paper. Load it at the printer.", "printing": "Printing" + waiting}.get(p.status, "Ready")
 	_device("Printer", printer_now, not p.status in ["jammed", "tray_empty"])
 	_device("Card machine", "Making order #%d" % s.machines.cards.current if s.machines.cards.current != -1 else "Ready", true)
