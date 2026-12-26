@@ -34,6 +34,9 @@ const CHAIRS := {"blue": "chair", "red": "chair_red", "green": "chair_green", "y
 const RUGS := {"none": "", "red": "rug_red", "blue": "rug_blue", "green": "rug_green", "purple": "rug_purple"}
 const WALLS := ["dark", "red_d", "blue_d", "teal_d", "green_d", "wood_d"]
 
+## What a new style costs, once, in cents. (The ones you start with are free.)
+const STYLE_COST := {"floor": 6000, "tile": 6000, "counter": 5000, "chairs": 3000, "rug": 2500, "wall": 2000}
+
 ## Things to put in your shop. Buy one once and use it wherever you like. w is how wide it stands on the floor, in
 ## screen pixels: nobody walks through that. Costs are in cents.
 const DECOR := [
@@ -47,13 +50,14 @@ const DECOR := [
 	{"id": "cat", "name": "Shop cat", "cost": 20000, "art": "decor_cat", "w": 40},
 	{"id": "vending", "name": "Vending", "cost": 25000, "art": "decor_vending", "w": 50},
 ]
-## Where they can go: the middle of the item's base. All out of the way of the line, the chairs and the stations.
+## Where they can go: the middle of the item's base, in World's units. All out of the way of the line, the chairs and
+## the stations.
 const SPOTS := {
-	"left_top": Vector2(42, 478), "left_mid": Vector2(42, 590), "counter_left": Vector2(236, 478),
-	"counter_mid": Vector2(556, 478), "counter_right": Vector2(652, 478), "front_left": Vector2(300, 706),
-	"front_mid": Vector2(560, 706), "front_right": Vector2(700, 706), "corner": Vector2(942, 706),
-	"back": Vector2(640, 396),
+	"corner": Vector2(38, 428), "by_counter": Vector2(170, 312), "door_left": Vector2(226, 428),
+	"door_right": Vector2(410, 428), "window": Vector2(486, 428),
 }
+## Where things stood in the bigger shop, for saves from then.
+const OLD_SPOTS := {"left_mid": "corner", "left_top": "by_counter", "front_left": "door_left", "front_mid": "door_right", "front_right": "window"}
 
 
 static func default_look() -> Dictionary:
@@ -63,7 +67,7 @@ static func default_look() -> Dictionary:
 static func default_shop() -> Dictionary:
 	return {
 		"name": "", "floor": "oak", "tile": "cream", "counter": "oak", "wall": "dark", "chairs": "blue", "rug": "none",
-		"decor": {"left_top": "plant", "corner": "plant"},
+		"decor": {"corner": "plant", "door_right": "plant"},
 	}
 
 
@@ -86,9 +90,10 @@ static func fill_shop(from: Dictionary) -> Dictionary:
 	out.name = str(from.get("name", "")).left(20)
 	if from.has("decor"):
 		out.decor = {}
-		for spot in from.decor:
-			if SPOTS.has(spot) and not item(from.decor[spot]).is_empty():
-				out.decor[spot] = from.decor[spot]
+		for was in from.decor:
+			var spot: String = OLD_SPOTS.get(was, was)
+			if SPOTS.has(spot) and not item(from.decor[was]).is_empty():
+				out.decor[spot] = from.decor[was]
 	return out
 
 

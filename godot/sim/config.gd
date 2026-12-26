@@ -1,26 +1,102 @@
 class_name Cfg
 extends RefCounted
 ## Tuning numbers, ported from client/src/sim/config.ts. Balance the game by editing this file.
-## Time is game minutes (9:00 AM to 5:00 PM is 480). Money is integer cents.
+## Money is integer cents. Time is ticks: about what a second and a bit of play takes, and the unit for everything
+## below (work, patience, promises). A whole day, 9:00 AM to 5:00 PM on the wall clock, is DAY_LENGTH of them, so one
+## tick shows as CLOCK_MINUTES minutes (Lines.clock, shown_minutes). To make days longer or shorter, change DAY_LENGTH.
 
 const OPEN_HOUR := 9
-const DAY_LENGTH := 480
+const DAY_LENGTH := 150
+const CLOCK_MINUTES := 480.0 / DAY_LENGTH
 
-## Game minutes per real second: the speeds you can pick (1x, 2x, 4x), and how it bends by what's going on.
-const CLOCK := {"speeds": [1.5, 3.0, 6.0], "deciding": 0.35, "talking": 0.0, "quiet": 4.0, "overtime": 0.5}
+
+## Ticks as the minutes the player reads.
+static func shown_minutes(ticks: float) -> int:
+	return roundi(ticks * CLOCK_MINUTES)
+
+
+## Ticks per real second: the speeds you can pick (1x, 2x, 4x), and how it bends by what's going on. At 1x a busy day
+## is about two and a half minutes.
+const CLOCK := {"speeds": [1.5, 3.0, 6.0], "deciding": 0.5, "talking": 0.0, "quiet": 4.0, "overtime": 0.7}
+## Steps are quick once the hands-on part is done: their listed times are cut to this.
+const WORK_PACE := 0.5
 
 const CLOSING := {
-	"linger_chance": 0.2, "on_time_grace": 15, "on_time_reward": 6, "overtime_heat_per_10": 1,
-	"left_undone_heat": 4, "sent_home_after": 240, "due_buffer": 30, "overtime_line_every": 30,
+	"linger_chance": 0.2, "on_time_grace": 10, "on_time_reward": 4, "overtime_heat_per_10": 2,
+	"left_undone_heat": 3, "sent_home_after": 75, "due_buffer": 12, "overtime_line_every": 15,
 }
 
+
 const DIRECTOR := {
-	"floor": 1, "ceiling": 3, "behind_buffer": 10, "per_day": [6, 12], "work_budget": [110, 190],
-	"first_arrival": [2, 5], "jitter": [0.6, 1.4], "interleave": 3,
-	"quick": ["dropoff", "package_pickup", "order_pickup"],
-	"multi_step": ["large_job", "poster", "ship"], "multi_step_per_day": 0.05, "multi_step_max": 1.0,
-	"truck_hold": 30,
+	"behind_buffer": 6, "first_arrival": [2, 4], "jitter": [0.6, 1.4], "interleave": 3,
+	"quick": ["dropoff", "package_pickup", "order_pickup"], "truck_hold": 12, "gentle_days": 4,
 }
+
+# ---------- how the days get harder ----------
+
+## How a day goes, by day: how many customers, how many things can be going on at once before nobody new walks in,
+## how long people wait (times their usual), and what corporate expects you to sell. After the last row it keeps
+## climbing by GROWTH a day, up to a limit. One pair of hands keeps up until about day 7.
+const DAYS := [
+	{"customers": 4, "at_once": 2, "patience": 1.6, "goal": 1000},
+	{"customers": 5, "at_once": 2, "patience": 1.5, "goal": 2500},
+	{"customers": 6, "at_once": 3, "patience": 1.4, "goal": 4000},
+	{"customers": 7, "at_once": 3, "patience": 1.35, "goal": 6000},
+	{"customers": 8, "at_once": 4, "patience": 1.3, "goal": 8000},
+	{"customers": 9, "at_once": 5, "patience": 1.25, "goal": 9000},
+	{"customers": 10, "at_once": 5, "patience": 1.2, "goal": 12000},
+	{"customers": 11, "at_once": 6, "patience": 1.15, "goal": 14000},
+	{"customers": 12, "at_once": 7, "patience": 1.15, "goal": 14000},
+	{"customers": 12, "at_once": 7, "patience": 1.15, "goal": 16000},
+	{"customers": 13, "at_once": 8, "patience": 1.1, "goal": 18000},
+	{"customers": 14, "at_once": 9, "patience": 1.1, "goal": 21000},
+]
+const GROWTH := {"customers": 1.25, "at_once": 0.75, "patience": -0.015, "goal": 4500}
+const LIMIT := {"customers": 32, "at_once": 20, "patience": 0.8, "goal": 95000}
+
+## The day each kind of job starts coming in. (Anything not here comes from day 1.)
+const STARTS := {
+	"ship": 2, "self_serve_help": 2, "passport_photos": 3, "large_job": 4, "shredding": 5, "poster": 6,
+	"web_order": 6, "tshirt": 7, "business_cards": 9, "large_format": 11, "banner": 13, "business": 15,
+}
+const JOB_NAME := {
+	"ship": "Shipping", "self_serve_help": "Self-serve help", "passport_photos": "Passport photos",
+	"large_job": "Big copy jobs", "shredding": "Shredding", "poster": "Laminated posters", "web_order": "Web orders",
+	"tshirt": "Custom T-shirts", "business_cards": "Business cards", "large_format": "Large prints",
+	"banner": "Vinyl banners", "business": "Business clients",
+}
+## The machine a job can't be done without: corporate sends you the customers either way.
+const NEEDS := {
+	"passport_photos": "camera", "shredding": "shredder", "tshirt": "heat_press", "business_cards": "card_machine",
+	"large_format": "wide_printer", "banner": "wide_printer",
+}
+
+
+static func day_plan(day: int) -> Dictionary:
+	if day <= DAYS.size():
+		return DAYS[maxi(0, day - 1)]
+	var past := day - DAYS.size()
+	var out := {}
+	for k in GROWTH:
+		var v: float = DAYS[-1][k] + GROWTH[k] * past
+		out[k] = maxf(v, LIMIT[k]) if GROWTH[k] < 0 else minf(v, LIMIT[k])
+		if k != "patience":
+			out[k] = int(out[k])
+	return out
+
+
+## The kinds of job that start on this very day.
+static func new_jobs(day: int) -> Array:
+	return STARTS.keys().filter(func(k): return STARTS[k] == day)
+
+
+static func event_chance(day: int) -> float:
+	return clampf((day - 2) * 0.17, 0.0, EVENTS.chance)
+
+
+static func smudge_chance(day: int) -> float:
+	return clampf((day - 3) * 0.02, 0.0, SMUDGE_CHANCE)
+
 
 const MIX := {
 	"quick_copies": 5, "large_job": 3, "poster": 2, "ship": 3, "dropoff": 2, "order_pickup": 0,
@@ -29,18 +105,11 @@ const MIX := {
 	"banner": 1, "tshirt": 2, "passport_photos": 2, "shredding": 2,
 }
 
-const WORK_COST := {
-	"quick_copies": 10, "large_job": 22, "poster": 18, "ship": 14, "dropoff": 3, "order_pickup": 0,
-	"package_pickup": 4, "self_serve_help": 5, "complaint": 0, "business": 30, "business_cards": 8,
-	"large_format": 20, "web_order": 12, "banner": 24, "tshirt": 16, "passport_photos": 8, "shredding": 8,
-}
-
-const EASE_IN := {"event_chance": [0.0, 0.35, 0.5], "smudge": [0.0, 0.05, 0.08]}
 
 const EVENTS := {
 	"chance": 0.85, "window": [0.15, 0.7],
 	"weights": {"printer_jam": 3, "copier_dies": 2, "card_reader_down": 2, "box_rips": 2, "wifi_drop": 2},
-	"wifi_outage": 45, "reader_restart": 5, "router_restart": 4, "unhandled_heat": 8,
+	"wifi_outage": 20, "reader_restart": 5, "router_restart": 4, "unhandled_heat": 8,
 }
 
 const RESPOND_MINUTES := {"take": 2, "rush": 2, "self_serve": 1, "turn_away": 1, "ignore": 1}
@@ -49,7 +118,7 @@ const MOOD := {"start": 1, "fed_up": -1, "late": -1, "turned_away": -1, "ignored
 
 const PAYS_CASH := 0.35
 const ASK_AGAIN_PATIENCE := 3
-const ANSWER_WITHIN := 8
+const ANSWER_WITHIN := 16
 
 const GIVE_UP := {
 	"quick_copies": 25, "large_job": 35, "poster": 30, "ship": 25, "dropoff": 20, "order_pickup": 30,
@@ -59,23 +128,23 @@ const GIVE_UP := {
 const BUSY_PATIENCE := 0.5
 const BUSY_PATIENCE_BUSINESS := 0.75
 const PATIENCE_STAGES := {"annoyed": 0.4, "angry": 0.75}
-const PATIENCE_RAMP := {"per_day": 0.01, "min": 0.8}
 
-const LATEST_ASK := 20
-const PICKUP_AFTER := [60, 180]
-const STANDARD_LEAD := 60
-const RUSH_BUFFER := 35
+const LATEST_ASK := 15
+const PICKUP_AFTER := [35, 80]
+const STANDARD_LEAD := 35
+const RUSH_BUFFER := 15
 
 const TIMING := {
-	"business_cards": {"wait": 0.0, "back": 0.6, "tomorrow": 0.4, "wait_in": [0, 0], "back_in": [90, 240]},
-	"large_format": {"wait": 0.0, "back": 0.5, "tomorrow": 0.5, "wait_in": [0, 0], "back_in": [150, 300]},
-	"quick_copies": {"wait": 1.0, "back": 0.0, "tomorrow": 0.0, "wait_in": [50, 90], "back_in": [0, 0]},
-	"large_job": {"wait": 0.35, "back": 0.45, "tomorrow": 0.2, "wait_in": [45, 90], "back_in": [90, 240]},
-	"poster": {"wait": 0.6, "back": 0.4, "tomorrow": 0.0, "wait_in": [30, 60], "back_in": [60, 180]},
-	"business": {"wait": 0.0, "back": 0.4, "tomorrow": 0.6, "wait_in": [0, 0], "back_in": [240, 420]},
-	"banner": {"wait": 0.0, "back": 0.6, "tomorrow": 0.4, "wait_in": [0, 0], "back_in": [120, 300]},
-	"tshirt": {"wait": 0.3, "back": 0.5, "tomorrow": 0.2, "wait_in": [45, 80], "back_in": [90, 240]},
+	"business_cards": {"wait": 0.0, "back": 0.6, "tomorrow": 0.4, "wait_in": [0, 0], "back_in": [50, 100]},
+	"large_format": {"wait": 0.0, "back": 0.5, "tomorrow": 0.5, "wait_in": [0, 0], "back_in": [60, 110]},
+	"quick_copies": {"wait": 1.0, "back": 0.0, "tomorrow": 0.0, "wait_in": [40, 70], "back_in": [0, 0]},
+	"large_job": {"wait": 0.35, "back": 0.45, "tomorrow": 0.2, "wait_in": [40, 70], "back_in": [50, 100]},
+	"poster": {"wait": 0.6, "back": 0.4, "tomorrow": 0.0, "wait_in": [36, 60], "back_in": [45, 90]},
+	"business": {"wait": 0.0, "back": 0.4, "tomorrow": 0.6, "wait_in": [0, 0], "back_in": [80, 120]},
+	"banner": {"wait": 0.0, "back": 0.6, "tomorrow": 0.4, "wait_in": [0, 0], "back_in": [60, 110]},
+	"tshirt": {"wait": 0.3, "back": 0.5, "tomorrow": 0.2, "wait_in": [40, 70], "back_in": [50, 100]},
 }
+
 
 const REACTIONS := {
 	"go_alone": 0.2, "accept_self_serve": 0.65, "service_fee_balk": 0.25, "rush_balk": 0.3,
@@ -85,17 +154,21 @@ const REACTIONS := {
 const WORTH_MIN_CENTS := 400
 const SMUDGE_CHANCE := 0.12
 
+## How unhappy corporate is, 0 to 100. End a day at strike_at or over and it's a strike (two at double_at). The third
+## strike and they pull your franchise: that's the end of the shop. Good days in a row take one back.
 const HEAT := {
-	"complaint": 4, "ignore": 2, "walkout": 6, "late": 4, "unfinished": 6, "lost_sale": 2, "lost_big_sale": 1,
-	"big_sale_cents": 4000, "flag": 8, "overnight_cool": 0.6, "clean_day_cool": 10, "warn_at": 30,
-	"write_up_at": 70, "write_up_relief": 25, "write_ups_to_fire": 3,
+	"complaint": 4, "ignore": 3, "walkout": 7, "late": 4, "unfinished": 5, "lost_sale": 3, "lost_big_sale": 2,
+	"big_sale_cents": 4000, "flag": 8, "no_machine": 5, "missed_goal": 35, "goal_beaten": 5,
+	"overnight_cool": 0.6, "clean_day_cool": 8, "warn_at": 30,
+	"strike_at": 60, "double_at": 95, "after_strike": 15, "strikes": 3, "good_days_clear": 3,
 }
+
 
 const COMPLAINT_CHANCE := {"happy": 0.0, "neutral": 0.02, "angry": 0.85}
 const COMPLAINT_SAME_DAY := 0.5
-const COMPLAINT_DELAY := [30, 90]
+const COMPLAINT_DELAY := [15, 40]
 
-const FLAGS := {"damaged_box_days": [1, 2], "smudge_same_day": 0.5, "smudge_delay": [60, 150], "morning_at": [15, 90]}
+const FLAGS := {"damaged_box_days": [1, 2], "smudge_same_day": 0.5, "smudge_delay": [30, 60], "morning_at": [8, 45]}
 
 const FINISH := {
 	"staple": {"base": 1.0, "per_copy": 0.05, "per_sheet": 0.0},
@@ -105,11 +178,12 @@ const FINISH := {
 	"press": {"base": 1.0, "per_copy": 1.5, "per_sheet": 0.0},
 }
 
-const BUSINESS := {"per_day": {"0": 2, "1": 6, "2": 2}, "window": [0.08, 0.8], "lost_heat": 10}
-const SURVEY := {"chance": 0.03, "bad_heat": 6, "good_heat": -2}
-const SALES := {"target_cents": 25000, "shortfall_heat_per_25": 1, "strong_day_cents": 50000, "strong_day_cool": 3}
+const BUSINESS := {"per_day": {"0": 2, "1": 6, "2": 2}, "window": [0.08, 0.7], "lost_heat": 10}
 
-const THOUGHTS := {"cooldown": 25, "shown_for": 12}
+const SURVEY := {"chance": 0.03, "bad_heat": 6, "good_heat": -2}
+
+
+const THOUGHTS := {"cooldown": 15, "shown_for": 8}
 
 const TRAITS := {
 	"chance": 0.35,
@@ -119,11 +193,12 @@ const TRAITS := {
 	"fee_balk": 2.0,
 }
 
-const MACHINES := {"cards": {"warmup": 3.0, "per_minute": 50.0}, "wide": {"warmup": 4.0, "minutes_each": 12.0}}
+const MACHINES := {"cards": {"warmup": 3.0, "per_minute": 100.0}, "wide": {"warmup": 3.0, "minutes_each": 6.0}}
+
 const PRINTER := {"warmup": 1.0, "sheets_per_minute": 30.0, "paper_out_chance": 0.35, "paper_out_sheets": [40, 400]}
 
 const SHIPPING := {
-	"truck_arrives": 0.78, "truck_waits": 20, "truck_waits_max": 45, "shelf_start": [3, 4], "deliveries": [1, 3],
+	"truck_arrives": 0.78, "truck_waits": 18, "truck_waits_max": 35, "shelf_start": [3, 4], "deliveries": [2, 4],
 	"shelf_max": 6, "weight_lb": [1, 30], "service_weights": {"ground": 6, "two_day": 3, "overnight": 1},
 	"box_max_lb": {"small": 5, "medium": 20},
 }
@@ -137,7 +212,7 @@ const PACKING_FEE := {"small": 600, "medium": 1000, "large": 1600}
 const PRINT_REQUESTS := {
 	"business_cards": {"item": "business cards", "originals": [1, 1], "copies": [1, 4], "copies_step": 250, "color_chance": 0.85, "media": {"business_card": 1}, "duplex_chance": 0.5, "finishing": {"none": 1}},
 	"large_format": {"item": "large print", "originals": [1, 1], "copies": [1, 3], "copies_step": 1, "color_chance": 0.9, "media": {"large_format": 1}, "duplex_chance": 0.0, "finishing": {"none": 1}},
-	"business": {"item": "brochure", "originals": [4, 12], "copies": [100, 400], "copies_step": 1, "color_chance": 0.85, "media": {"letter": 3, "cardstock": 3, "tabloid": 2}, "duplex_chance": 0.6, "finishing": {"cut": 3, "staple": 3}},
+	"business": {"item": "brochure", "originals": [2, 6], "copies": [60, 160], "copies_step": 1, "color_chance": 0.85, "media": {"letter": 3, "cardstock": 3, "tabloid": 2}, "duplex_chance": 0.6, "finishing": {"cut": 3, "staple": 3}},
 	"quick_copies": {"item": "document", "originals": [1, 6], "copies": [2, 15], "copies_step": 1, "color_chance": 0.2, "media": {"letter": 9, "legal": 1}, "duplex_chance": 0.3, "finishing": {"none": 7, "staple": 3}},
 	"large_job": {"item": "handout", "originals": [2, 6], "copies": [15, 40], "copies_step": 1, "color_chance": 0.3, "media": {"letter": 6, "cardstock": 2, "tabloid": 2}, "duplex_chance": 0.5, "finishing": {"none": 3, "staple": 4, "cut": 3}},
 	"banner": {"item": "banner", "originals": [1, 1], "copies": [1, 2], "copies_step": 1, "color_chance": 0.95, "media": {"banner": 1}, "duplex_chance": 0.0, "finishing": {"grommets": 1}},
@@ -146,7 +221,7 @@ const PRINT_REQUESTS := {
 }
 
 const FULL_SERVICE := {"service_fee_cents": 200, "service_fee_under_cents": 1000, "rush_rate": 0.25, "rush_min_cents": 200}
-const SELF_SERVE := {"help_chance": 0.2, "setup_minutes": 5.0, "sides_per_minute": 20.0, "max_minutes": 30.0}
+const SELF_SERVE := {"help_chance": 0.2, "setup_minutes": 5.0, "sides_per_minute": 20.0, "max_minutes": 20.0}
 const SELF_SERVE_PER_SIDE := {"bw": {"letter": 10, "legal": 12, "tabloid": 20}, "color": {"letter": 45, "legal": 52, "tabloid": 90}}
 const PRICE_PER_SIDE := {"bw": {"letter": 15, "legal": 18, "tabloid": 30}, "color": {"letter": 59, "legal": 69, "tabloid": 118}}
 const CARDSTOCK_UPCHARGE := 20
@@ -156,6 +231,7 @@ const BANNER_EACH := {"bw": 4500, "color": 6500}  # a 3x6 ft vinyl banner, gromm
 const TSHIRT_EACH := {"bw": 1800, "color": 2500}  # shirt, transfer and pressing
 const PASSPORT_CENTS := 1699  # two photos
 const SHRED_PER_LB := 150
+const PACKAGE_FEE := 300  # what the carrier pays you for each drop-off or pickup
 const SHREDDING := {"weight_lb": [4, 20], "lb_per_minute": 4.0, "jam_minutes": 3.0}
 
 ## How forgiving each mini-game is. The point is the fun of doing it, not the challenge: a little care gets a good
@@ -188,24 +264,60 @@ const REVIEWS := {"chance": 0.45, "keep": 60}
 
 # ---------- progression: you own the shop ----------
 
-## What you keep of a day's sales after rent, paper and payroll, and how experience works.
+## What you start with, and how experience works. The day's sales are yours to spend.
 const PROGRESSION := {
-	"profit_share": 0.3,  # of the day's sales goes in your pocket
+	"start_cash": 10000,
 	"xp_served": 10,  # per customer served
 	"xp_great": 5,  # extra per great job (a tip)
 	"xp_per_level": 60,  # the next level takes this times your level
 }
 
-## Equipment you can buy between days (costs in cents, like all money). Each turns on a perk (see Game.perks() and where each perk is read).
+## Machines: each one is a job you can't do without it (NEEDS). They stand in the shop once you've bought them.
+const MACHINE_SHOP := [
+	{"id": "camera", "name": "Camera and backdrop", "cost": 6000, "text": "Passport photos."},
+	{"id": "shredder", "name": "Shredder", "cost": 9000, "text": "Shredding, by the box."},
+	{"id": "heat_press", "name": "Heat press", "cost": 18000, "text": "Custom T-shirts."},
+	{"id": "card_machine", "name": "Card machine", "cost": 25000, "text": "Business cards."},
+	{"id": "wide_printer", "name": "Wide-format printer", "cost": 35000, "text": "Large prints and vinyl banners."},
+]
+
+## Equipment you can buy between days. Each turns on a perk (see Game.perks() and where each perk is read).
 const EQUIPMENT := [
-	{"id": "fast_printer", "name": "Faster printer", "cost": 80000, "text": "Prints 70% faster.", "perk": {"printer_speed": 1.7}},
-	{"id": "cutter_rail", "name": "Straight-edge cutter", "cost": 35000, "text": "A rail pulls your cuts onto the line.", "perk": {"cut_assist": 0.6}},
-	{"id": "electric_stapler", "name": "Electric stapler", "cost": 30000, "text": "A much bigger sweet spot when stapling.", "perk": {"staple_zone": 1.6}},
-	{"id": "press_timer", "name": "Heat press with a timer", "cost": 45000, "text": "Wider green zone, and it heats more steadily.", "perk": {"press_zone": 1.6}},
-	{"id": "big_shredder", "name": "Heavy-duty shredder", "cost": 50000, "text": "Runs cool. Jams are rare.", "perk": {"shred_heat": 0.5}},
-	{"id": "photo_light", "name": "Photo light", "cost": 40000, "text": "People hold still and stop blinking.", "perk": {"photo_steady": true}},
-	{"id": "card_reader", "name": "Reliable card reader", "cost": 25000, "text": "The card reader never goes down.", "perk": {"no_reader_down": true}},
-	{"id": "comfy_shoes", "name": "Comfy shoes", "cost": 15000, "text": "Walk 30% faster.", "perk": {"walk_speed": 1.3}},
+	{"id": "comfy_shoes", "name": "Comfy shoes", "cost": 5000, "text": "Walk 30% faster.", "perk": {"walk_speed": 1.3}},
+	{"id": "electric_stapler", "name": "Electric stapler", "cost": 6000, "text": "A much bigger sweet spot when stapling.", "perk": {"staple_zone": 1.6}},
+	{"id": "card_reader", "name": "Reliable card reader", "cost": 8000, "text": "The card reader never goes down.", "perk": {"no_reader_down": true}},
+	{"id": "cutter_rail", "name": "Straight-edge cutter", "cost": 10000, "text": "A rail pulls your cuts onto the line.", "perk": {"cut_assist": 0.6}},
+	{"id": "photo_light", "name": "Photo light", "cost": 12000, "text": "People hold still and stop blinking.", "perk": {"photo_steady": true}},
+	{"id": "big_shredder", "name": "Shredder upgrade", "cost": 15000, "text": "Runs cool. Jams are rare.", "perk": {"shred_heat": 0.5}},
+	{"id": "press_timer", "name": "Press timer", "cost": 18000, "text": "Wider green zone, and it heats more steadily.", "perk": {"press_zone": 1.6}},
+	{"id": "fast_printer", "name": "Faster printer", "cost": 25000, "text": "Prints 70% faster.", "perk": {"printer_speed": 1.7}},
+]
+
+## People you can hire. Pay once and they're yours: they find their own work, in the steps they cover, and leave the
+## rest to you. cost is hiring, then each round of training. (Sim.run_staff does the working.)
+const STAFF := [
+	{"id": "cashier", "name": "Jules", "role": "Cashier", "station": "counter", "cost": [9000, 30000, 70000],
+		"text": "Hands over finished orders and packages, and takes drop-offs.", "about": "Knows everyone in town.",
+		"covers": ["serve"],
+		"look": {"skin": "skin2", "hair": "ink", "style": 2, "extra": "none"}},
+	{"id": "clerk", "name": "Brody", "role": "Shipping clerk", "station": "shipping", "cost": [11000, 35000, 80000],
+		"text": "Packs, labels and bins packages, meets the truck, and shreds.", "about": "Moves slowly. Never drops a box.",
+		"covers": ["hand_off", "bin", "pack", "tape", "weigh", "label", "shred"],
+		"look": {"skin": "skin0", "hair": "orange", "style": 0, "extra": "cap"}},
+	{"id": "desk", "name": "Corinne", "role": "Order desk", "station": "computer", "cost": [12000, 40000, 90000],
+		"text": "Types in orders, opens web orders, and fixes jams, paper and the Wi-Fi.", "about": "Reads every email twice.",
+		"covers": ["clear_jam", "load_paper", "fix_card_reader", "restart_router", "open_message", "enter_order", "send_job", "fix_copier"],
+		"look": {"skin": "skin4", "hair": "grey", "style": 3, "extra": "glasses"}},
+	{"id": "finisher", "name": "Walt", "role": "Finisher", "station": "finishing", "cost": [15000, 45000, 100000],
+		"text": "Collects prints, then staples, cuts, laminates, presses and bags them.", "about": "Folds napkins into perfect thirds.",
+		"covers": ["collect", "trim", "reprint", "finish", "press", "grommets", "roll", "bag"],
+		"look": {"skin": "skin3", "hair": "grey", "style": 5, "extra": "beard"}},
+]
+## What each level of staff is like: ticks a step takes on top of its own time, how fast they are, how good.
+const STAFF_LEVELS := [
+	{"extra": 4.0, "pace": 1.3, "quality": [0.55, 0.85]},
+	{"extra": 3.0, "pace": 1.0, "quality": [0.7, 0.95]},
+	{"extra": 2.0, "pace": 0.75, "quality": [0.85, 1.0]},
 ]
 
 ## Skills: one point a level.
@@ -216,4 +328,12 @@ const SKILLS := [
 	{"id": "people_person", "name": "People person", "text": "Customers wait 25% longer before they get annoyed.", "perk": {"patience": 1.25}},
 	{"id": "perfectionist", "name": "Perfectionist", "text": "Tips start at 80% quality instead of 90%, and they're bigger.", "perk": {"tip_at": 0.8, "tip_rate": 0.2}},
 	{"id": "steady_hands", "name": "Steady hands", "text": "Every timing bar's green zone is 30% wider.", "perk": {"timing_zone": 1.3}},
+	{"id": "good_boss", "name": "Good boss", "text": "Everyone you hire works 25% faster.", "perk": {"staff_speed": 0.75}},
 ]
+
+
+static func entry(list: Array, id: String) -> Dictionary:
+	for x in list:
+		if x.id == id:
+			return x
+	return {}

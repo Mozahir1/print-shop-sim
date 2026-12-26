@@ -41,6 +41,7 @@ func _initialize() -> void:
 	backdrop()
 	camera()
 	truck()
+	truck_top()
 	props()
 	decor()
 	people()
@@ -349,14 +350,14 @@ func ship_bench() -> void:
 
 
 func shelf() -> void:
-	canvas(42, 118)
-	rect(1, 1, 40, 116, C.wood)
-	rect(3, 3, 36, 112, C.wood_d)
-	for i in 6:
+	canvas(42, 62)
+	rect(1, 1, 40, 60, C.wood)
+	rect(3, 3, 36, 56, C.wood_d)
+	for i in 3:
 		var y := 3 + i * 19
 		rect(1, y + 15, 40, 4, C.wood_l)
 		hl(1, y + 15, 40, C.wood_p)
-	vl(1, 1, 116, C.wood_l)
+	vl(1, 1, 60, C.wood_l)
 	outline()
 	save("shelf")
 
@@ -500,6 +501,23 @@ func truck() -> void:
 		ellipse(x, 16, 1.5, 1.5, C.grey)
 	outline()
 	save("truck")
+
+
+## From above, for the lot behind the shop (there's only room for its roof).
+func truck_top() -> void:
+	canvas(82, 11)
+	rect(1, 1, 57, 9, C.white)
+	rect(1, 4, 57, 3, C.blue)
+	hl(1, 1, 57, C.paper)
+	hl(1, 9, 57, C.grey_l)
+	vl(58, 2, 7, C.dark)
+	rect(59, 1, 20, 9, C.white)
+	rect(70, 2, 5, 7, C.blue_l)
+	rect(59, 4, 9, 3, C.blue)
+	rect(79, 2, 2, 2, C.yellow)
+	rect(79, 7, 2, 2, C.yellow)
+	outline()
+	save("truck_top")
 
 
 func chair(name: String, c: Color, light: Color, dark: Color) -> void:

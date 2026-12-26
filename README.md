@@ -2,9 +2,9 @@
 
 A chill pixel-art game about running a little print and ship shop. Customers walk in and you do their jobs by
 hand: drag the cutter down a poster, staple handouts, set grommets in a banner, press T-shirts, snap passport
-photos, feed the shredder, roll up large prints, pack and tape boxes. Good work earns tips. Each day's profit buys
-better equipment, and experience levels up your skills. It's never hard: turn your brain off and enjoy the
-silly, satisfying jobs.
+photos, feed the shredder, roll up large prints, pack and tape boxes. Good work earns tips. What you
+sell buys machines and equipment and hires people to help, and experience levels up your skills. The jobs are never
+hard, but the shop gets busier every day, so keep up: three strikes from corporate and you lose it.
 
 Built in Godot 4.8. Mac and Windows first, mobile later.
 
@@ -43,13 +43,20 @@ the Wi-Fi).
 
 ## Progress
 
-Between days: buy equipment with your profit (a faster printer, a straight-edge cutter, an electric stapler, a
+Days are short, and new kinds of jobs start as you go. Some need a machine first (a camera, a shredder, a heat press,
+a card machine, a wide-format printer). Corporate sets a sales goal for each day. Miss it, or let people walk out, and
+the meter fills up; end a day in the red and that's a strike. Three good days in a row take one back.
+
+Hire people and they work beside you: Jules on the register, Brody on shipping, Corinne at the computer and Walt on
+finishing. Train them to make them faster.
+
+Between days you can also buy equipment (a faster printer, a straight-edge cutter, an electric stapler, a
 heat press with a timer, a heavy-duty shredder, a photo light, a reliable card reader, comfy shoes) and spend skill
 points (orders and labels that fill themselves in, quick hands, more patient customers, bigger tips, steadier
 timing).
 
-Make it yours, too: pick your look (skin, hair, clothes, a cap or shades), name the shop, choose floors, counters,
-chairs, rugs and walls, and buy decorations to put around the place (there's a cat).
+Make it yours, too: pick your look (skin, hair, clothes, a cap or shades), name the shop, and buy new floors,
+counters, chairs, rugs, walls and decorations to put around the place (there's a cat).
 
 ## For developers
 

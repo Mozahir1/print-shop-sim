@@ -1,17 +1,18 @@
 class_name Game
 extends RefCounted
 ## A run of days. Only a few things carry over: the day number, manager heat, write-ups, things still to come
-## back (flags), orders not picked up yet, packages on the shelf or still to go out. (Port of game.ts.)
-## Coworkers aren't in the Godot prototype yet.
+## back (flags), orders not picked up yet, packages on the shelf or still to go out. And what you've bought and who
+## you've hired. Three strikes from corporate end it (fired).
 
-const VERSION := 1
+const VERSION := 2
 
 var base_seed := 0
 var day := 1
 var next_id := 1
 var carried := {"customers": [], "jobs": [], "packages": []}
 var heat := 0.0
-var write_ups := 0
+var write_ups := 0  # strikes
+var good_days := 0  # in a row: enough of them take a strike back
 var flags: Array = []
 var morning: Array = []
 var causes := {"complaints": 0.0, "ignoring": 0.0, "lost_sales": 0.0, "overtime": 0.0}
@@ -20,14 +21,17 @@ var fired := false
 var ending: Variant = null
 var results: Array = []
 # Progression: you own the shop.
-var cash := 0
+var cash: int = Cfg.PROGRESSION.start_cash
 var xp := 0
 var level := 1
 var skill_points := 0
 var owned: Array = []  # equipment ids
+var machines: Array = []  # machine ids (Cfg.MACHINE_SHOP)
+var staff := {}  # who you've hired: {id: level}
 var skills: Array = []  # skill ids
 var look := Looks.default_look()  # how you look
 var shop := Looks.default_shop()  # how the shop looks: its name, colors, and what's standing where
+var styles_owned: Array = []  # shop colors you've bought, as "field:choice"
 var decor_owned: Array = ["plant"]  # decorations you've bought (each can go in as many spots as you like)
 var reviews: Array = []  # store reviews from past days, oldest first (today's are in Sim.reviews)
 
@@ -46,6 +50,7 @@ func start_day() -> Sim:
 	return Sim.create(day_seed(), {
 		"day": day, "next_id": next_id, "customers": carried.customers, "jobs": carried.jobs,
 		"packages": carried.packages, "heat": heat, "flags": flags, "morning": morning, "perks": perks(),
+		"machines": machines.duplicate(), "staff": staff.duplicate(),
 		"said_lately": reviews.slice(-12).map(func(r): return r.text),
 	})
 
@@ -68,25 +73,73 @@ func xp_to_next() -> int:
 	return Cfg.PROGRESSION.xp_per_level * level
 
 
+## Pays for something, if you can. Returns why not, or "".
+func _pay(cents: int) -> String:
+	if cash < cents:
+		return "Not enough cash."
+	cash -= cents
+	return ""
+
+
+## Buying a machine or a piece of equipment.
 func can_buy(id: String) -> String:
-	for e in Cfg.EQUIPMENT:
-		if e.id == id:
-			if id in owned:
-				return "You have it."
-			if cash < e.cost:
-				return "Not enough cash."
-			return ""
-	return "No such thing."
+	var it := Cfg.entry(Cfg.EQUIPMENT + Cfg.MACHINE_SHOP, id)
+	if it.is_empty():
+		return "No such thing."
+	if id in owned or id in machines:
+		return "You have it."
+	return "" if cash >= it.cost else "Not enough cash."
 
 
 func buy(id: String) -> String:
 	var why := can_buy(id)
 	if why != "":
 		return why
-	for e in Cfg.EQUIPMENT:
-		if e.id == id:
-			cash -= e.cost
-			owned.append(id)
+	var machine := Cfg.entry(Cfg.MACHINE_SHOP, id)
+	cash -= machine.cost if not machine.is_empty() else Cfg.entry(Cfg.EQUIPMENT, id).cost
+	(machines if not machine.is_empty() else owned).append(id)
+	return ""
+
+
+## What hiring someone costs, or their next round of training. -1 when there's no more to teach them.
+func staff_cost(id: String) -> int:
+	var costs: Array = Cfg.entry(Cfg.STAFF, id).cost
+	var level: int = staff.get(id, 0)
+	return costs[level] if level < costs.size() else -1
+
+
+func can_hire(id: String) -> String:
+	var cost := staff_cost(id)
+	if cost < 0:
+		return "Fully trained."
+	return "" if cash >= cost else "Not enough cash."
+
+
+## Hires someone, or trains them if they already work here.
+func hire(id: String) -> String:
+	var why := can_hire(id)
+	if why != "":
+		return why
+	cash -= staff_cost(id)
+	staff[id] = staff.get(id, 0) + 1
+	return ""
+
+
+## The shop's colors: what you started with is free, the rest you buy once.
+func style_cost(field: String, choice: String) -> int:
+	if Looks.default_shop()[field] == choice or "%s:%s" % [field, choice] in styles_owned:
+		return 0
+	return Looks.STYLE_COST[field]
+
+
+func set_style(field: String, choice: String) -> String:
+	var cost := style_cost(field, choice)
+	var why := _pay(cost)
+	if why != "":
+		return why
+	if cost > 0:
+		styles_owned.append("%s:%s" % [field, choice])
+	shop[field] = choice
 	return ""
 
 
@@ -101,9 +154,9 @@ func decorate(spot: String, id: String) -> String:
 	if it.is_empty():
 		return "No such thing."
 	if not id in decor_owned:
-		if cash < it.cost:
-			return "Not enough cash."
-		cash -= it.cost
+		var why := _pay(it.cost)
+		if why != "":
+			return why
 		decor_owned.append(id)
 	shop.decor[spot] = id
 	return ""
@@ -126,10 +179,9 @@ func learn(id: String) -> String:
 	return ""
 
 
-## The day's take: profit into cash, experience into levels. Returns {profit, xp, levels}.
+## The day's take: sales into cash, experience into levels. Returns {earned, xp, levels}.
 func _earn(s: Sim) -> Dictionary:
-	var profit := roundi(s.revenue * Cfg.PROGRESSION.profit_share)
-	cash += profit
+	cash += s.revenue
 	var gained: int = s.stats.served * Cfg.PROGRESSION.xp_served + s.stats.great_jobs * Cfg.PROGRESSION.xp_great
 	xp += gained
 	var levels := 0
@@ -138,7 +190,7 @@ func _earn(s: Sim) -> Dictionary:
 		level += 1
 		skill_points += 1
 		levels += 1
-	return {"profit": profit, "xp": gained, "levels": levels}
+	return {"earned": s.revenue, "xp": gained, "levels": levels}
 
 
 ## Call once the day is over. The manager reacts, then whatever carries over is kept.
@@ -154,13 +206,25 @@ func end_day(s: Sim) -> Dictionary:
 	if s.truck.left_behind > 0 or (not s.truck.handed_off and not s._binned().is_empty()):
 		next_flags.append({"kind": "packages_left", "due_day": s.day + 1, "due_at": 0, "name": "A customer"})
 	var h: float = m.heat
+	var met: bool = s.revenue >= s.plan.goal
 	var outcome := "none"
-	if h >= Cfg.HEAT.write_up_at:
-		write_ups += 1
-		h -= Cfg.HEAT.write_up_relief
-		outcome = "fired" if write_ups >= Cfg.HEAT.write_ups_to_fire else "write_up"
+	var cleared := false
+	if h >= Cfg.HEAT.strike_at:
+		write_ups += 2 if h >= Cfg.HEAT.double_at else 1
+		h = Cfg.HEAT.after_strike
+		good_days = 0
+		outcome = "fired" if write_ups >= Cfg.HEAT.strikes else "write_up"
 	elif h >= Cfg.HEAT.warn_at:
 		outcome = "warning"
+		good_days = 0
+	elif met:
+		good_days += 1
+		if good_days >= Cfg.HEAT.good_days_clear and write_ups > 0:
+			write_ups -= 1
+			good_days = 0
+			cleared = true
+	else:
+		good_days = 0
 	var why := _top(m.heat_by)
 	var reason := Lines.say(Lines.pool("messages"), "reason", {"cause": why})
 	if outcome == "write_up":
@@ -177,8 +241,9 @@ func end_day(s: Sim) -> Dictionary:
 	heat = maxf(0, roundf(h * (1.0 - Cfg.HEAT.overnight_cool)))
 	morning = next_morning
 	flags = next_flags
-	var result := {"day": s.day, "outcome": outcome, "clean": clean}
+	var result := {"day": s.day, "outcome": outcome, "clean": clean, "goal": s.plan.goal, "met": met, "cleared": cleared}
 	result.merge(_earn(s))
+	result["served"] = s.stats.served
 	reviews.append_array(s.reviews.duplicate(true))
 	reviews = reviews.slice(maxi(0, reviews.size() - Cfg.REVIEWS.keep))
 	results.append(result)
@@ -251,7 +316,7 @@ static func report(s: Sim, result: Dictionary) -> Dictionary:
 	var tone := Lines.say(Lines.pool("messages"), "tone", {"outcome": result.outcome}, s.day)
 	var verdict: String = {
 		"none": "No word from corporate.", "warning": "Corporate left you a warning.",
-		"write_up": "Corporate issued a strike against your shop.", "fired": "Corporate pulled your franchise.",
+		"write_up": "Corporate gave you a strike.", "fired": "Corporate pulled your franchise.",
 	}[result.outcome]
 	var wh: Dictionary = s.went_home if s.went_home != null else {}
 	var home := ""
@@ -260,14 +325,15 @@ static func report(s: Sim, result: Dictionary) -> Dictionary:
 	elif wh.get("on_time", false):
 		home = "Went home on time."
 	elif wh.get("overtime", 0) > 0:
-		home = "Went home %d minutes late." % roundi(wh.overtime)
+		home = "Went home %d minutes late." % Cfg.shown_minutes(wh.overtime)
 	return {
 		"day": s.day, "served": s.stats.served, "revenue": Lines.money(s.revenue), "left": s.stats.left,
 		"late": s.stats.late_orders, "turned_away": s.stats.turned_away, "failures": failures,
 		"tone": tone, "verdict": verdict, "home": home,
 		"undone": wh.get("left_undone", []), "clean": result.clean,
 		"reviews": s.reviews.size(), "stars": Sim.rating(s.reviews),
-		"profit": result.get("profit", 0), "xp": result.get("xp", 0), "levels": result.get("levels", 0),
+		"goal": Lines.money(result.goal), "met": result.met, "cleared": result.cleared, "no_machine": s.stats.no_machine,
+		"earned": result.get("earned", 0), "xp": result.get("xp", 0), "levels": result.get("levels", 0),
 	}
 
 
@@ -279,20 +345,45 @@ func to_dict() -> Dictionary:
 		"heat": heat, "write_ups": write_ups, "flags": flags, "morning": morning, "causes": causes,
 		"rewards": rewards, "fired": fired, "ending": ending, "results": results,
 		"cash": cash, "xp": xp, "level": level, "skill_points": skill_points, "owned": owned, "skills": skills,
+		"machines": machines, "staff": staff, "styles_owned": styles_owned, "good_days": good_days,
 		"reviews": reviews, "look": look, "shop": shop, "decor_owned": decor_owned,
 	}
 
 
 static func from_dict(d: Dictionary) -> Game:
+	if d.get("version", 0) == 1:
+		d = _from_v1(d)
 	if d.get("version", 0) != VERSION:
 		return null
 	var g := Game.new()
-	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results", "cash", "xp", "level", "skill_points", "owned", "skills", "reviews", "look", "shop", "decor_owned"]:
+	for k in ["base_seed", "day", "next_id", "carried", "heat", "write_ups", "flags", "morning", "causes", "rewards", "fired", "ending", "results", "cash", "xp", "level", "skill_points", "owned", "skills", "reviews", "look", "shop", "decor_owned", "machines", "staff", "styles_owned", "good_days"]:
+		if d.get(k) == null and k != "ending":
+			continue  # (keeps what a new game has)
 		if d.has(k):
 			g.set(k, d[k])
 	g.look = Looks.fill_look(g.look)
 	g.shop = Looks.fill_shop(g.shop)
 	return g
+
+
+## Saves from before days were shorter, machines were bought and strikes were easy to get: times shrink to fit, you
+## keep the machines (and colors) you were already using, and the old strikes are forgotten.
+static func _from_v1(old: Dictionary) -> Dictionary:
+	var d: Dictionary = old.duplicate(true)
+	d.version = VERSION
+	var k: float = 1.0 / Cfg.CLOCK_MINUTES
+	for j in d.get("carried", {}).get("jobs", []):
+		for f in ["due_at", "pickup_at", "ordered_at"]:
+			if j.get(f) != null:
+				j[f] = floorf(j[f] * k)
+	for f in d.get("flags", []):
+		f.due_at = floorf(f.due_at * k)
+	d["machines"] = Cfg.MACHINE_SHOP.map(func(m): return m.id).filter(func(id): return Cfg.NEEDS.keys().any(func(kind): return Cfg.NEEDS[kind] == id and Cfg.STARTS[kind] < d.day))
+	d.cash = maxi(int(d.get("cash", 0)), Cfg.PROGRESSION.start_cash)
+	d.write_ups = 0
+	if d.get("shop") != null:
+		d["styles_owned"] = Looks.STYLE_COST.keys().filter(func(x): return d.shop.has(x)).map(func(x): return "%s:%s" % [x, d.shop[x]])
+	return d
 
 
 ## Tests, bots and screenshot scripts (anything run with --script) keep their own files, so they can never touch the

@@ -11,7 +11,9 @@ extends RefCounted
 ## req is a Dictionary: {type, customer_id?, job_id?, package_id?, message_id?, choice?, entry?, label?, box?,
 ## amount?, change?}. Hands-on values left out mean "done right" (the bots leave them out).
 ##
-## Time is game minutes since open. Entities are Dictionaries so a day saves as plain JSON.
+## Your employees work on their own (run_staff): they claim what nobody's on, and it counts the same as yours.
+##
+## Time is ticks since open (Cfg.DAY_LENGTH a day; Lines.clock shows them as a clock). Entities are Dictionaries so a day saves as plain JSON.
 
 const STATIONS := ["counter", "computer", "printer", "finishing", "shipping", "shelf", "self_serve", "press", "shredder", "photo"]
 const STATION_LABEL := {
@@ -78,6 +80,10 @@ var reviews: Array = []  # today's store reviews: {name, stars, text, day, at, s
 var said_lately: Array = []  # the last few reviews' words, so they don't repeat
 var perks: Dictionary = {}  # what your equipment and skills do (Game.perks())
 var steps: Dictionary = {}
+var plan: Dictionary = {}  # how today goes (Cfg.day_plan)
+var machines_owned: Variant = null  # machine ids you have, or null for all of them (tests)
+var staff: Array = []  # who works here: {id, name, role, level, station, covers, doing: null or the step they're on}
+var acting := ""  # the staff id doing what's happening right now, or "" for you
 
 
 static func create(seed_value: int, opts: Dictionary = {}) -> Sim:
@@ -91,6 +97,12 @@ func setup(seed_value: int, opts: Dictionary) -> void:
 	day = opts.get("day", 1)
 	next_id = opts.get("next_id", 1)
 	perks = opts.get("perks", {})
+	plan = Cfg.day_plan(day)
+	machines_owned = opts.get("machines", null)
+	var hired: Dictionary = opts.get("staff", {})
+	for d in Cfg.STAFF:
+		if hired.has(d.id):
+			staff.append({"id": d.id, "name": d.name, "role": d.role, "level": int(hired[d.id]), "station": d.station, "covers": d.covers, "doing": null, "done": 0})
 	said_lately = opts.get("said_lately", []).duplicate()
 	steps = Lines.data("workflows").steps
 	for stream in ["director", "paper", "events", "shelf", "business", "smudge"]:
@@ -109,7 +121,7 @@ func setup(seed_value: int, opts: Dictionary) -> void:
 		"refunds_cents": 0, "surveys": 0, "bad_surveys": 0, "business_won": 0, "business_lost": 0,
 		"orders_taken": 0, "web_orders": 0, "sheets": 0, "shipments": 0, "dropoffs": 0, "package_pickups": 0,
 		"jams": 0, "idle_minutes": 0.0, "tips": 0, "great_jobs": 0, "sloppy_jobs": 0, "passports": 0,
-		"shredded_lb": 0,
+		"shredded_lb": 0, "no_machine": 0,
 	}
 	manager = {
 		"heat": opts.get("heat", 0), "heat_by": {"complaints": 0, "ignoring": 0, "lost_sales": 0, "overtime": 0},
@@ -117,8 +129,7 @@ func setup(seed_value: int, opts: Dictionary) -> void:
 		"morning": [],
 	}
 	# The day's bad luck (eases in over the first days).
-	var chance: float = Cfg.EASE_IN.event_chance[day - 1] if day <= 3 else Cfg.EVENTS.chance
-	if rng.events.next() < chance:
+	if rng.events.next() < Cfg.event_chance(day):
 		var weights: Dictionary = Cfg.EVENTS.weights.duplicate()
 		if perks.get("no_reader_down", false):
 			weights.erase("card_reader_down")  # (the reliable card reader)
@@ -148,6 +159,7 @@ func emit(kind: String, data: Dictionary = {}) -> void:
 	if listen:
 		data["kind"] = kind
 		data["time"] = time
+		data["by"] = acting
 		events.append(data)
 
 
@@ -274,7 +286,7 @@ func sheets_per_minute() -> float:
 
 
 func give_up_for(kind: String) -> float:
-	return perks.get("patience", 1.0) * roundf(Cfg.GIVE_UP[kind] * maxf(Cfg.PATIENCE_RAMP.min, 1.0 - Cfg.PATIENCE_RAMP.per_day * (day - 1)))
+	return perks.get("patience", 1.0) * roundf(Cfg.GIVE_UP[kind] * plan.patience)
 
 
 func new_customer(name: String, kind: String) -> Dictionary:
@@ -601,7 +613,7 @@ func walk_out(c: Dictionary) -> void:
 	c.mood = mini(c.mood, -1)
 	var in_line: Dictionary = {}
 	if c.state == "line":
-		in_line = {"where": "line", "minutes": maxi(1, roundi(time - c.arrived_at))}
+		in_line = {"where": "line", "minutes": maxi(1, Cfg.shown_minutes(time - c.arrived_at))}
 	var j: Variant = job(c.job_id)
 	var open: bool = j != null and not (j.status in ["picked_up", "canceled", "bagged"])
 	if workflow != null and workflow.get("customer_id", -1) == c.id:
@@ -793,8 +805,8 @@ func add_heat(amount: float, cause: String) -> void:
 
 
 static func manager_mood(heat: float) -> String:
-	if heat >= Cfg.HEAT.write_up_at:
-		return "unhappy"
+	if heat >= Cfg.HEAT.strike_at:
+		return "furious"
 	if heat >= Cfg.HEAT.warn_at:
 		return "annoyed"
 	return "calm"
@@ -1058,19 +1070,13 @@ func _fire_flag(f: Dictionary) -> void:
 # the flow director (director.ts)
 # =====================================================================================================
 
-func _mean_cost() -> float:
-	var total := 0.0
-	var weight := 0.0
-	for k in Cfg.MIX:
-		if Cfg.MIX[k] > 0 and Cfg.WORK_COST[k] > 0:
-			total += Cfg.MIX[k] * Cfg.WORK_COST[k]
-			weight += Cfg.MIX[k]
-	return total / weight
-
-
 func _create_director() -> Dictionary:
 	var b: Rng = rng.business
 	var count := int(Rng.weighted(b.next(), Cfg.BUSINESS.per_day))
+	if day < Cfg.STARTS.business:
+		count = 0
+	elif day == Cfg.STARTS.business:
+		count = maxi(1, count)
 	var at := []
 	for i in count:
 		at.append(roundf(close_at * (Cfg.BUSINESS.window[0] + b.next() * (Cfg.BUSINESS.window[1] - Cfg.BUSINESS.window[0]))))
@@ -1078,28 +1084,26 @@ func _create_director() -> Dictionary:
 	var r: Rng = rng.director
 	return {
 		"enabled": true, "next_at": float(r.randint(Cfg.DIRECTOR.first_arrival[0], Cfg.DIRECTOR.first_arrival[1])),
-		"arrivals": 0, "budget": r.randint(Cfg.DIRECTOR.work_budget[0], Cfg.DIRECTOR.work_budget[1]), "spent": 0,
-		"business_at": at,
+		"arrivals": 0, "business_at": at, "fresh": Cfg.new_jobs(day).filter(func(k): return k in Cfg.MIX and Cfg.MIX[k] > 0),
 	}
 
 
-func refund_arrival(c: Dictionary) -> void:
-	director.spent = maxi(0, director.spent - Cfg.WORK_COST.get(c.kind, 0))
+## Someone who didn't take up any of your time doesn't count: someone else comes instead.
+func refund_arrival(_c: Dictionary) -> void:
+	director.arrivals = maxi(0, director.arrivals - 1)
 
 
 func _day_is_full() -> bool:
-	var d := director
-	var n: int = d.arrivals + d.business_at.size()
-	return n >= Cfg.DIRECTOR.per_day[1] or (d.spent >= d.budget and n >= Cfg.DIRECTOR.per_day[0])
+	return director.arrivals + director.business_at.size() >= plan.customers
 
 
+## Spreads whoever's still to come over what's left of the day.
 func _next_gap() -> float:
 	var d := director
-	var want := mini(Cfg.DIRECTOR.per_day[1], maxi(Cfg.DIRECTOR.per_day[0], d.arrivals + int(ceil(maxf(0, d.budget - d.spent) / _mean_cost()))))
-	var left: int = want - d.arrivals - d.business_at.size()
+	var left: int = plan.customers - d.arrivals - d.business_at.size()
 	var span: float = close_at - Cfg.DIRECTOR.truck_hold - time
 	var j: Array = Cfg.DIRECTOR.jitter
-	return maxf(5, roundf(span / maxi(1, left) * (j[0] + rng.director.next() * (j[1] - j[0]))))
+	return maxf(2, span / maxi(1, left) * (j[0] + rng.director.next() * (j[1] - j[0])))
 
 
 func ready_to_return() -> Array:
@@ -1120,8 +1124,8 @@ func run_director() -> void:
 	var open := time < close_at
 	var active := active_count()
 	var t := truck
-	var early: bool = time >= t.arrives_at - Cfg.DIRECTOR.truck_hold and active < Cfg.DIRECTOR.floor
-	if t.status == "coming" and (early or (time >= t.arrives_at and (active < Cfg.DIRECTOR.ceiling or time > close_at))):
+	var early: bool = time >= t.arrives_at - Cfg.DIRECTOR.truck_hold and active < 1
+	if t.status == "coming" and (early or (time >= t.arrives_at and (active < plan.at_once or time > close_at))):
 		t.status = "waiting"
 		t.arrives_at = time
 		t.leaves_at = time + Cfg.SHIPPING.truck_waits
@@ -1131,25 +1135,25 @@ func run_director() -> void:
 		log_line("The carrier truck is here.")
 		emit("truck_arrived")
 		return
-	var truck_due: bool = (t.status == "coming" and time >= t.arrives_at - Cfg.DIRECTOR.truck_hold) or t.status == "waiting"
+	var gentle: bool = day <= Cfg.DIRECTOR.gentle_days  # (the first days wait for you: later ones don't)
+	var truck_due: bool = gentle and ((t.status == "coming" and time >= t.arrives_at - Cfg.DIRECTOR.truck_hold) or t.status == "waiting")
 	if not d.enabled or not open:
 		return
-	if not d.business_at.is_empty() and time >= d.business_at[0] and active < Cfg.DIRECTOR.ceiling:
+	if not d.business_at.is_empty() and time >= d.business_at[0] and active < plan.at_once:
 		d.business_at.pop_front()
 		var c := spawn_customer("business")
 		d.arrivals += 1
-		d.spent += Cfg.WORK_COST.business
 		log_line("%s, a business client, came in." % c.name)
 		return
 	for c in ready_to_return():
 		var j: Dictionary = job(c.job_id)
-		if time >= j.pickup_at and (active < Cfg.DIRECTOR.ceiling or j.status != "bagged"):
+		if time >= j.pickup_at and (active < plan.at_once or j.status != "bagged"):
 			return_customer(c)
 			log_line("%s came back for their order." % c.name)
 			return
 	if time < d.next_at or truck_due:
 		return
-	if active >= Cfg.DIRECTOR.ceiling or behind_on() != null:
+	if active >= plan.at_once or (gentle and behind_on() != null):
 		return
 	if not manager.visits_due.is_empty():
 		var v: Dictionary = manager.visits_due.pop_front()
@@ -1159,25 +1163,35 @@ func run_director() -> void:
 		var what := _pick_arrival()
 		if _arrive(what):
 			d.arrivals += 1
-			d.spent += Cfg.WORK_COST[what]
 	else:
 		return
 	d.next_at = time + _next_gap()
 
 
 func _pick_arrival() -> String:
-	var ramp := minf(Cfg.DIRECTOR.multi_step_max, Cfg.DIRECTOR.multi_step_per_day * (day - 1))
-	var weights: Dictionary = Cfg.MIX.duplicate()
-	for k in Cfg.DIRECTOR.multi_step:
-		weights[k] *= 1.0 + ramp
+	# The first day of a new kind of job always has one, early.
+	if not director.fresh.is_empty() and director.arrivals >= 1:
+		return director.fresh.pop_front()
+	var weights: Dictionary = {}
+	for k in Cfg.MIX:
+		if day >= Cfg.STARTS.get(k, 1):
+			weights[k] = float(Cfg.MIX[k])
 	weights.package_pickup = weights.package_pickup * minf(on_the_shelf().size(), 3) / 2.0
 	if printer.status == "printing":
 		for k in Cfg.DIRECTOR.quick:
-			weights[k] *= Cfg.DIRECTOR.interleave
+			if weights.has(k):
+				weights[k] *= Cfg.DIRECTOR.interleave
 	return Rng.weighted(rng.director.next(), weights)
 
 
+func has_machine_for(kind: String) -> bool:
+	return machines_owned == null or not Cfg.NEEDS.has(kind) or Cfg.NEEDS[kind] in machines_owned
+
+
 func _arrive(what: String) -> bool:
+	if not has_machine_for(what):
+		_no_machine(what)
+		return true
 	if what == "web_order":
 		var j := place_web_order()
 		log_line("Web order #%d came in." % j.id)
@@ -1185,6 +1199,14 @@ func _arrive(what: String) -> bool:
 	var c := spawn_customer(what)
 	log_line("%s came in." % c.name)
 	return not _go_straight_to_self_serve(c)
+
+
+## They wanted something you can't make, so they leave. Corporate hears about it.
+func _no_machine(kind: String) -> void:
+	stats.no_machine += 1
+	add_heat(Cfg.HEAT.no_machine, "lost_sales")
+	var need := Cfg.entry(Cfg.MACHINE_SHOP, Cfg.NEEDS[kind])
+	record_failure("no_machine", {"name": roll_name(rng.director), "what": Cfg.JOB_NAME[kind].to_lower().replace("t-shirts", "T-shirts"), "machine": need.name.to_lower()})
 
 
 func _go_straight_to_self_serve(c: Dictionary) -> bool:
@@ -1209,7 +1231,7 @@ func _go_straight_to_self_serve(c: Dictionary) -> bool:
 # =====================================================================================================
 
 func smudge_chance() -> float:
-	return Cfg.EASE_IN.smudge[day - 1] if day <= 3 else Cfg.SMUDGE_CHANCE
+	return Cfg.smudge_chance(day)
 
 
 func queue_job(j: Dictionary) -> void:
@@ -1379,7 +1401,7 @@ func run_self_serve() -> void:
 			reset_patience(c)
 			customer_say(c, "request", {"request": "self_serve_help", "scene": "copier_broken"})
 			continue
-		if c.help_at != null and time >= c.help_at:
+		if c.help_at != null and time >= c.help_at and day >= Cfg.STARTS.self_serve_help:
 			c.help_at = null
 			c.kind = "self_serve_help"
 			c.state = "line"
@@ -1458,6 +1480,7 @@ func _tick(dt: float) -> void:
 	run_director()
 	run_events()
 	run_employee(dt)
+	run_staff(dt)
 	run_patience(dt)
 	run_answer_timeouts()
 	run_consequences()
@@ -1550,6 +1573,7 @@ func go_home(sent_home := false) -> String:
 		return "The day's over."
 	if time < close_at and not sent_home:
 		return "It's not 5:00 yet."
+	_staff_wrap_up()
 	var undone := left_undone()
 	var overtime := maxf(0, time - close_at)
 	var on_time := overtime <= Cfg.CLOSING.on_time_grace and undone.is_empty()
@@ -1561,10 +1585,11 @@ func go_home(sent_home := false) -> String:
 		record_failure("left_work", {"count": Lines.plural(undone.size(), "thing")})
 	var extra := maxf(0, overtime - Cfg.CLOSING.on_time_grace)
 	add_heat(floor(extra / 10.0) * Cfg.CLOSING.overtime_heat_per_10, "overtime")
-	if revenue < Cfg.SALES.target_cents:
-		add_heat(ceil((Cfg.SALES.target_cents - revenue) / 2500.0) * Cfg.SALES.shortfall_heat_per_25, "lost_sales")
-	elif revenue >= Cfg.SALES.strong_day_cents:
-		add_heat(-Cfg.SALES.strong_day_cool, "lost_sales")
+	# Corporate's sales goal: the further short, the worse.
+	if revenue < plan.goal:
+		add_heat(ceilf(Cfg.HEAT.missed_goal * (1.0 - float(revenue) / plan.goal)), "lost_sales")
+	elif revenue >= plan.goal * 1.5:
+		add_heat(-Cfg.HEAT.goal_beaten, "lost_sales")
 	if sent_home:
 		mc_say("sent_home")
 	for c in customers:
@@ -1594,6 +1619,15 @@ func line() -> Array:
 			out.append(c)
 	out.sort_custom(func(a, b): return a.line_ticket < b.line_ticket)
 	return out
+
+
+## Who to call up: the first in line, or the first one your cashier can't look after.
+func next_up() -> Variant:
+	var ln := line()
+	for c in ln:
+		if not (_staffed("serve") and _cashier_can(c)):
+			return c
+	return ln[0] if not ln.is_empty() else null
 
 
 func talking() -> Variant:
@@ -1709,7 +1743,7 @@ func current_step() -> Dictionary:
 				if j.smudge == "found":
 					return _step("reprint", {"alts": ["use_anyway"], "hint": "It's smudged. Reprint or use anyway"})
 				if j.machine == "wide":
-					if j.spec.finishing == "grommets" and not w.done.has("grommets"):
+					if j.spec.finishing == "grommets" and not j.get("grommeted", false):
 						return _step("grommets")
 					return _step("roll") if not w.done.has("roll") else _step("bag")
 				if j.spec.finishing == "press":
@@ -1823,50 +1857,63 @@ func suggested() -> Dictionary:
 		return {"station": s.station, "text": s.hint, "action": _req_for(s)}
 	if workflow == null and set_aside != null:
 		return {}
-	if truck.status == "waiting" and not _binned().is_empty():
+	# What only you can do comes first. If there's nothing, lend your people a hand with whatever they haven't got to.
+	if not staff.is_empty():
+		var mine := _next_thing(true)
+		if not mine.is_empty() and mine.action.type != "go_home":
+			return mine
+	return _next_thing(false)
+
+
+## What's worth doing next. Things an employee is on are left out; only_mine leaves out everything they cover too.
+func _next_thing(only_mine: bool) -> Dictionary:
+	var free := func(type: String, id: int) -> bool: return staff_on(type, id) == "" and not (only_mine and _staffed(type))
+	if truck.status == "waiting" and not _binned().is_empty() and free.call("hand_off", -1):
 		return {"station": "shipping", "text": "The truck's here. Hand off the bin", "action": {"type": "hand_off"}}
 	var c: Variant = talking()
 	if c != null:
 		return {"station": "counter", "text": "Talk to %s" % c.name, "action": {"type": "talk", "customer_id": c.id}}
 	var waiting_line := line()
-	if not waiting_line.is_empty() and waiting_line[0].kind == "order_pickup" and job(waiting_line[0].job_id) != null and job(waiting_line[0].job_id).status == "bagged":
-		return {"station": "counter", "text": "%s is here for their order" % waiting_line[0].name, "action": {"type": "next_please"}}
-	if printer.status == "jammed":
+	var next: Variant = next_up()
+	var calling: bool = next != null and not (only_mine and _staffed("serve") and _cashier_can(next))
+	if calling and next.kind == "order_pickup" and job(next.job_id) != null and job(next.job_id).status == "bagged":
+		return {"station": "counter", "text": "%s is here for their order" % next.name, "action": {"type": "next_please"}}
+	if printer.status == "jammed" and free.call("clear_jam", -1):
 		return {"station": "printer", "text": "Clear the jam", "action": {"type": "clear_jam"}}
-	if printer.status == "tray_empty":
+	if printer.status == "tray_empty" and free.call("load_paper", -1):
 		return {"station": "printer", "text": "Load paper", "action": {"type": "load_paper"}}
 	var best: Variant = null
 	for j in _my_jobs():
-		if j.status == "printed" and (best == null or _due_key(j) < _due_key(best)):
+		if j.status == "printed" and free.call("collect", j.id) and (best == null or _due_key(j) < _due_key(best)):
 			best = j
 	if best != null:
 		var st := "finishing" if best.machine == "wide" else "printer"
 		return {"station": st, "text": "Collect order #%d" % best.id, "action": {"type": "trim" if best.machine == "wide" else "collect", "job_id": best.id}}
 	for j in _my_jobs():
-		if j.status == "new" or j.status == "entered":
+		if (j.status == "new" or j.status == "entered") and free.call("enter_order", j.id):
 			return {"station": "computer", "text": "Finish order #%d" % j.id, "action": {"type": "enter_order" if j.status == "new" else "send_job", "job_id": j.id}}
 	for m in messages:
-		if m.kind == "web_order" and not m.read:
+		if m.kind == "web_order" and not m.read and free.call("open_message", m.job_id):
 			return {"station": "computer", "text": "Open the web order", "action": {"type": "open_message", "message_id": m.id}}
-	if not waiting_line.is_empty():
+	if calling:
 		if closed:
 			return {"station": "counter", "text": "Show %s out" % waiting_line[0].name, "action": {"type": "usher_out", "customer_id": waiting_line[0].id}}
 		return {"station": "counter", "text": "Next, please", "action": {"type": "next_please"}}
 	for p in packages:
-		if p.status in ["labeled", "scanned"] and p.paid:
+		if p.status in ["labeled", "scanned"] and p.paid and free.call("bin", p.id):
 			return {"station": "shipping", "text": "Put package #%d in the bin" % p.id, "action": {"type": "bin", "package_id": p.id}}
 	for p in packages:
-		if p.kind == "shred" and p.status == "paid":
+		if p.kind == "shred" and p.status == "paid" and free.call("shred", p.id):
 			return {"station": "shredder", "text": "Shred %s's box" % p.to, "action": {"type": "shred", "package_id": p.id}}
 	for p in packages:
 		var nx := _ship_next(p)
-		if nx != "" and nx != "bin":
+		if nx != "" and nx != "bin" and free.call(nx, p.id):
 			return {"station": "shipping", "text": "Finish packing #%d" % p.id, "action": {"type": nx, "package_id": p.id}}
-	if copier.status == "broken" and not copier.sign:
+	if copier.status == "broken" and not copier.sign and free.call("fix_copier", -1):
 		return {"station": "self_serve", "text": "Fix the self-serve copier", "action": {"type": "fix_copier"}}
-	if card_reader == "down":
+	if card_reader == "down" and free.call("fix_card_reader", -1):
 		return {"station": "computer", "text": "Reset the card reader", "action": {"type": "fix_card_reader"}}
-	if wifi.down and not wifi.restarting:
+	if wifi.down and not wifi.restarting and free.call("restart_router", -1):
 		return {"station": "computer", "text": "Restart the router", "action": {"type": "restart_router"}}
 	if closed:
 		return {"station": "door", "text": "Go home", "action": {"type": "go_home"}}
@@ -1991,6 +2038,9 @@ func can_start(req: Dictionary) -> String:
 		return ""
 	if type == "go_home":
 		return "" if closed else "It's not 5:00 yet."
+	var who := staff_on(type, int(req.get("job_id", req.get("package_id", -1))))
+	if who != "":
+		return "%s is on it." % who
 	if type == "ask_again":
 		return "" if current_step().get("type", "") == "respond" else "Nobody to ask."
 	if type in CHORES and not _is_current_step(type):
@@ -2081,7 +2131,7 @@ func next_please() -> String:
 	var why := can_start({"type": "next_please"})
 	if why != "":
 		return why
-	var c: Dictionary = line()[0]
+	var c: Dictionary = next_up()
 	c.state = "talking"
 	workflow = {"kind": "counter", "customer_id": c.id, "done": [], "started_at": time}
 	emit("called_up", {"customer_id": c.id})
@@ -2129,7 +2179,7 @@ func start_task(req: Dictionary) -> String:
 	task = req.duplicate(true)
 	task.station = d.station
 	task.doing = d.get("doing", req.type)
-	task.duration = duration_for(req) * perks.get("work_speed", 1.0)
+	task.duration = duration_for(req) * Cfg.WORK_PACE * perks.get("work_speed", 1.0)
 	task.elapsed = 0.0
 	if req.type == "collect" or req.type == "trim":
 		var j: Variant = job(req.get("job_id", -1))
@@ -2182,6 +2232,211 @@ func run_employee(dt: float) -> void:
 		_complete()
 
 
+# =====================================================================================================
+# your employees: each finds their own next thing to do among the steps they cover
+# =====================================================================================================
+
+## Does anyone here cover this kind of step? ("serve" is the cashier's: people in line who only need something handed
+## over or taken in.)
+func _staffed(type: String) -> bool:
+	for m in staff:
+		if type in m.covers:
+			return true
+	return false
+
+
+## The name of whoever's already on this, or "". An id of -1 means the step isn't about one order or package.
+func staff_on(type: String, id: int) -> String:
+	for m in staff:
+		if m.doing != null and (m.doing.id == id if id != -1 else m.doing.type == type):
+			return m.name
+	return ""
+
+
+func _cashier_can(c: Dictionary) -> bool:
+	if c.kind == "dropoff":
+		return true
+	if c.kind == "package_pickup":
+		return pkg(c.package_id) != null
+	var j: Variant = job(c.job_id)
+	return c.kind == "order_pickup" and j != null and j.status == "bagged"
+
+
+## You just did your part of something and someone else does the next bit: let them have it. If you started on their
+## part yourself, it stays yours.
+func _staff_takes_over(did: String) -> bool:
+	if workflow.kind == "chore" or did in ["talk", "ask_again"]:
+		return false
+	var c: Variant = cust(workflow.get("customer_id", -1))
+	if c != null and c.state == "talking":
+		return false
+	var next: String = current_step().type
+	for m in staff:
+		if next in m.covers:
+			return not did in m.covers
+	return false
+
+
+## Is this order or package part of what you're doing (or have put down for a minute)?
+func _yours(id: int) -> bool:
+	for w in [workflow, set_aside]:
+		if w != null and (w.get("job_id", -1) == id or w.get("package_id", -1) == id):
+			return true
+	return false
+
+
+func _free(id: int) -> bool:
+	return not _yours(id) and staff_on("", id) == ""
+
+
+func _chore_free(type: String) -> bool:
+	return staff_on(type, -1) == "" and (task == null or task.type != type) and (workflow == null or workflow.get("type", "") != type)
+
+
+func run_staff(dt: float) -> void:
+	for m in staff:
+		if m.doing == null:
+			m.doing = _staff_pick(m)
+			if m.doing == null:
+				continue
+			var lv: Dictionary = Cfg.STAFF_LEVELS[m.level - 1]
+			m.doing["total"] = (m.doing.minutes * Cfg.WORK_PACE + lv.extra) * lv.pace * perks.get("staff_speed", 1.0)
+			m.doing["left"] = m.doing.total
+		m.doing.left -= dt
+		if m.doing.left <= 0:
+			_staff_done(m)
+
+
+## Their next step: {type, id, station, minutes, req}, or null when there's nothing for them.
+func _staff_pick(m: Dictionary) -> Variant:
+	match m.id:
+		"cashier":
+			for c in line():
+				if _cashier_can(c) and not c.lingering:
+					c.state = "staffed"
+					return {"type": "serve", "id": c.id, "station": "counter", "minutes": 4.0, "req": {}}
+			return null
+		"clerk":
+			if truck.status == "waiting" and not _binned().is_empty() and _chore_free("hand_off"):
+				return _staff_step("hand_off", -1, {})
+			for p in packages:
+				if p.status in ["labeled", "scanned"] and p.paid and _free(p.id):
+					return _staff_step("bin", p.id, {"package_id": p.id})
+			for p in packages:
+				var nx := _ship_next(p)
+				if nx != "" and _free(p.id):
+					return _staff_step(nx, p.id, {"package_id": p.id})
+			for p in packages:
+				if p.kind == "shred" and p.status == "paid" and _free(p.id):
+					return _staff_step("shred", p.id, {"package_id": p.id})
+			return null
+		"desk":
+			if printer.status == "jammed" and _chore_free("clear_jam"):
+				return _staff_step("clear_jam", -1, {})
+			if printer.status == "tray_empty" and _chore_free("load_paper"):
+				return _staff_step("load_paper", -1, {})
+			if card_reader == "down" and _chore_free("fix_card_reader"):
+				return _staff_step("fix_card_reader", -1, {})
+			if wifi.down and not wifi.restarting and _chore_free("restart_router"):
+				return _staff_step("restart_router", -1, {})
+			var j: Variant = _staff_job(func(x): return x.status in ["unread", "new", "entered"] and not (x.status == "unread" and _mail_for(x) == null))
+			if j != null:
+				if j.status == "unread":
+					return _staff_step("open_message", j.id, {"job_id": j.id, "message_id": _mail_for(j).id})
+				return _staff_step("enter_order" if j.status == "new" else "send_job", j.id, {"job_id": j.id})
+			if copier.status == "broken" and _chore_free("fix_copier"):
+				return _staff_step("fix_copier", -1, {})
+			return null
+		"finisher":
+			var j: Variant = _staff_job(func(x): return x.status in ["finished", "collected"])
+			if j == null:
+				j = _staff_job(func(x): return x.status == "printed")
+			if j == null:
+				return null
+			return _staff_step(_finish_next(j), j.id, {"job_id": j.id})
+	return null
+
+
+## The most urgent order nobody's on that fits.
+func _staff_job(fits: Callable) -> Variant:
+	var best: Variant = null
+	for j in _my_jobs():
+		if fits.call(j) and _free(j.id) and (best == null or _due_key(j) < _due_key(best)):
+			best = j
+	return best
+
+
+func _mail_for(j: Dictionary) -> Variant:
+	for m in messages:
+		if m.job_id == j.id:
+			return m
+	return null
+
+
+## The next step for an order that's off the machine.
+func _finish_next(j: Dictionary) -> String:
+	var wide: bool = j.machine == "wide"
+	match j.status:
+		"printed":
+			return "trim" if wide else "collect"
+		"finished":
+			return "bag"
+	if j.smudge == "found":
+		return "reprint"
+	if wide:
+		return "grommets" if j.spec.finishing == "grommets" and not j.get("grommeted", false) else "roll"
+	if j.spec.finishing == "press":
+		return "press"
+	return "finish" if j.spec.finishing != "none" else "bag"
+
+
+func _staff_step(type: String, id: int, req: Dictionary) -> Dictionary:
+	req["type"] = type
+	return {"type": type, "id": id, "station": step_def(type).station, "minutes": duration_for(req), "req": req}
+
+
+func _staff_done(m: Dictionary) -> void:
+	var d: Dictionary = m.doing
+	m.doing = null
+	m.done += 1
+	acting = m.id
+	if d.type == "serve":
+		_staff_serve(cust(d.id))
+	elif d.type == "reprint":
+		var j: Dictionary = job(d.id)
+		_run_again(j)
+	else:
+		var q: Array = Cfg.STAFF_LEVELS[m.level - 1].quality
+		d.req["quality"] = q[0] + Rng.keyed([day_seed, "staff", m.id, d.type, d.id]) * (q[1] - q[0])
+		_apply(d.req)
+	emit("staff_done", {"type": d.type})
+	acting = ""
+
+
+func _staff_serve(c: Dictionary) -> void:
+	match c.kind:
+		"dropoff":
+			c.package_id = new_id()
+			packages.append(_new_dropoff(c))
+			pkg(c.package_id).status = "scanned"
+			pkg(c.package_id).paid = true
+			stats.dropoffs += 1
+			_package_fee()
+			leave(c, "served")
+		"package_pickup":
+			_give_package(c)
+		_:
+			c.fetched = c.job_id
+			_give_order(c, job(c.job_id))
+
+
+## Locking up: whatever they have in their hands gets finished.
+func _staff_wrap_up() -> void:
+	for m in staff:
+		if m.doing != null:
+			_staff_done(m)
+
+
 func _complete() -> void:
 	var t: Dictionary = task
 	task = null
@@ -2189,8 +2444,10 @@ func _complete() -> void:
 		workflow.done.append(t.type)
 	_apply(t)
 	emit("task_done", {"type": t.type})
-	if workflow != null and current_step().is_empty():
+	if workflow != null and (current_step().is_empty() or _staff_takes_over(t.type)):
 		_end_workflow()
+
+
 
 
 func _end_workflow() -> void:
@@ -2252,6 +2509,7 @@ func _apply(t: Dictionary) -> void:
 				_add_quality(j, t)
 		"grommets":
 			if j != null:
+				j["grommeted"] = true
 				_add_quality(j, t)
 		"press":
 			if j != null:
@@ -2270,12 +2528,7 @@ func _apply(t: Dictionary) -> void:
 				log_line("Shredded %s's box." % p.to)
 		"reprint":
 			if j != null:
-				j.smudged = false
-				j.smudge = "none"
-				j.attempt += 1
-				j.sheets_printed = 0.0
-				queue_job(j)
-				record_choice("do", "smudge", j.customer_id)
+				_run_again(j)
 				workflow = null
 		"use_anyway":
 			if j != null:
@@ -2381,6 +2634,7 @@ func _apply(t: Dictionary) -> void:
 				p.status = "scanned"
 				p.paid = true
 				stats.dropoffs += 1
+				_package_fee()
 			if c != null:
 				leave(c, "served")
 		"bin":
@@ -2399,6 +2653,15 @@ func _apply(t: Dictionary) -> void:
 			if c != null:
 				customer_say(c, "ushered")
 				leave(c, "closed")
+
+
+func _run_again(j: Dictionary) -> void:
+	j.smudged = false
+	j.smudge = "none"
+	j.attempt += 1
+	j.sheets_printed = 0.0
+	queue_job(j)
+	record_choice("do", "smudge", j.customer_id)
 
 
 func _ring_up(t: Dictionary, c: Variant, j: Variant, p: Variant) -> void:
@@ -2435,10 +2698,7 @@ func _hand_over(c: Variant, j: Variant, p: Variant) -> void:
 				wrong.status = "held"
 			c.fetched = -1
 			return
-		p = pkg(c.package_id)
-		p.status = "picked_up"
-		stats.package_pickups += 1
-		leave(c, "served")
+		_give_package(c)
 		return
 	if j == null:
 		return
@@ -2447,6 +2707,23 @@ func _hand_over(c: Variant, j: Variant, p: Variant) -> void:
 		record_failure("wrong_bag", {"name": c.name, "job": j.id}, c.id, j.id)
 		c.fetched = -1
 		return
+	_give_order(c, j)
+
+
+## The carrier pays you a little for every package you take in or hand out.
+func _package_fee() -> void:
+	revenue += Cfg.PACKAGE_FEE
+	emit("paid", {"cents": Cfg.PACKAGE_FEE})
+
+
+func _give_package(c: Dictionary) -> void:
+	pkg(c.package_id).status = "picked_up"
+	stats.package_pickups += 1
+	_package_fee()
+	leave(c, "served")
+
+
+func _give_order(c: Dictionary, j: Dictionary) -> void:
 	j.status = "picked_up"
 	j.closed_at = time
 	var wrong_fields := Orders.wrong_fields(j.asked, j.spec)
@@ -2538,6 +2815,10 @@ func _hand_off() -> void:
 	emit("truck_left")
 
 
+func _new_dropoff(c: Dictionary) -> Dictionary:
+	return {"id": c.package_id, "customer_id": c.id, "kind": "dropoff", "to": c.name, "weight": 3, "service": "ground", "box": null, "price": 0, "charge": 0, "status": "new", "taped": false, "paid": false, "label": null}
+
+
 ## Your answer to the customer at the counter. Do leads into the workflow for what they need.
 func _answer(c: Dictionary, action: String, auto: bool) -> void:
 	var q := quote_for(c)
@@ -2581,7 +2862,7 @@ func _answer(c: Dictionary, action: String, auto: bool) -> void:
 			workflow = {"kind": "ship", "customer_id": c.id, "package_id": c.package_id, "done": [], "started_at": time}
 		"dropoff":
 			c.package_id = new_id()
-			packages.append({"id": c.package_id, "customer_id": c.id, "kind": "dropoff", "to": c.name, "weight": 3, "service": "ground", "box": null, "price": 0, "charge": 0, "status": "new", "taped": false, "paid": false, "label": null})
+			packages.append(_new_dropoff(c))
 			workflow = {"kind": "dropoff", "customer_id": c.id, "package_id": c.package_id, "done": [], "started_at": time}
 		"package_pickup":
 			workflow = {"kind": "release_package", "customer_id": c.id, "package_id": c.package_id, "done": [], "started_at": time}

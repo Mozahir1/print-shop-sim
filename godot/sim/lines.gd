@@ -110,9 +110,9 @@ static func money(cents: int) -> String:
 	return "%s$%s%s.%02d" % [sign, s, with_commas, c % 100]
 
 
-## 9:00 AM plus game minutes.
+## The wall clock: 9:00 AM plus this many ticks.
 static func clock(t: float) -> String:
-	var total := int(floor(t)) + Cfg.OPEN_HOUR * 60
+	var total := int(floor(t * Cfg.CLOCK_MINUTES + 0.001)) + Cfg.OPEN_HOUR * 60
 	var h := (total / 60) % 24
 	var m := total % 60
 	var ampm := "AM" if h < 12 else "PM"

@@ -72,6 +72,12 @@ func _run() -> void:
 	main.screen = "play"
 	main.sim.director.enabled = false
 	w.set_process(false)
+	# --- a new shop doesn't have every machine, and there's nothing in the way where they'd be
+	check(not w.has_station("photo") and not w.has_station("press") and not w.has_station("shredder"), "a new shop has no photo corner, press or shredder")
+	check(w.station_at(World.STATIONS.press.rect.get_center()) == "" and not w.solid_at(World.STATIONS.press.rect.get_center()), "an empty spot is only floor")
+	main.game.machines = Cfg.MACHINE_SHOP.map(func(m): return m.id)
+	w.dress(main.game)
+	check(w.has_station("photo") and w.solid_at(World.STATIONS.press.rect.get_center()), "until you buy them")
 	# --- everything on the floor is solid, wherever it's put
 	for id in Looks.DECOR.map(func(d): return d.id):
 		for spot in Looks.SPOTS:
@@ -82,7 +88,7 @@ func _run() -> void:
 	check(true, "decorations are solid")
 	for i in World.CHAIRS:
 		check(not can_walk_into(World.chair_at(i), 28), "chair %d is solid" % i)
-	check(not can_walk_into(Vector2(844, 522), 28), "the camera's solid")
+	check(not can_walk_into(World.CAMERA_AT, 28), "the camera's solid")
 	# --- with every spot full of the biggest thing, you can still get everywhere, and so can they
 	for spot in Looks.SPOTS:
 		main.game.shop.decor[spot] = "fish"
@@ -94,9 +100,15 @@ func _run() -> void:
 			w.walk_to_station(b)
 			if a != b and (w.path.is_empty() or w.path[-1] != World.STATIONS[b].stand):
 				check(false, "no way from the %s to the %s" % [a, b])
-	var places := {"counter": World.TALK_SPOT, "photo": World.PHOTO_SPOT, "copier": Vector2(895, 682), "copier 2": Vector2(845, 682), "a chair": Vector2(50, 668), "the last chair": Vector2(234, 668)}
-	for i in 8:
-		places["line %d" % i] = Vector2(340 + 74 * (i / 4), 530 + 54 * (i % 4))
+	var places := {"counter": World.TALK_SPOT, "cashier": Vector2(World.CASHIER_X, World.TALK_SPOT.y), "photo": World.PHOTO_SPOT, "copier": Vector2(100, 402), "copier 2": Vector2(142, 402)}
+	for i in World.CHAIRS:
+		places["chair %d" % i] = World.chair_at(i) - Vector2(0, 6)
+	for i in 3:
+		places["standing by the chairs %d" % i] = Vector2(520 + 40 * i, 384)
+	for i in 4:
+		places["standing by the door %d" % i] = Vector2(212 + 34 * i, 384)
+	for i in 12:
+		places["line %d" % i] = World.line_spot(i)
 	for name in places:
 		w.vis[1] = World.DOOR
 		w.cpath.clear()
@@ -113,6 +125,18 @@ func _run() -> void:
 			check(w.vis[1].distance_to(leg) < 1, "customers get to %s and back" % name)
 		check(not through, "without walking through anything (%s)" % name)
 	w.vis.clear()
+	# --- your people can reach everything they work at
+	for m in Cfg.STAFF:
+		for at in World.STATIONS:
+			if at == "door":
+				continue
+			var spot := w.staff_spot(m.id, at)
+			w.svis[m.id] = w.staff_spot(m.id, m.station)
+			w.cpath.clear()
+			for i in 400:
+				w._step_along(w.svis, m.id, spot, 5.0)
+			check(not w.solid_at(spot) and w.svis[m.id].distance_to(spot) < 1, "%s can get to the %s" % [m.name, at])
+	w.svis.clear()
 	w.set_process(true)
 	# --- making it yours
 	main.new_shop()
@@ -124,39 +148,68 @@ func _run() -> void:
 	await press("apron:green_d")
 	check(main.game.look.shirt == "purple" and main.game.look.style == 3 and main.game.look.extra == "glasses", "picking a look sets it")
 	await shot("1_you")
-	await press("tab:shop")
+	check(not main.overlay.buttons.has("tab:shop") and main.overlay.buttons.has("name"), "a new shop only picks a look and a name")
 	main.overlay.buttons.name.text = "Paper Cuts"
 	main.overlay.buttons.name.text_changed.emit("Paper Cuts")
+	check(main.game.shop.name == "Paper Cuts", "naming the shop")
+	await press("done")
+	check(main.screen == "day_start", "Done opens the shop")
+	# (after a day's work you can change the rest)
+	main.game.day = 2
+	main.game.cash = 0
+	main._show_customize()
+	await frames(2)
+	await press("tab:shop")
+	await press("tile:check")
+	check(w.shop.tile == "check" and main.game.shop.tile != "check", "trying a style shows it without buying it")
+	check(main.overlay.buttons.has("buy") and main.overlay.buttons.buy.disabled, "can't buy what you can't afford")
+	await press("tab:decor")
+	check(w.shop.tile != "check", "moving on puts it back")
+	await press("tab:shop")
+	main.game.cash = 60000
+	var spent := 0
 	for b in ["floor:walnut", "tile:check", "counter:teal", "chairs:red", "rug:red", "wall:teal_d"]:
 		await press(b)
-	check(main.game.shop.floor == "walnut" and main.game.shop.name == "Paper Cuts", "and the shop's")
+		await press("buy")
+		spent += Looks.STYLE_COST[b.get_slice(":", 0)]
+	check(main.game.shop.floor == "walnut" and main.game.shop.wall == "teal_d" and main.game.cash == 60000 - spent, "buying the shop's colors")
+	await press("floor:oak")
+	await press("floor:walnut")
+	check(main.game.shop.floor == "walnut" and main.game.cash == 60000 - spent, "what's yours stays yours")
 	await shot("2_shop")
 	await press("tab:decor")
 	for id in Looks.SPOTS:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
 		e.pressed = true
-		e.position = Looks.SPOTS[id] - Vector2(0, 15)
+		e.position = (Looks.SPOTS[id] - Vector2(0, 15)) * World.ZOOM + Vector2(0, World.TOP)
 		main.overlay._gui_input(e)
-		check(main.overlay.spot == id and Looks.SPOTS[id].x < Customize.SIDE_X, "clicking picks the %s spot" % id)
-	main.overlay.spot = "left_mid"
-	await press("item:cat")
-	check(not main.game.shop.decor.has("left_mid") and main.game.cash == 0, "can't buy what you can't afford")
+		check(main.overlay.spot == id and e.position.x < Customize.SIDE_X, "clicking picks the %s spot" % id)
 	main.game.cash = 60000
+	main.overlay.spot = "window"
 	await press("item:cat")
-	check(main.game.shop.decor.get("left_mid", "") == "cat" and main.game.cash == 40000, "buying the cat puts it out")
-	for pair in [["counter_mid", "cat"], ["counter_left", "gumball"], ["front_mid", "vending"], ["left_top", "lamp"], ["counter_right", ""], ["left_mid", "fish"], ["counter_mid", "table"], ["back", "cat"]]:
-		main.overlay.spot = pair[0]
-		await press("item:" + pair[1])
-	check(main.game.shop.decor.back == "cat" and main.game.cash == 40000 - 9000 - 25000 - 4500, "bought once, used anywhere; the rest is refused (%d)" % main.game.cash)
-	check(main.overlay.note == "" or main.overlay.note == "Not enough cash.", "and it says why")
-	main.game.cash = 90000
-	for pair in [["left_mid", "fish"], ["counter_mid", "table"], ["front_left", "big_plant"], ["front_right", "cooler"]]:
-		main.overlay.spot = pair[0]
-		await press("item:" + pair[1])
+	check(w.shop.decor.get("window", "") == "cat" and not main.game.shop.decor.has("window"), "trying the cat")
+	await press("buy")
+	check(main.game.shop.decor.get("window", "") == "cat" and main.game.cash == 40000, "buying the cat puts it out")
+	main.overlay.spot = "door_left"
+	await press("item:cat")
+	check(main.game.shop.decor.get("door_left", "") == "cat" and main.game.cash == 40000, "bought once, used anywhere")
+	await press("item:")
+	check(not main.game.shop.decor.has("door_left"), "and taken away again")
+	await press("item:fish")
 	await shot("3_decorate")
 	await press("done")
-	check(main.screen == "day_start", "Done opens the shop")
+	check(not main.game.shop.decor.has("door_left") and not w.shop.decor.has("door_left") and main.game.cash == 40000, "leaving without buying costs nothing")
+	check(main.screen == "upgrades", "between days, Done goes back")
+	# --- hiring and buying from the screen between days
+	for x in [["tab:staff", "finisher"], ["tab:machines", "camera"], ["tab:equipment", "comfy_shoes"]]:
+		main.shop_buttons[x[0]].pressed.emit()
+		await frames(2)
+		main.shop_buttons[x[1]].pressed.emit()
+		await frames(2)
+	check(main.game.staff == {"finisher": 1} and main.game.machines == ["camera"] and main.game.owned == ["comfy_shoes"], "hire, buy a machine, buy equipment")
+	check(w.has_station("photo") and Game.load_saved().staff == {"finisher": 1}, "the camera's in the shop, and it saves")
+	main._start_day()
 	main._clear_overlay()
 	main.screen = "play"
 	for k in ["quick_copies", "ship", "passport_photos"]:
@@ -166,6 +219,7 @@ func _run() -> void:
 	main.speed_i = 0
 	for i in 140:
 		w._process(0.03)
+	check(w.svis.has("finisher"), "whoever you hired is in the shop")
 	await shot("4_open")
 	# --- and it all saves
 	main.game.save()
@@ -175,7 +229,7 @@ func _run() -> void:
 	for k in ["look", "shop", "decor_owned"]:
 		old.erase(k)
 	var older := Game.from_dict(Lines.ints(JSON.parse_string(JSON.stringify(old))))
-	check(older.look == Looks.default_look() and older.shop.decor.size() == 2, "a save from before this still loads")
+	check(older.look == Looks.default_look() and older.shop.decor == Looks.default_shop().decor, "a save from before this still loads")
 	main._show_upgrades()
 	await frames(2)
 	main._show_customize()

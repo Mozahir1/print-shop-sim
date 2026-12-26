@@ -120,7 +120,7 @@ func _show_how() -> void:
 		["person_player", "Click the floor to walk, or use WASD."],
 		["register", "Click a station to use it. The one with the arrow is what's next."],
 		["icon_cut", "Do the job by hand. Careful work earns a tip."],
-		["icon_star", "Profit buys equipment. Experience teaches you skills."],
+		["icon_star", "Sales buy machines and hire people. You need both as it gets busier."],
 		["icon_email", "Keep corporate happy. Three strikes and you lose the shop."],
 	]:
 		var row := HBoxContainer.new()

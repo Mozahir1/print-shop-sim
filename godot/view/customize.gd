@@ -14,10 +14,11 @@ var main: Node
 var game: Game
 var first := false  # before a day (a new shop, or from the day card): Done opens the shop
 var tab := "you"
-var spot := "left_mid"  # where the next decoration goes
+var spot := "corner"  # where the next decoration goes
 var side: VBoxContainer
 var buttons := {}  # name -> Button (tests press them)
 var preview: AtlasTexture
+var trying := {}  # something you don't have yet, on show in the shop: {field, value, cost, name}, or decor's {spot, value, ...}
 var note := ""
 var t := 0.0
 
@@ -28,7 +29,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	main.world.vis.clear()
 	main.world.stop()
-	main.world.player = Vector2(430, 560)
+	main.world.player = Vector2(320, 366)
 	main.world.player_dir = 0
 	main.world.dress(game)
 	var top := Panel.new()
@@ -61,8 +62,31 @@ func _process(dt: float) -> void:
 
 
 func _changed() -> void:
-	main.world.dress(game)
+	_show_shop()
 	_build()
+
+
+## Dresses the real shop, with whatever you're trying on top.
+func _show_shop() -> void:
+	var extra := {}
+	if trying.has("spot"):
+		extra = {"decor": {trying.spot: trying.value}}
+	elif not trying.is_empty():
+		extra = {trying.field: trying.value}
+	main.world.dress(game, extra)
+
+
+## A brand new shop has no money yet: you pick your look and a name, and start with the plain shop.
+func _brand_new() -> bool:
+	return first and game.day == 1 and game.results.is_empty()
+
+
+## Something with a price goes on show first; the button at the bottom buys it.
+func _buy() -> void:
+	note = game.decorate(trying.spot, trying.value) if trying.has("spot") else game.set_style(trying.field, trying.value)
+	if note == "":
+		trying = {}
+	_changed()
 
 
 # =====================================================================================================
@@ -76,12 +100,13 @@ func _build() -> void:
 	preview = null
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 5)
-	for x in TABS:
+	for x in TABS if not _brand_new() else []:
 		var id: String = x[0]
 		var pick := func():
 			tab = id
 			note = ""
-			_build()
+			trying = {}
+			_changed()
 		var b := _button("tab:" + id, x[1], pick, Color("#c9a53a") if tab == id else Color("#6e6a7c"))
 		b.custom_minimum_size = Vector2(87, 40)
 		b.add_theme_font_size_override("font_size", 16)
@@ -89,17 +114,32 @@ func _build() -> void:
 	side.add_child(tabs)
 	match tab:
 		"you":
+			if _brand_new():
+				_name_field()
 			_you()
 		"shop":
 			_shop()
 		"decor":
 			_decor()
+	if not trying.is_empty():
+		var short: int = trying.cost - game.cash
+		var buy := _button("buy", "Buy it: %s" % _price(trying.cost) if short <= 0 else "%s. You need %s more" % [_price(trying.cost), Lines.money(short)], _buy, Color("#c9a53a"))
+		buy.custom_minimum_size = Vector2(WIDE, 46)
+		buy.disabled = short > 0
+		if short > 0:
+			buy.add_theme_font_size_override("font_size", 15)
+		side.add_child(buy)
 	var done := _button("done", "Open the shop" if first else "Done", _finish, Color("#5f9e4a"))
 	done.custom_minimum_size = Vector2(WIDE, 46)
 	side.add_child(done)
 
 
+func _price(cents: int) -> String:
+	return Lines.money(cents).trim_suffix(".00")
+
+
 func _finish() -> void:
+	trying = {}
 	if first:
 		if game.day > 1:
 			game.save()  # (a brand new shop isn't saved until its first day's done)
@@ -140,9 +180,9 @@ func _you() -> void:
 	_faces("Extras", "extra", Looks.EXTRAS, look)
 
 
-func _shop() -> void:
+func _name_field() -> void:
 	var shop := game.shop
-	side.add_child(_text("Name", 15, LIGHT))
+	side.add_child(_text("Shop name", 15, LIGHT))
 	var field := LineEdit.new()
 	field.text = shop.name
 	field.placeholder_text = Looks.shop_name({})
@@ -153,6 +193,14 @@ func _shop() -> void:
 	field.text_submitted.connect(func(_x): field.release_focus())
 	side.add_child(field)
 	buttons["name"] = field
+
+
+func _shop() -> void:
+	var shop := game.shop.duplicate()
+	if trying.has("field"):
+		shop[trying.field] = trying.value
+	side.add_child(_text("Cash %s" % Lines.money(game.cash), 18, Color("#a3d07a")))
+	_name_field()
 	_textures("Behind the counter", "floor", Looks.FLOORS, shop)
 	_textures("Out front", "tile", Looks.TILES, shop)
 	_textures("Counter", "counter", Looks.COUNTERS, shop)
@@ -164,7 +212,7 @@ func _shop() -> void:
 func _decor() -> void:
 	var cash := _text("Cash %s" % Lines.money(game.cash), 18, Color("#a3d07a"))
 	side.add_child(cash)
-	var help := _text("Click a marked spot in the shop, then pick what goes there. Buy something once and use it anywhere.", 15, LIGHT)
+	var help := _text("Click a spot in the shop, then pick what goes there.", 15, LIGHT)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.custom_minimum_size = Vector2(WIDE, 0)
 	side.add_child(help)
@@ -173,20 +221,26 @@ func _decor() -> void:
 	grid.add_theme_constant_override("h_separation", 5)
 	grid.add_theme_constant_override("v_separation", 5)
 	side.add_child(grid)
-	var now: String = game.shop.decor.get(spot, "")
+	var now: String = trying.value if trying.has("spot") else game.shop.decor.get(spot, "")
 	_item(grid, "", "Nothing", null, "", now == "", false)
 	for it in Looks.DECOR:
 		var have: bool = it.id in game.decor_owned
 		_item(grid, it.id, it.name, Art.tex(it.art), "" if have else Lines.money(it.cost).trim_suffix(".00"), now == it.id, not have and game.cash < it.cost)
-	side.add_child(_text(note, 15, Color("#ef8a7d")))
+	if note != "":
+		side.add_child(_text(note, 15, Color("#ef8a7d")))
 
 
 func _item(into: Container, id: String, name: String, tex: Texture2D, price: String, on: bool, dear: bool) -> void:
 	var pick := func():
-		note = game.decorate(spot, id)
+		trying = {}
+		note = ""
+		if price == "":
+			note = game.decorate(spot, id)
+		else:
+			trying = {"spot": spot, "value": id, "cost": Looks.item(id).cost}
 		_changed()
 	var b := _button("item:" + id, "", pick)
-	b.custom_minimum_size = Vector2(87, 104)
+	b.custom_minimum_size = Vector2(87, 103)
 	_tile_look(b, on)
 	b.modulate.a = 0.55 if dear else 1.0
 	if tex != null:
@@ -195,17 +249,18 @@ func _item(into: Container, id: String, name: String, tex: Texture2D, price: Str
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.size = tex.get_size() * (2.0 if tex.get_height() <= 32 else 1.0)  # (whole sizes only)
-		pic.position = Vector2(43, 36) - (pic.size / 2.0).floor()
+		pic.position = Vector2(43, 34) - (pic.size / 2.0).floor()
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(pic)
 	var words := _text(name + ("" if price == "" else "\n" + price), 13, Color("#2b2333"))
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	words.add_theme_constant_override("line_spacing", -3)
-	words.position = Vector2(0, 56)
-	words.size = Vector2(87, 42)
+	words.position = Vector2(0, 58)
+	words.size = Vector2(87, 0)
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(words)
+	words.position.y = 98 - words.get_combined_minimum_size().y  # (sits on the bottom of the tile, one line or two)
 	into.add_child(b)
 
 
@@ -253,8 +308,29 @@ func _row(title: String) -> HBoxContainer:
 
 func _choose(field: String, value: Variant, into: Dictionary) -> Callable:
 	return func():
-		into[field] = value
+		trying = {}
+		note = ""
+		if not Looks.STYLE_COST.has(field):
+			into[field] = value
+		elif game.style_cost(field, value) == 0:
+			game.set_style(field, value)
+		else:
+			trying = {"field": field, "value": value, "cost": game.style_cost(field, value)}
 		_changed()
+
+
+## Under a style you don't have yet: what it costs.
+func _tag_price(b: Button, field: String, value: Variant) -> void:
+	if not Looks.STYLE_COST.has(field) or game.style_cost(field, value) == 0:
+		return
+	var tag := _text(_price(game.style_cost(field, value)), 11, LIGHT)
+	tag.add_theme_color_override("font_outline_color", Color("#2b2333"))
+	tag.add_theme_constant_override("outline_size", 5)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.offset_top = -17
+	b.add_child(tag)
 
 
 ## Colors to pick from. "none" is an empty box with a line through it.
@@ -273,6 +349,7 @@ func _swatches(title: String, field: String, values: Array, into: Dictionary) ->
 		if x == "none":
 			b.text = "None"
 			b.add_theme_font_size_override("font_size", 10)
+		_tag_price(b, field, x)
 		row.add_child(b)
 
 
@@ -318,6 +395,7 @@ func _textures(title: String, field: String, choices: Dictionary, into: Dictiona
 			pic.position = (Vector2(52, 46) - pic.size) / 2.0
 			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(pic)
+		_tag_price(b, field, x)
 		row.add_child(b)
 
 
@@ -325,13 +403,14 @@ func _textures(title: String, field: String, choices: Dictionary, into: Dictiona
 # the spots, over the shop itself
 # =====================================================================================================
 
+## (In screen pixels.)
 func _spot_box(id: String) -> Rect2:
 	var at: Vector2 = Looks.SPOTS[id]
-	var it := Looks.item(game.shop.decor.get(id, ""))
+	var it := Looks.item(main.world.shop.decor.get(id, ""))
 	var s := Vector2(40, 40)
 	if not it.is_empty():
 		s = Art.size_of(it.art)
-	return Rect2(at - Vector2(s.x / 2.0, s.y), s).grow(4)
+	return Rect2((at - Vector2(s.x / 2.0, s.y)) * World.ZOOM + Vector2(0, World.TOP), s * World.ZOOM).grow(4)
 
 
 func _gui_input(e: InputEvent) -> void:
@@ -341,7 +420,8 @@ func _gui_input(e: InputEvent) -> void:
 		if _spot_box(id).grow(10).has_point(e.position):
 			spot = id
 			note = ""
-			_build()
+			trying = {}
+			_changed()
 			accept_event()
 			return
 
@@ -354,7 +434,7 @@ func _draw() -> void:
 		var on: bool = id == spot
 		var c := GOLD if on else LIGHT
 		c.a = 0.75 + 0.25 * sin(t * 5.0) if on else 0.7
-		if not game.shop.decor.has(id):
+		if not main.world.shop.decor.has(id):
 			draw_rect(box, Color(0.17, 0.14, 0.2, 0.35))
 			var mid := box.get_center()
 			draw_rect(Rect2(mid - Vector2(8, 2), Vector2(16, 4)), c)

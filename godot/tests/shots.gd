@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays a scripted day in a real window and saves screenshots to ../playtest/godot-v3/: the shop, a customer
+## Plays a scripted day in a real window and saves screenshots to ../playtest/godot-v8/: the shop, a customer
 ## talking, and each hands-on mini-game caught mid-action. Run (not headless): godot --path . --script res://tests/shots.gd
 
 const KINDS := ["passport_photos", "tshirt", "banner", "shredding", "ship", "large_job", "poster", "quick_copies"]
@@ -16,7 +16,7 @@ var tipped := false
 
 
 func _initialize() -> void:
-	out_dir = ProjectSettings.globalize_path("res://").path_join("../playtest/godot-v3")
+	out_dir = ProjectSettings.globalize_path("res://").path_join("../playtest/godot-v8")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -44,7 +44,8 @@ func _process(_dt: float) -> bool:
 		return false
 	if frames == 5:
 		main._new_game()
-		main.game.day = 4  # past the ease-in, so the day has some bad luck
+		main.game.day = 4
+		main.game.machines = Cfg.MACHINE_SHOP.map(func(m): return m.id)
 		main._start_day()
 		main.sim.director.enabled = false
 		return false
@@ -70,7 +71,7 @@ func _process(_dt: float) -> bool:
 		main.act({"type": "go_home"})
 		return false
 	# Bring in tonight's cast, one at a time.
-	if s.workflow == null and s.line().is_empty() and s.talking() == null and next_kind < KINDS.size() and s.time < s.close_at - 60:
+	if s.workflow == null and s.line().is_empty() and s.talking() == null and next_kind < KINDS.size() and s.time < s.close_at - 20:
 		var opts := {"timing": "wait"} if KINDS[next_kind] in ["tshirt", "large_job", "poster", "quick_copies"] else {}
 		var c := s.spawn_customer(KINDS[next_kind], opts)
 		c.pays = "cash" if next_kind % 2 == 1 else "card"

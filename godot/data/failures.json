@@ -3,6 +3,12 @@
     {
       "speaker": "system",
       "moment": "failure",
+      "kind": "no_machine",
+      "text": "{name} came in for {what} and left. You need a {machine}."
+    },
+    {
+      "speaker": "system",
+      "moment": "failure",
       "kind": "walked_out",
       "text": "{name} gave up waiting and left."
     },

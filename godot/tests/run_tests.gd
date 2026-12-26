@@ -39,7 +39,7 @@ func run_tests() -> void:
 	check(Orders.full_service(spec, true).rush == 200, "rush is at least $2")
 	check(Orders.box_for(5) == "small" and Orders.box_for(6) == "medium" and Orders.box_for(21) == "large", "box sizes")
 	check(Lines.money(123456) == "$1,234.56", "money format")
-	check(Lines.clock(0) == "9:00 AM" and Lines.clock(480) == "5:00 PM", "clock format")
+	check(Lines.clock(0) == "9:00 AM" and Lines.clock(Cfg.DAY_LENGTH) == "5:00 PM", "clock format")
 	# a day is deterministic
 	var a := _play(42, "smart")
 	var b := _play(42, "smart")
@@ -192,16 +192,18 @@ func run_tests() -> void:
 	check(repeats == 0, "reviews don't repeat each other (%d did)" % repeats)
 	check(Sim.rating(gb.reviews) < 2.5, "ignoring people gets a bad rating (%.1f)" % Sim.rating(gb.reviews))
 	check(Game.from_dict(Lines.ints(JSON.parse_string(JSON.stringify(gr.to_dict())))).reviews.size() == gr.reviews.size(), "reviews save")
-	# progression: profit and XP at the end of a day, buying, learning, and what the perks do
+	# progression: cash and XP at the end of a day, buying, learning, and what the perks do
 	var gp := Game.create(31)
+	var had := gp.cash
 	var day1 := gp.start_day()
 	Bot.new("smart").play_day(day1)
 	var res := gp.end_day(day1)
-	check(gp.cash == roundi(day1.revenue * Cfg.PROGRESSION.profit_share) and res.profit == gp.cash, "profit goes into cash")
-	check(gp.xp + (gp.level - 1) * 0 >= 0 and res.xp == day1.stats.served * Cfg.PROGRESSION.xp_served + day1.stats.great_jobs * Cfg.PROGRESSION.xp_great, "experience from customers served")
-	gp.cash = 100000
-	check(gp.buy("fast_printer") == "" and gp.cash == 20000 and "fast_printer" in gp.owned, "buying equipment ($800 printer)")
-	check(gp.buy("fast_printer") != "" and gp.buy("photo_light") != "", "can't buy twice or without cash")
+	check(had == Cfg.PROGRESSION.start_cash and gp.cash == had + day1.revenue and res.earned == day1.revenue, "what you sell is yours to spend")
+	check(res.xp == day1.stats.served * Cfg.PROGRESSION.xp_served + day1.stats.great_jobs * Cfg.PROGRESSION.xp_great, "experience from customers served")
+	var printer_cost: int = Cfg.entry(Cfg.EQUIPMENT, "fast_printer").cost
+	gp.cash = printer_cost + 100
+	check(gp.buy("fast_printer") == "" and gp.cash == 100 and "fast_printer" in gp.owned, "buying equipment")
+	check(gp.buy("fast_printer") != "" and gp.buy("photo_light") != "" and gp.cash == 100, "can't buy twice or without cash")
 	gp.skill_points = 0
 	check(gp.learn("order_entry") != "", "learning needs a skill point")
 	gp.skill_points = 1
@@ -212,7 +214,12 @@ func run_tests() -> void:
 	fast.spawn_customer("ship")
 	fast.next_please()
 	fast.start_task({"type": "talk"})
-	check(absf(fast.task.duration - 0.8) < 0.01, "quick hands: steps take 80% of the time")
+	var plain := Sim.create(1, {})
+	plain.director.enabled = false
+	plain.spawn_customer("ship")
+	plain.next_please()
+	plain.start_task({"type": "talk"})
+	check(absf(fast.task.duration / plain.task.duration - 0.8) < 0.01, "quick hands: steps take 80% of the time")
 	var g_save := Game.from_dict(Lines.ints(JSON.parse_string(JSON.stringify(gp.to_dict()))))
 	check(g_save.owned == gp.owned and g_save.skills == gp.skills and g_save.cash == gp.cash, "progress saves")
 	# a run of days carries over
@@ -233,6 +240,175 @@ func run_tests() -> void:
 		Bot.new("ignore").play_day(sim)
 		gi.end_day(sim)
 	check(gi.fired, "ignoring everyone gets you fired (day %d)" % gi.day)
+	_days()
+	_machines()
+	_staff()
+	_strikes()
+	_styles()
+	_old_saves()
+
+
+## The days get busier and jobs start one at a time.
+func _days() -> void:
+	var harder := true
+	for d in range(1, 60):
+		var a := Cfg.day_plan(d)
+		var b := Cfg.day_plan(d + 1)
+		if b.customers < a.customers or b.goal < a.goal or b.patience > a.patience:
+			harder = false
+	check(harder, "no day is easier than the one before")
+	var kinds := {}
+	for n in 12:
+		var g := Game.create(300 + n)
+		var s := g.start_day()
+		Bot.new("smart").play_day(s)
+		for c in s.customers:
+			kinds[c.kind] = true
+	check(not kinds.keys().any(func(k): return Cfg.STARTS.get(k, 1) > 1), "day one only has first-day jobs %s" % [kinds.keys()])
+	for kind in ["passport_photos", "tshirt"]:
+		var g := Game.create(5)
+		g.day = Cfg.STARTS[kind]
+		g.machines = Cfg.MACHINE_SHOP.map(func(m): return m.id)
+		var s := g.start_day()
+		Bot.new("smart").play_day(s)
+		check(s.customers.any(func(c): return c.kind == kind), "someone asks for %s the day it starts" % kind)
+
+
+## Jobs that need a machine: without it they leave and corporate hears.
+func _machines() -> void:
+	for have in [false, true]:
+		var s := Sim.create(12, {"day": 3, "machines": ["camera"] if have else []})
+		s.director.enabled = false
+		s.listen = false
+		if not have:
+			s._arrive("passport_photos")
+			check(s.stats.no_machine == 1 and s.manager.heat >= Cfg.HEAT.no_machine and s.line().is_empty(), "without one they leave, and corporate hears")
+			continue
+		var c := s.spawn_customer("passport_photos")
+		s.next_please()
+		var guard := 0
+		while c.state != "gone" and guard < 40:
+			guard += 1
+			var st := s.current_step()
+			if not st.is_empty() and s.task == null:
+				var rq := s._req_for(st)
+				rq.choice = "take"
+				s.start_task(rq)
+			s.tick(1)
+		check(s.stats.served == 1 and s.stats.no_machine == 0, "with a camera you can take passport photos")
+
+
+## Each employee finishes their kind of work with nobody else touching it, and never what you're holding.
+func _staff() -> void:
+	var g := Game.create(8)
+	g.cash = 1000000
+	for m in Cfg.STAFF:
+		for i in m.cost.size():
+			check(g.staff_cost(m.id) == m.cost[i] and g.hire(m.id) == "", "%s: hire and train %d" % [m.name, i + 1])
+		check(g.hire(m.id) != "", "%s can't be trained forever" % m.name)
+	check(g.cash == 1000000 - Cfg.STAFF.reduce(func(sum, m): return sum + m.cost.reduce(func(a, b): return a + b, 0), 0), "hiring costs what it says")
+	var spec := {"item": "flyer", "originals": 1, "copies": 10, "color": "bw", "media": "letter", "duplex": false, "finishing": "staple"}
+	var s: Sim
+	var c: Dictionary
+	for n in 20:  # (some people change their mind; find one who stays)
+		s = Sim.create(60 + n, {"staff": {"desk": 1, "finisher": 1, "cashier": 1, "clerk": 1}})
+		s.director.enabled = false
+		s.listen = false
+		c = s.spawn_customer("quick_copies", {"timing": "wait", "spec": spec})
+		s.next_please()
+		s.start_task({"type": "talk"})
+		s.tick(1.1)
+		s.start_task({"type": "respond", "choice": "take"})
+		s.tick(1)
+		if c.job_id != -1:
+			break
+	for i in 60:
+		s.tick(1)
+	var j: Dictionary = s.job(c.job_id)
+	check(j.status == "bagged" or j.status == "picked_up", "you take the order, they do the rest (%s)" % j.status)
+	var box := s.spawn_customer("ship")
+	s.next_please()
+	s.start_task({"type": "talk"})
+	s.tick(1.1)
+	s.start_task({"type": "respond", "choice": "take"})
+	s.tick(2)
+	check(box.state != "gone", "they're having it shipped")
+	if s.current_step().get("type", "") == "ring_up":
+		s.start_task(s._req_for(s.current_step()))
+	for i in 60:
+		s.tick(1)
+	check(s.pkg(box.package_id).status in ["binned", "shipped"], "the clerk packs and bins it (%s)" % s.pkg(box.package_id).status)
+	var alone := Sim.create(60, {})
+	alone.director.enabled = false
+	for i in 60:
+		alone.tick(1)
+	check(alone.staff.is_empty(), "nobody works for free")
+	var one := func(level: int) -> int:
+		var st := Sim.create(61, {"staff": {"cashier": level}})
+		st.director.enabled = false
+		for i in 12:
+			st.spawn_customer("dropoff")
+		for i in 14:
+			st.tick(1)
+		return st.staff[0].done
+	check(one.call(3) > one.call(1), "training makes them faster (%d vs %d)" % [one.call(3), one.call(1)])
+
+
+## Strikes: a bad day is one, an awful day is two, good days take one back, three and it's over.
+func _strikes() -> void:
+	var day := func(g: Game, heat: float, sales: int) -> Dictionary:
+		var s := g.start_day()
+		s.manager.heat = heat
+		s.revenue = sales
+		return g.end_day(s)
+	var g := Game.create(3)
+	check(day.call(g, 40.0, 0).outcome == "warning" and g.write_ups == 0, "annoyed is only a warning")
+	check(day.call(g, 70.0, 0).outcome == "write_up" and g.write_ups == 1 and g.heat < Cfg.HEAT.warn_at, "furious is a strike, and then they calm down")
+	for i in 3:
+		day.call(g, 0.0, 1000000)
+	check(g.write_ups == 0 and g.results[-1].cleared, "three good days clear a strike")
+	check(day.call(g, 99.0, 0).outcome == "write_up" and g.write_ups == 2, "an awful day is two strikes")
+	check(day.call(g, 70.0, 0).outcome == "fired" and g.fired and not g.ending.is_empty(), "three strikes and you lose the shop")
+	var s := Game.create(4).start_day()
+	s.director.enabled = false
+	s.time = Cfg.DAY_LENGTH + 1.0
+	s._close_store()
+	var before: float = s.manager.heat
+	s.go_home()
+	check(s.manager.heat >= before + Cfg.HEAT.missed_goal, "missing your sales goal makes corporate angry")
+
+
+func _styles() -> void:
+	var g := Game.create(2)
+	var now: String = g.shop.floor
+	g.cash = 0
+	check(g.set_style("floor", "walnut") != "" and g.shop.floor == now, "a new floor isn't free")
+	g.cash = Looks.STYLE_COST.floor
+	check(g.set_style("floor", "walnut") == "" and g.cash == 0 and g.shop.floor == "walnut", "you buy it")
+	check(g.set_style("floor", now) == "" and g.set_style("floor", "walnut") == "" and g.cash == 0, "and then it's yours to switch to")
+
+
+## A save from before days were shorter.
+func _old_saves() -> void:
+	var g := Game.create(5)
+	for i in 3:
+		var s := g.start_day()
+		Bot.new("smart").play_day(s)
+		g.end_day(s)
+	var d: Dictionary = Lines.ints(JSON.parse_string(JSON.stringify(g.to_dict())))
+	for k in ["machines", "staff", "styles_owned", "good_days"]:
+		d.erase(k)
+	d.merge({"version": 1, "cash": 0, "write_ups": 2, "day": 8}, true)
+	d.shop.floor = "walnut"
+	d.shop.decor = {"left_mid": "plant", "back": "cat"}
+	var back := Game.from_dict(d)
+	check(back != null and back.day == 8 and back.cash == Cfg.PROGRESSION.start_cash and back.write_ups == 0, "an old save loads")
+	check("camera" in back.machines and "heat_press" in back.machines and not "wide_printer" in back.machines, "with the machines you'd been using %s" % [back.machines])
+	check(back.style_cost("floor", "walnut") == 0 and back.shop.floor == "walnut", "and your floor")
+	check(back.shop.decor == {"corner": "plant"}, "and what still fits (%s)" % [back.shop.decor])
+	var s := back.start_day()
+	Bot.new("smart").play_day(s)
+	check(s.over, "and it plays")
 
 
 func _play(seed_value: int, style: String) -> Sim:

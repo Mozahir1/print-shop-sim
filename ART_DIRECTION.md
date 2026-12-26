@@ -6,8 +6,9 @@ you could play with your brain off: nothing busy, nothing dark, everything reada
 
 ## The rules
 
-- **Pixel scale: 2x.** One art pixel is 2x2 screen pixels on the 1280x720 screen, always nearest-neighbour (no
-  smoothing, no rotation, no scaling by anything but whole numbers). The shop floor is 490x328 art pixels.
+- **Pixel scale: 3x in the shop, 2x elsewhere.** (Sprites are drawn at 2x, then the shop is zoomed 1.5x: `World.ZOOM`.) Always
+  nearest-neighbour: no smoothing, no rotation, and an art pixel always lands on whole screen pixels. The shop is about
+  326x218 art pixels.
 - **Perspective: 3/4 top-down.** You see the top of things and their front (south) face. Tops are lighter, fronts
   are the base color, the bottom edge is darker. Tall things (machines, shelves, people) stick up above their
   footprint, and everything is drawn back to front by where it touches the floor.
@@ -54,13 +55,13 @@ that file (or remove it from the generator). The game only cares about the file 
 | `printer`, `card_machine` | 56x44, 26x30 | Production printer, business card machine |
 | `finish_table`, `wide_printer` | 78x34, 36x40 | Finishing table (stapler, cutter, laminator), wide-format printer |
 | `ship_bench` | 95x36 | Shipping bench with boxes, scale, tape gun, label printer and the outbound bin |
-| `shelf` | 40x116 | Pickup shelf (bags and boxes are drawn on it by the game) |
+| `shelf` | 40x60 | Pickup shelf (bags and boxes are drawn on it by the game) |
 | `desk` | 60x36 | Computer desk: monitor, keyboard, router, card reader box |
 | `register` | 30x22 | The register on the counter |
 | `copier` | 56x38 | Self-serve copier |
 | `heat_press`, `shredder` | 70x32, 44x30 | Heat press on its table, shredder |
 | `backdrop`, `camera` | 40x26, 12x22 | Photo corner |
-| `truck` | 80x18 | The carrier truck, side view |
+| `truck`, `truck_top` | 80x18, 80x9 | The carrier truck: side view (title screen) and from above (behind the shop) |
 | `chair`, `plant`, `door` | 14x16, 14x22, 50x8 | Waiting-area chair, plant, front door |
 | `floor_walnut`, `floor_grey`, `floor_carpet`, `tile_*`, `counter_*`, `chair_*` | as the originals | The other floors, counters and chairs you can pick |
 | `rug_*` | 108x66 | Rugs, under the line |

@@ -265,11 +265,11 @@ func _status(s: Sim) -> String:
 					line += "idle"
 			line += ". Waiting: %d." % p.queue.size()
 			var cm: Dictionary = s.machines.cards
-			line += "\nCard machine: " + ("making #%d, %d min left" % [cm.current, ceili(cm.left)] if cm.current != -1 else "idle")
+			line += "\nCard machine: " + ("making #%d, %d min left" % [cm.current, Cfg.shown_minutes(cm.left)] if cm.current != -1 else "idle")
 			return line
 		"finishing":
 			var wm: Dictionary = s.machines.wide
-			return "Wide-format printer: " + ("printing #%d, %d min left" % [wm.current, ceili(wm.left)] if wm.current != -1 else "idle")
+			return "Wide-format printer: " + ("printing #%d, %d min left" % [wm.current, Cfg.shown_minutes(wm.left)] if wm.current != -1 else "idle")
 		"shipping":
 			var t := s.truck
 			var binned := s._binned().size()
@@ -440,7 +440,6 @@ func _respond(s: Sim, req: Dictionary) -> void:
 		else:
 			info.append("Ready by %s on %s" % [Lines.clock(q.standard_ready_at), Orders.MACHINE_LABEL[Orders.machine_for(c.spec)]])
 		info.append("They need it: " + ("by " + Lines.clock(c.need_by) if c.need_by != null else "tomorrow is fine"))
-		info.append("Your time: about %d min (the machine runs on its own for %d)" % [q.your_minutes, q.print_minutes])
 		choices.append(["Take it  %s" % Lines.money(st.total), "take", "do"])
 		if q.rush != null:
 			info.append("Rush: %s, ready by %s" % [Lines.money(q.rush.total), Lines.clock(q.rush_ready_at)])

@@ -6,6 +6,7 @@ extends SceneTree
 var main: Node
 var frames := 0
 var steps_seen := {}
+var stage := 0  # a first day, then a busy one with everything bought and everyone hired
 
 
 func _initialize() -> void:
@@ -27,6 +28,19 @@ func _process(_dt: float) -> bool:
 	if frames < 3:
 		return false
 	var s: Sim = main.sim
+	if main.screen == "report" and stage == 0:
+		print("UI smoke: day 1 done, served %d" % s.stats.served)
+		stage = 1
+		main.game.day = 16
+		main.game.machines = Cfg.MACHINE_SHOP.map(func(m): return m.id)
+		main.game.staff = {"finisher": 1, "desk": 1, "clerk": 2, "cashier": 3}
+		for tab in ["staff", "machines", "equipment", "skills"]:
+			main.shop_tab = tab
+			main._show_upgrades()
+		main._start_day()
+		main._clear_overlay()
+		main.screen = "play"
+		return false
 	if main.screen == "report" or frames > 40000:
 		print("UI smoke: day %d ended at frame %d, served %d, steps seen: %s" % [s.day, frames, s.stats.served, steps_seen.keys()])
 		quit(0 if main.screen == "report" else 1)

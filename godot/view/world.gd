@@ -6,47 +6,58 @@ extends Node2D
 
 signal arrived(station: String)
 
+## Everything here is in shop units (a sprite is 2 units an art pixel) and drawn ZOOM times bigger, under the top bar.
+## So one art pixel is 3 screen pixels. The whole shop is always in view.
+const ZOOM := 1.5
+const TOP := 64.0
 const CELL := 10
-const ORIGIN := Vector2(0, 64)
-const SIZE := Vector2(980, 656)
-const FLOOR := Rect2(10, 100, 960, 610)
-const COUNTER_Y := 410.0
-const COUNTER_L := Rect2(10, 410, 690, 36)
-const COUNTER_R := Rect2(790, 410, 180, 36)
+const SIZE := Vector2(653, 437)
+const FLOOR := Rect2(8, 26, 637, 404)
+const COUNTER_Y := 254.0
+const COUNTER_L := Rect2(8, 254, 496, 36)
+const COUNTER_R := Rect2(566, 254, 79, 36)
 const PLAYER_R := 12.0
-const SPEED := 260.0
+const SPEED := 210.0
 
 const STATIONS := {
-	"printer": {"rect": Rect2(30, 130, 170, 70), "stand": Vector2(115, 228), "color": Color("#5c6bc0")},
-	"finishing": {"rect": Rect2(250, 130, 230, 70), "stand": Vector2(365, 228), "color": Color("#26a69a")},
-	"shipping": {"rect": Rect2(530, 130, 190, 70), "stand": Vector2(625, 228), "color": Color("#a1887f")},
-	"shelf": {"rect": Rect2(880, 130, 80, 230), "stand": Vector2(848, 245), "color": Color("#8e7cc3")},
-	"computer": {"rect": Rect2(470, 320, 120, 50), "stand": Vector2(530, 390), "color": Color("#455a64")},
-	"counter": {"rect": Rect2(280, 404, 120, 48), "stand": Vector2(340, 384), "color": Color("#6d4c41")},
-	"self_serve": {"rect": Rect2(840, 590, 110, 62), "stand": Vector2(812, 620), "color": Color("#ef6c00")},
-	"press": {"rect": Rect2(30, 300, 140, 60), "stand": Vector2(100, 280), "color": Color("#8d6e63")},
-	"shredder": {"rect": Rect2(220, 318, 90, 52), "stand": Vector2(265, 296), "color": Color("#37474f")},
-	"photo": {"rect": Rect2(880, 462, 80, 40), "stand": Vector2(812, 520), "color": Color("#90caf9")},
-	"door": {"rect": Rect2(380, 700, 100, 12), "stand": Vector2(430, 680), "color": Color("#90a4ae")},
+	"printer": {"rect": Rect2(12, 46, 112, 66), "stand": Vector2(68, 136)},
+	"finishing": {"rect": Rect2(198, 46, 156, 66), "stand": Vector2(276, 136)},
+	"shipping": {"rect": Rect2(446, 46, 190, 66), "stand": Vector2(526, 136)},
+	"shelf": {"rect": Rect2(564, 122, 80, 98), "stand": Vector2(538, 190)},
+	"computer": {"rect": Rect2(374, 164, 120, 46), "stand": Vector2(434, 230)},
+	"counter": {"rect": Rect2(290, 250, 60, 42), "stand": Vector2(320, 232)},
+	"self_serve": {"rect": Rect2(12, 322, 112, 60), "stand": Vector2(148, 356)},
+	"press": {"rect": Rect2(14, 162, 140, 48), "stand": Vector2(84, 142)},
+	"shredder": {"rect": Rect2(170, 162, 88, 48), "stand": Vector2(214, 142)},
+	"photo": {"rect": Rect2(562, 306, 80, 38), "stand": Vector2(506, 356)},
+	"door": {"rect": Rect2(268, 428, 104, 10), "stand": Vector2(320, 410)},
 }
-const TALK_SPOT := Vector2(340, 482)
-const PHOTO_SPOT := Vector2(920, 540)
-const DOOR := Vector2(430, 760)
-const INSIDE := Vector2(430, 694)  # just inside the door: where a customer's path starts and ends
+## Things you have to buy first (Cfg.MACHINE_SHOP): the station it makes, or the station it stands beside.
+const MACHINE_AT := {
+	"heat_press": {"station": "press"}, "shredder": {"station": "shredder"}, "camera": {"station": "photo"},
+	"card_machine": {"beside": "printer", "rect": Rect2(128, 50, 54, 62)},
+	"wide_printer": {"beside": "finishing", "rect": Rect2(360, 50, 72, 62)},
+}
+const TALK_SPOT := Vector2(320, 316)
+const CASHIER_X := 222.0  # the second register, once you have a cashier
+const PHOTO_SPOT := Vector2(600, 362)
+const DOOR := Vector2(320, 470)
+const INSIDE := Vector2(320, 414)  # just inside the door: where a customer's path starts and ends
 const FEET := 12.0  # how far below a person's position their feet are
-const CHAIRS := 5
-const CHAIR_BASE := 674.0  # where the waiting chairs stand
+const CHAIRS := 3
+const CHAIR_BASE := 426.0  # where the waiting chairs stand
+const CAMERA_AT := Vector2(540, 382)
 
 var main: Node
 var astar := AStarGrid2D.new()
-var player := Vector2(340, 300)
+var player := Vector2(320, 232)
 var path: PackedVector2Array = []
 var path_goal := ""
 var vis := {}  # customer id -> Vector2
 var t := 0.0
 var font: Font
 var floats: Array = []  # {pos, text, color, t}: words that rise and fade (tips, "Sloppy")
-var truck_x := 1100.0
+var truck_x := 760.0
 var last_player := Vector2.ZERO
 var moving := 0.0
 var player_dir := 1  # 0 down, 1 up, 2 left, 3 right
@@ -55,34 +66,77 @@ var cmoving := {}  # customer id -> walking right now
 var cpath := {}  # customer id -> {goal, pts}: the way there
 var shop := Looks.default_shop()  # how the shop looks
 var player_sheet: Texture2D = null  # how you look
+var machines: Variant = null  # the machines standing in the shop, or null for all of them
+var svis := {}  # employee id -> Vector2
+var sdir := {}
+var smoving := {}
+var ssheet := {}
 
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
+	position = Vector2(0, TOP)
+	scale = Vector2(ZOOM, ZOOM)
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	astar.region = Rect2i(0, 0, int(SIZE.x / CELL), int(SIZE.y / CELL))
+	astar.region = Rect2i(0, 0, ceili(SIZE.x / CELL), ceili(SIZE.y / CELL))
 	astar.cell_size = Vector2(CELL, CELL)
-	astar.offset = ORIGIN + Vector2(CELL, CELL) / 2.0
+	astar.offset = Vector2(CELL, CELL) / 2.0
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.update()
 	dress(null)
 
 
 ## Puts on a game's look: yours, and the shop's. Call it again whenever either changes.
-func dress(game: Game) -> void:
+func dress(game: Game, trying: Dictionary = {}) -> void:
 	shop = Looks.fill_shop(game.shop if game != null else {})
-	player_sheet = PersonArt.texture(Looks.fill_look(game.look if game != null else {}))
+	for k in trying:  # (something you're looking at but haven't bought)
+		if k == "decor":
+			shop.decor.merge(trying.decor, true)
+		else:
+			shop[k] = trying[k]
+	var look := Looks.fill_look(game.look if game != null else {})
+	player_sheet = PersonArt.texture(look)
+	machines = game.machines if game != null else null
+	ssheet.clear()
+	for m in Cfg.STAFF:  # (your people wear the shop's colors too)
+		var worn: Dictionary = m.look.duplicate()
+		worn.merge({"shirt": look.shirt, "pants": "dark", "apron": look.apron})
+		ssheet[m.id] = PersonArt.texture(worn)
 	_build_grid()
 
 
 ## A chair, by number: the middle of its base.
 static func chair_at(i: int) -> Vector2:
-	return Vector2(50 + 46 * i, CHAIR_BASE)
+	return Vector2(540 + 40 * i, CHAIR_BASE)
+
+
+func has_machine(id: String) -> bool:
+	return machines == null or id in machines
+
+
+## Is this station in the shop? (Some need their machine bought first.)
+func has_station(k: String) -> bool:
+	for id in MACHINE_AT:
+		if MACHINE_AT[id].get("station", "") == k:
+			return has_machine(id)
+	return true
+
+
+## What each station covers, as [station, rect]: some have a second machine beside them.
+func _rects() -> Array:
+	var out := []
+	for k in STATIONS:
+		if has_station(k):
+			out.append([k, STATIONS[k].rect])
+	for id in MACHINE_AT:
+		if MACHINE_AT[id].has("beside") and has_machine(id):
+			out.append([MACHINE_AT[id].beside, MACHINE_AT[id].rect])
+	return out
 
 
 ## Small things that stand on the floor: [middle of the base, how wide it is there]. Nobody walks through these.
 func _solids() -> Array:
-	var out := [[Vector2(844, 522), 28.0]]  # the camera
+	var out := [[CAMERA_AT, 28.0]] if has_machine("camera") else []
 	for i in CHAIRS:
 		out.append([chair_at(i), 28.0])
 	for spot in shop.decor:
@@ -98,15 +152,15 @@ static func _keep_out(base: Vector2, wide: float) -> Rect2:
 
 func _build_grid() -> void:
 	var blocks: Array = [COUNTER_L.grow(PLAYER_R), COUNTER_R.grow(PLAYER_R)]
-	for k in STATIONS:
-		if k != "counter" and k != "door":
-			blocks.append(STATIONS[k].rect.grow(PLAYER_R))
+	for r in _rects():
+		if r[0] != "counter" and r[0] != "door":
+			blocks.append(r[1].grow(PLAYER_R))
 	for thing in _solids():
 		blocks.append(_keep_out(thing[0], thing[1]))
 	var inner := FLOOR.grow(-PLAYER_R)
 	for x in astar.region.size.x:
 		for y in astar.region.size.y:
-			var p := ORIGIN + Vector2(x * CELL + CELL / 2.0, y * CELL + CELL / 2.0)
+			var p := Vector2(x * CELL + CELL / 2.0, y * CELL + CELL / 2.0)
 			var solid := not inner.has_point(p)
 			for r in blocks:
 				if r.has_point(p):
@@ -116,7 +170,7 @@ func _build_grid() -> void:
 
 
 func _cell(p: Vector2) -> Vector2i:
-	return Vector2i(floor((p.x - ORIGIN.x) / CELL), floor((p.y - ORIGIN.y) / CELL))
+	return Vector2i(floor(p.x / CELL), floor(p.y / CELL))
 
 
 func solid_at(p: Vector2) -> bool:
@@ -128,17 +182,19 @@ func solid_at(p: Vector2) -> bool:
 
 ## Which station a point is on (its rect, a little grown), or "".
 func station_at(p: Vector2) -> String:
-	for k in STATIONS:
-		if STATIONS[k].rect.grow(14).has_point(p):
-			return k
+	for r in _rects():
+		if r[1].grow(6).has_point(p):
+			return r[0]
 	return ""
 
 
 ## The station you're standing at, or "".
 func near_station() -> String:
 	var best := ""
-	var best_d := 46.0
+	var best_d := 34.0
 	for k in STATIONS:
+		if not has_station(k):
+			continue
 		var d := player.distance_to(STATIONS[k].stand)
 		if d < best_d:
 			best_d = d
@@ -224,10 +280,10 @@ func _process(dt: float) -> void:
 			player_dir = STATION_FACE.get(near, player_dir)
 	last_player = player
 	if main.sim != null:
-		var want := 560.0 if main.sim.truck.status == "waiting" else (1100.0 if main.sim.truck.status == "coming" else -300.0)
-		if main.sim.truck.status == "gone" and truck_x > 1000:
-			want = 1100.0
-		truck_x = move_toward(truck_x, want, dt * 420.0)
+		var want := 440.0 if main.sim.truck.status == "waiting" else (760.0 if main.sim.truck.status == "coming" else -220.0)
+		if main.sim.truck.status == "gone" and truck_x > 700:
+			want = 760.0
+		truck_x = move_toward(truck_x, want, dt * 300.0)
 	if path.size() > 0:
 		var left := _speed() * dt
 		while left > 0 and path.size() > 0:
@@ -245,6 +301,7 @@ func _process(dt: float) -> void:
 			path_goal = ""
 			arrived.emit(goal)
 	_move_customers(dt)
+	_move_staff(dt)
 	queue_redraw()
 
 
@@ -259,19 +316,32 @@ func _target_for(s: Sim, c: Dictionary, slots: Dictionary) -> Variant:
 			if w != null and w.kind == "passport" and w.get("customer_id", -1) == c.id and not w.done.has("take_photo"):
 				return PHOTO_SPOT
 			return TALK_SPOT
+		"staffed":
+			return Vector2(CASHIER_X, TALK_SPOT.y)
 		"line":
 			var i: int = slots.line
 			slots.line += 1
-			return Vector2(340 + 74 * (i / 4), 530 + 54 * (i % 4))
+			return line_spot(i)
 		"waiting":
 			var i: int = slots.wait
 			slots.wait += 1
-			return Vector2(50 + 46 * (i % 5), 668 - 40 * (i / 5))
+			if i < CHAIRS:
+				return chair_at(i) - Vector2(0, 6)
+			return Vector2(520 + 40 * (i % 3), 384) if i < CHAIRS * 2 else Vector2(212 + 34 * (i % 4), 384)
 		"self_serve":
 			var i: int = slots.ss
 			slots.ss += 1
-			return Vector2(895 - 50 * i, 682)
+			return Vector2(100 + 42 * (i % 2), 402)
 	return null
+
+
+## The line runs right from the register, doubles back, then goes past the door.
+static func line_spot(i: int) -> Vector2:
+	if i < 4:
+		return Vector2(362 + 38 * i, TALK_SPOT.y)
+	if i < 8:
+		return Vector2(476 - 38 * (i - 4), 364)
+	return Vector2(286 - 38 * ((i - 8) % 4), 364)
 
 
 func _move_customers(dt: float) -> void:
@@ -288,7 +358,7 @@ func _move_customers(dt: float) -> void:
 		if target == null:
 			if vis.has(c.id):
 				var from: Vector2 = vis[c.id]
-				_walk_customer(c.id, DOOR, 200 * dt)
+				_walk_customer(c.id, DOOR, 150 * dt)
 				cmoving[c.id] = true
 				cdir[c.id] = _dir_of(vis[c.id] - from) if from != vis[c.id] else 0
 				if vis[c.id].distance_to(DOOR) < 2:
@@ -298,7 +368,7 @@ func _move_customers(dt: float) -> void:
 		if not vis.has(c.id):
 			vis[c.id] = DOOR
 		var before: Vector2 = vis[c.id]
-		_walk_customer(c.id, target, 220 * dt)
+		_walk_customer(c.id, target, 165 * dt)
 		var moved: Vector2 = vis[c.id] - before
 		cmoving[c.id] = moved.length() > 0.3
 		if moved.length() > 0.3:
@@ -309,17 +379,48 @@ func _move_customers(dt: float) -> void:
 
 ## Takes a customer a step along their way to a spot, around whatever's in between.
 func _walk_customer(id: int, target: Vector2, far: float) -> void:
+	_step_along(vis, id, target, far)
+
+
+func _step_along(where: Dictionary, id: Variant, target: Vector2, far: float) -> void:
 	var way: Dictionary = cpath.get(id, {})
 	if way.is_empty() or way.goal.distance_to(target) > 1.0:
-		way = {"goal": target, "pts": _route(vis[id], target)}
+		way = {"goal": target, "pts": _route(where[id], target)}
 		cpath[id] = way
 	while far > 0.0 and not way.pts.is_empty():
 		var next: Vector2 = way.pts[0]
-		var d: float = vis[id].distance_to(next)
-		vis[id] = vis[id].move_toward(next, far)
+		var d: float = where[id].distance_to(next)
+		where[id] = where[id].move_toward(next, far)
 		far -= d
 		if far >= 0.0:
 			way.pts.pop_front()
+
+
+## Your employees walk to whatever they're working on, a step to the side of where you'd stand.
+func _move_staff(dt: float) -> void:
+	var s: Sim = main.sim
+	if s == null:
+		return
+	for m in s.staff:
+		var at: String = m.doing.station if m.doing != null else m.station
+		var target := staff_spot(m.id, at)
+		if not svis.has(m.id):
+			svis[m.id] = staff_spot(m.id, m.station)
+		var before: Vector2 = svis[m.id]
+		_step_along(svis, m.id, target, 170 * dt)
+		var moved: Vector2 = svis[m.id] - before
+		smoving[m.id] = moved.length() > 0.3
+		sdir[m.id] = _dir_of(moved) if smoving[m.id] else (0 if at == "counter" else int(STATION_FACE.get(at, 0)) if m.doing != null else 0)
+
+
+func staff_spot(id: String, station: String) -> Vector2:
+	if id == "cashier":
+		return Vector2(CASHIER_X, STATIONS.counter.stand.y)
+	var stand: Vector2 = STATIONS[station].stand
+	for off in [Vector2(30, 0), Vector2(-30, 0), Vector2(0, -26), Vector2(0, 26)]:
+		if not solid_at(stand + off):
+			return stand + off
+	return stand
 
 
 func _route(from: Vector2, to: Vector2) -> Array:
@@ -373,26 +474,39 @@ const STATION_FACE := {
 }
 ## Where each station's sprites go: [art name, bottom-left corner on screen].
 const PLACES := {
-	"printer": [["printer", Vector2(30, 202)], ["card_machine", Vector2(146, 202)]],
-	"finishing": [["finish_table", Vector2(250, 202)], ["wide_printer", Vector2(408, 202)]],
-	"shipping": [["ship_bench", Vector2(526, 204)]],
-	"shelf": [["shelf", Vector2(878, 364)]],
-	"computer": [["desk", Vector2(468, 374)]],
-	"self_serve": [["copier", Vector2(838, 654)]],
-	"press": [["heat_press", Vector2(28, 364)]],
-	"shredder": [["shredder", Vector2(220, 372)]],
-	"photo": [["backdrop", Vector2(878, 504)], ["camera", Vector2(830, 522)]],
-	"door": [["door", Vector2(378, 718)]],
+	"printer": [["printer", Vector2(10, 114)], ["card_machine", Vector2(126, 114)]],
+	"finishing": [["finish_table", Vector2(196, 114)], ["wide_printer", Vector2(358, 114)]],
+	"shipping": [["ship_bench", Vector2(444, 114)]],
+	"shelf": [["shelf", Vector2(562, 224)]],
+	"computer": [["desk", Vector2(372, 214)]],
+	"self_serve": [["copier", Vector2(10, 386)]],
+	"press": [["heat_press", Vector2(12, 214)]],
+	"shredder": [["shredder", Vector2(168, 214)]],
+	"photo": [["backdrop", Vector2(560, 348)], ["camera", CAMERA_AT - Vector2(14, 0)]],
+	"door": [["door", Vector2(268, 437)]],
 }
 
 
-func _text(pos: Vector2, text: String, size := 14, color := Color.WHITE, width := -1.0, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
-	var w := width
+## Words in the shop: px is their size on the screen, everything else is shop units. (Undoing the zoom keeps them sharp.)
+func _text(pos: Vector2, text: String, px := 14, color := Color.WHITE, width := -1.0, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
 	var p := pos
 	if align == HORIZONTAL_ALIGNMENT_CENTER and width < 0:
-		w = 300.0
-		p.x -= 150.0
-	draw_string(font, p, text, align, w, size, color)
+		p.x -= _wide(text, px) / 2.0
+	draw_set_transform(p, 0.0, Vector2.ONE / ZOOM)
+	draw_string(font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, width * ZOOM if width > 0 else -1.0, px, color)
+	draw_set_transform(Vector2.ZERO)
+
+
+## How wide words come out, in shop units.
+func _wide(text: String, px: int) -> float:
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / ZOOM
+
+
+## The sprites a station has right now.
+func _sprites_at(k: String) -> Array:
+	if not has_station(k):
+		return []
+	return PLACES[k].filter(func(p): return not MACHINE_AT.has(p[0]) or has_machine(p[0]))
 
 
 ## Draws a sprite by its bottom-left corner (where it meets the floor). Returns the screen rect it covers.
@@ -447,17 +561,21 @@ func _shadow(at: Vector2, w: float) -> void:
 func _draw() -> void:
 	var s: Sim = main.sim
 	# The back lot, the walls, the floors.
-	_tiles("backlot", Rect2(0, 64, 980, 30))
-	draw_rect(Rect2(0, 64, 980, 3), Color("#3d3447"))
+	_tiles("backlot", Rect2(0, 0, SIZE.x + 1, 20))
 	var wall: Color = Looks.COLORS[shop.wall]
 	draw_rect(FLOOR.grow(8), wall)
 	draw_rect(Rect2(FLOOR.position.x - 8, FLOOR.position.y - 8, FLOOR.size.x + 16, 4), wall.lightened(0.2))
 	_tiles(Looks.FLOORS[shop.floor], Rect2(FLOOR.position, Vector2(FLOOR.size.x, COUNTER_Y - FLOOR.position.y)))
 	_tiles(Looks.TILES[shop.tile], Rect2(FLOOR.position.x, COUNTER_Y, FLOOR.size.x, FLOOR.end.y - COUNTER_Y))
 	# the back door to the lot
-	draw_rect(Rect2(600, 92, 64, 10), Color("#b5825a"))
+	draw_rect(Rect2(498, 18, 54, 8), Color("#2b2333"))
+	draw_rect(Rect2(500, 18, 50, 8), Color("#8f6340"))
+	draw_rect(Rect2(524, 18, 2, 8), Color("#2b2333"))
 	if shop.rug != "none":
-		_sprite(Looks.RUGS[shop.rug], Vector2(292, 648))
+		_sprite(Looks.RUGS[shop.rug], Vector2(212, 428))
+	for id in MACHINE_AT:  # (tape on the floor where a machine could go)
+		if not has_machine(id):
+			_tape(MACHINE_AT[id].rect if MACHINE_AT[id].has("rect") else STATIONS[MACHINE_AT[id].station].rect)
 	# (While you're decorating it's just the shop: no work going on.)
 	var busy: bool = s != null and main.screen != "customize"
 	var sug: Dictionary = s.suggested() if busy else {}
@@ -466,7 +584,7 @@ func _draw() -> void:
 	# Everything that stands on the floor, back to front.
 	var things: Array = []  # [y, kind, data]
 	for k in PLACES:
-		for p in PLACES[k]:
+		for p in _sprites_at(k):
 			things.append([p[1].y, "sprite", [p[0], p[1], k]])
 	things.append([COUNTER_L.end.y, "counter", null])
 	for i in CHAIRS:
@@ -477,7 +595,15 @@ func _draw() -> void:
 		for c in s.customers:
 			if vis.has(c.id):
 				things.append([vis[c.id].y + FEET, "customer", c])
+		for m in s.staff:
+			if svis.has(m.id):
+				things.append([svis[m.id].y + FEET, "staff", m])
 	things.append([player.y + FEET, "player", null])
+	# (Names lie just in front of the furniture, so people stand over them.)
+	if busy:
+		for k in STATIONS:
+			if has_station(k):
+				things.append([COUNTER_L.end.y + 1.0 if k == "counter" else _bounds(k).end.y + 1.0, "tag", k])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for th in things:
 		match th[1]:
@@ -492,6 +618,10 @@ func _draw() -> void:
 				_draw_prop(th[2][0], th[2][1])
 			"customer":
 				_draw_customer(s, th[2], vis[th[2].id])
+			"staff":
+				_draw_staff(th[2])
+			"tag":
+				_draw_tag(s, th[2], sug)
 			"player":
 				_draw_player(s)
 	if main.screen == "customize":
@@ -500,44 +630,43 @@ func _draw() -> void:
 	if s == null:
 		return
 	for k in PLACES:
-		_draw_status(s, k)
-	for k in STATIONS:
-		_draw_tag(s, k, sug)
+		if has_station(k):
+			_draw_status(s, k)
 	for f in floats:
 		var a: float = clampf(1.8 - f.t, 0.0, 1.0)
-		var p: Vector2 = f.pos - Vector2(0, f.t * 36.0)
+		var p: Vector2 = f.pos - Vector2(0, f.t * 24.0)
 		var sz := 22 if f.t > 0.15 else int(22 + (0.15 - f.t) * 80)
 		_text(p + Vector2(1, 2), f.text, sz, Color(0, 0, 0, a * 0.5))
 		_text(p, f.text, sz, Color(f.color, a))
 	# The arrow: what to do next.
-	if not sug.is_empty() and STATIONS.has(sug.station) and main.panel_station != sug.station:
+	if not sug.is_empty() and STATIONS.has(sug.station) and main.panel_station != sug.station and has_station(sug.station):
 		var r := _bounds(sug.station)
-		var bob := sin(t * 5.0) * 6.0
+		var bob := sin(t * 5.0) * 4.0
 		var tip := Vector2(r.get_center().x, r.position.y - 6 + bob)
 		if sug.station == "counter":
-			tip = Vector2(STATIONS.counter.stand.x, STATIONS.counter.stand.y - 50 + bob)
+			tip = Vector2(STATIONS.counter.stand.x, STATIONS.counter.stand.y - 40 + bob)
 		var a := 0.45 + 0.3 * sin(t * 5.0)
-		draw_rect(r.grow(4), Color(1.0, 0.8, 0.16, a), false, 3.0)
-		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-12, -18), tip + Vector2(12, -18)]), Color("#f2cf5b"))
-		draw_polyline(PackedVector2Array([tip, tip + Vector2(-12, -18), tip + Vector2(12, -18), tip]), Color("#2b2333"), 2.0)
+		draw_rect(r.grow(3), Color(1.0, 0.8, 0.16, a), false, 2.0)
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-9, -13), tip + Vector2(9, -13)]), Color("#f2cf5b"))
+		draw_polyline(PackedVector2Array([tip, tip + Vector2(-9, -13), tip + Vector2(9, -13), tip]), Color("#2b2333"), 2.0)
 		var label: String = sug.text
-		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16
-		var box := Rect2(tip.x - w / 2, tip.y - 44, w, 24)
-		box.position.x = clampf(box.position.x, 4, 976 - w)
-		box.position.y = maxf(box.position.y, 70)
+		var w := _wide(label, 16) + 12
+		var box := Rect2(tip.x - w / 2, tip.y - 32, w, 18)
+		box.position.x = clampf(box.position.x, 3, SIZE.x - 3 - w)
+		box.position.y = maxf(box.position.y, 3)
 		draw_rect(box, Color("#2b2333"))
-		draw_rect(box.grow(-2), Color("#3d3447"))
-		_text(Vector2(box.position.x + 8, box.position.y + 17), label, 15, Color("#f2cf5b"), w, HORIZONTAL_ALIGNMENT_LEFT)
+		draw_rect(box.grow(-1.5), Color("#3d3447"))
+		_text(Vector2(box.position.x + 6, box.position.y + 13), label, 16, Color("#f2cf5b"), w, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 ## The screen area a station's sprites cover (or its rect, if it has none).
 func _bounds(k: String) -> Rect2:
 	if k == "counter":
-		return Rect2(STATIONS.counter.stand.x - 34, COUNTER_Y - 14, 68, 50)
+		return Rect2(STATIONS.counter.stand.x - 34, COUNTER_Y - 18, 68, 54)
 	var r: Rect2 = STATIONS[k].rect
 	if PLACES.has(k):
 		var first := true
-		for p in PLACES[k]:
+		for p in _sprites_at(k):
 			var size := Art.size_of(p[0])
 			var sr := Rect2(p[1] - Vector2(0, size.y), size)
 			r = sr if first else r.merge(sr)
@@ -573,6 +702,23 @@ func _draw_counter() -> void:
 		else:
 			draw_rect(r, Color("#8d6e63"))
 	_sprite("register", Vector2(STATIONS.counter.stand.x - 32, COUNTER_Y + 18))
+	if main.sim != null and main.sim._staffed("serve"):
+		_sprite("register", Vector2(CASHIER_X - 32, COUNTER_Y + 18))
+
+
+## A dashed outline where something isn't yet.
+func _tape(r: Rect2) -> void:
+	var c := Color(0.95, 0.81, 0.36, 0.5)
+	var x := r.position.x
+	while x < r.end.x - 4:
+		draw_rect(Rect2(x, r.position.y, 8, 2), c)
+		draw_rect(Rect2(x, r.end.y - 2, 8, 2), c)
+		x += 14
+	var y := r.position.y
+	while y < r.end.y - 4:
+		draw_rect(Rect2(r.position.x, y, 2, 8), c)
+		draw_rect(Rect2(r.end.x - 2, y, 2, 8), c)
+		y += 14
 
 
 func _draw_tag(s: Sim, k: String, sug: Dictionary) -> void:
@@ -582,15 +728,15 @@ func _draw_tag(s: Sim, k: String, sug: Dictionary) -> void:
 		return  # (you're standing there: the tag would be on top of you)
 	var r := _bounds(k)
 	var label: String = Sim.STATION_LABEL.get(k, "Door")
-	var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 10
-	var at := Vector2(r.get_center().x - w / 2, r.end.y + 2)
+	var w := _wide(label, 13) + 8
+	var at := Vector2(r.get_center().x - w / 2, r.end.y - 2)
 	if k == "counter":
-		at = Vector2(STATIONS.counter.stand.x - w / 2, COUNTER_Y + 22)
-	if k == "shelf":
-		at = Vector2(r.position.x - w - 2, r.position.y + 4)
+		at = Vector2(STATIONS.counter.stand.x - w / 2, COUNTER_Y + 21)
+	elif k == "door":
+		at.y = r.position.y - 6
 	var lit: bool = sug.get("station", "") == k
-	draw_rect(Rect2(at, Vector2(w, 15)), Color(0.17, 0.14, 0.2, 0.8 if lit else 0.5))
-	_text(Vector2(at.x + 5, at.y + 11), label, 11, Color("#f2cf5b") if lit else Color(0.95, 0.94, 0.9, 0.75), w, HORIZONTAL_ALIGNMENT_LEFT)
+	draw_rect(Rect2(at, Vector2(w, 12)), Color(0.17, 0.14, 0.2, 0.85 if lit else 0.6))
+	_text(Vector2(at.x + 4, at.y + 9.5), label, 13, Color("#f2cf5b") if lit else Color(0.95, 0.94, 0.9, 0.85), w, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _light(at: Vector2, on: bool, color: Color) -> void:
@@ -598,11 +744,11 @@ func _light(at: Vector2, on: bool, color: Color) -> void:
 
 
 func _bubble(at: Vector2, text: String, color: Color) -> void:
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12
-	var r := Rect2(at.x - w / 2, at.y - 20 + sin(t * 4.0) * 2.0, w, 18)
+	var w := _wide(text, 14) + 10
+	var r := Rect2(at.x - w / 2, maxf(2, at.y - 15 + sin(t * 4.0) * 1.5), w, 15)
 	draw_rect(r, Color("#2b2333"))
-	draw_rect(r.grow(-2), color)
-	_text(Vector2(r.position.x + 6, r.position.y + 13), text, 12, Color("#2b2333"), w, HORIZONTAL_ALIGNMENT_LEFT)
+	draw_rect(r.grow(-1.5), color)
+	_text(Vector2(r.position.x + 5, r.position.y + 11), text, 14, Color("#2b2333"), w, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _draw_status(s: Sim, k: String) -> void:
@@ -610,7 +756,7 @@ func _draw_status(s: Sim, k: String) -> void:
 	match k:
 		"printer":
 			var p := s.printer
-			var base := Vector2(30, 202 - 92)
+			var base := Vector2(10, 114 - 92)
 			var bad: bool = p.status == "jammed" or p.status == "tray_empty"
 			_light(base + Vector2(100, 10), bad and blink or p.status == "printing", Color("#c9474f") if bad else Color("#a3d07a"))
 			if p.status == "jammed":
@@ -623,26 +769,27 @@ func _draw_status(s: Sim, k: String) -> void:
 					draw_rect(Rect2(base.x - 2 - ph * 18, base.y + 26 + ph * 6, 14, 6), Color(0.97, 0.96, 0.93, 1.0 - ph))
 			var out := _printed(s, ["printer", "cards"])
 			if out > 0:
-				_bubble(Vector2(115, 110 - 22), "%d ready" % out, Color("#a3d07a"))
+				_bubble(Vector2(68, 24), "%d ready" % out, Color("#a3d07a"))
 			var cm: Dictionary = s.machines.cards
-			_light(Vector2(146 + 40, 202 - 60 + 4), cm.current != -1 and blink, Color("#b18bd6"))
+			if has_machine("card_machine"):
+				_light(Vector2(126 + 40, 114 - 60 + 4), cm.current != -1 and blink, Color("#b18bd6"))
 		"finishing":
 			var wm: Dictionary = s.machines.wide
 			if wm.current != -1 and wm.total > 0:
 				var grown: float = (1.0 - wm.left / wm.total) * 22.0
-				draw_rect(Rect2(420, 202 - 84 + 50, 52, grown), Color("#f7f5ee"))
-				draw_rect(Rect2(420, 202 - 84 + 50, 52, grown), Color("#2b2333"), false, 1.0)
+				draw_rect(Rect2(370, 114 - 84 + 50, 52, grown), Color("#f7f5ee"))
+				draw_rect(Rect2(370, 114 - 84 + 50, 52, grown), Color("#2b2333"), false, 1.0)
 			if _printed(s, ["wide"]) > 0:
-				_bubble(Vector2(446, 112), "Ready", Color("#a3d07a"))
+				_bubble(Vector2(396, 30), "Ready", Color("#a3d07a"))
 			if s.task != null and s.task.station == "finishing":
-				_sparkle(Vector2(330, 150))
+				_sparkle(Vector2(276, 66))
 		"shipping":
 			var binned := 0
 			for p in s.packages:
 				if p.status == "binned":
 					binned += 1
 			for n in mini(binned, 4):
-				draw_texture_rect(Art.tex("box"), Rect2(680 + (n % 2) * 16, 156 + (n / 2) * 12, 24, 22), false) if Art.tex("box") else null
+				draw_texture_rect(Art.tex("box"), Rect2(598 + (n % 2) * 16, 68 + (n / 2) * 12, 24, 22), false) if Art.tex("box") else null
 		"shelf":
 			_draw_shelf(s)
 		"computer":
@@ -651,33 +798,33 @@ func _draw_status(s: Sim, k: String) -> void:
 				if not m.read:
 					unread += 1
 			if unread > 0:
-				draw_circle(Vector2(548, 302), 9, Color("#2b2333"))
-				draw_circle(Vector2(548, 302), 7, Color("#c9474f"))
-				_text(Vector2(548, 307), str(unread), 11, Color.WHITE)
-			_light(Vector2(468 + 100, 374 - 76 + 32), s.card_reader != "ok" and blink, Color("#c9474f"))
-			_light(Vector2(468 + 10, 374 - 76 + 30), not s.wifi.down or blink, Color("#a3d07a") if not s.wifi.down else Color("#c9474f"))
+				draw_circle(Vector2(452, 142), 9, Color("#2b2333"))
+				draw_circle(Vector2(452, 142), 7, Color("#c9474f"))
+				_text(Vector2(452, 146), str(unread), 14, Color.WHITE)
+			_light(Vector2(372 + 100, 214 - 76 + 32), s.card_reader != "ok" and blink, Color("#c9474f"))
+			_light(Vector2(372 + 10, 214 - 76 + 30), not s.wifi.down or blink, Color("#a3d07a") if not s.wifi.down else Color("#c9474f"))
 		"self_serve":
 			if s.copier.status == "broken":
 				if s.copier.sign:
-					_sprite("sign", Vector2(870, 640))
+					_sprite("sign", Vector2(42, 372))
 				else:
-					_light(Vector2(838 + 86, 654 - 80 + 8), blink, Color("#c9474f"))
+					_light(Vector2(10 + 86, 386 - 80 + 8), blink, Color("#c9474f"))
 					if blink:
-						_bubble(Vector2(896, 572), "Broken", Color("#ef8a7d"))
+						_bubble(Vector2(68, 306), "Broken", Color("#ef8a7d"))
 		"shredder":
 			var waiting := 0
 			for p in s.packages:
 				if p.kind == "shred" and p.status == "paid":
 					waiting += 1
 			if waiting > 0:
-				_bubble(Vector2(266, 306), "%d to shred" % waiting, Color("#f2cf5b"))
+				_bubble(Vector2(214, 150), "%d to shred" % waiting, Color("#f2cf5b"))
 			if s.task != null and s.task.type == "shred":
 				for n in 6:
-					draw_rect(Rect2(232 + n * 12, 372 + fmod(t * 60.0 + n * 7.0, 14.0), 3, 7), Color("#f7f5ee"))
+					draw_rect(Rect2(180 + n * 12, 214 + fmod(t * 60.0 + n * 7.0, 14.0), 3, 7), Color("#f7f5ee"))
 		"press":
 			if s.task != null and s.task.type == "press":
 				for n in 4:
-					draw_circle(Vector2(76 + n * 18, 300 - fmod(t * 40.0 + n * 9.0, 28.0)), 5, Color(1, 1, 1, 0.45))
+					draw_circle(Vector2(60 + n * 18, 150 - fmod(t * 40.0 + n * 9.0, 28.0)), 5, Color(1, 1, 1, 0.45))
 
 
 func _sparkle(at: Vector2) -> void:
@@ -695,13 +842,14 @@ func _draw_shelf(s: Sim) -> void:
 	for p in s.packages:
 		if p.kind == "held" and (p.status == "held" or p.status == "found"):
 			items.append(["box", p.id])
-	for i in mini(items.size(), 18):
-		var shelf_i := i / 3
-		var x := 888 + (i % 3) * 22
-		var y := 128 + (18 + 19 * shelf_i) * 2 + 2
-		var it: Array = items[i]
-		_sprite(it[0], Vector2(x, y))
-		_text(Vector2(x + 10, y + 11), "#%d" % it[1], 9, Color("#f2efe6"))
+	var at := Vector2(562, 224) - Vector2(0, Art.size_of("shelf").y)
+	for i in mini(items.size(), 9):
+		var x := at.x + 10 + (i % 3) * 22
+		var y := at.y + 36 + 38 * (i / 3)
+		_sprite(items[i][0], Vector2(x, y))
+		_text(Vector2(x + 11, y + 7), "#%d" % items[i][1], 11, Color("#f2efe6"))
+	if items.size() > 9:
+		_bubble(Vector2(604, at.y + 2), "+%d more" % (items.size() - 9), Color("#d6a77a"))
 
 
 func _printed(s: Sim, which: Array) -> int:
@@ -713,9 +861,9 @@ func _printed(s: Sim, which: Array) -> int:
 
 
 func _draw_truck(_s: Sim) -> void:
-	if truck_x > 990 or truck_x < -200:
+	if truck_x > SIZE.x or truck_x < -170:
 		return
-	_sprite("truck", Vector2(truck_x, 96))
+	_sprite("truck_top", Vector2(truck_x, 19))
 
 
 const STAGE_COLOR := {"fine": Color("#a3d07a"), "annoyed": Color("#f2cf5b"), "angry": Color("#c9474f"), "gone": Color("#c9474f")}
@@ -728,7 +876,7 @@ func _draw_customer(s: Sim, c: Dictionary, p0: Vector2) -> void:
 	var walking: bool = cmoving.get(c.id, false)
 	var frame := (1 + int(t * 8.0 + c.id) % 2) if walking else 0
 	var dir: int = cdir.get(c.id, 1)
-	_person(Art.tex(Art.customer_sheet(c.id)), p + Vector2(0, FEET), dir, frame, c.state == "waiting" and not walking and p0.y > 660)
+	_person(Art.tex(Art.customer_sheet(c.id)), p + Vector2(0, FEET), dir, frame, c.state == "waiting" and not walking and p0.y > CHAIR_BASE - 8)
 	# how they're doing, over their head
 	if c.state in ["line", "talking", "waiting"]:
 		var col: Color = STAGE_COLOR.get(c.stage, Color.WHITE)
@@ -737,28 +885,42 @@ func _draw_customer(s: Sim, c: Dictionary, p0: Vector2) -> void:
 	var tag: String = c.name
 	if c.job_id != -1:
 		tag += " #%d" % c.job_id
-	if c.state == "line" and not walking:
-		_name_tag(p + Vector2(17, -6), tag, false)
-	elif c.state == "talking":
-		_name_tag(p + Vector2(0, 27), tag, true)
+	if c.state in ["talking", "staffed"]:
+		_name_tag(p + Vector2(0, 21), tag)
+	elif c.state == "line" and not walking:
+		_name_tag(p + Vector2(0, 21), "#%d" % c.job_id if c.job_id != -1 else c.name.get_slice(" ", 0))
 	elif c.job_id != -1 and not walking:
-		_name_tag(p + Vector2(0, 27), "#%d" % c.job_id, true)
+		_name_tag(p + Vector2(0, 5 if c.state == "waiting" and p0.y > CHAIR_BASE - 8 else 21), "#%d" % c.job_id)
 	if c.said != null and c.said_at != null and s.time - c.said_at < 6 and c.state != "gone":
-		var w := minf(260.0, font.get_string_size(c.said, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 14)
-		var box := Rect2(p.x - w / 2, p.y - 74, w, 22)
-		box.position.x = clampf(box.position.x, 14, 966 - w)
+		var w := minf(220.0, _wide(c.said, 15) + 12)
+		var box := Rect2(p.x - w / 2, p.y - 68, w, 17)
+		box.position.x = clampf(box.position.x, 10, SIZE.x - 10 - w)
 		draw_rect(box, Color("#2b2333"))
-		draw_rect(box.grow(-2), Color("#f2efe6"))
+		draw_rect(box.grow(-1.5), Color("#f2efe6"))
 		draw_colored_polygon(PackedVector2Array([Vector2(p.x - 5, box.end.y), Vector2(p.x + 5, box.end.y), Vector2(p.x, box.end.y + 6)]), Color("#2b2333"))
-		_text(Vector2(box.position.x + 7, box.position.y + 16), c.said, 13, Color("#2b2333"), w - 10, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(Vector2(box.position.x + 6, box.position.y + 12.5), c.said, 15, Color("#2b2333"), w - 8, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 ## A name on a little card, so it reads over any floor.
-func _name_tag(at: Vector2, text: String, centered: bool) -> void:
-	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	var left := at.x - (wide / 2.0 if centered else 0.0)
-	draw_rect(Rect2(left - 3, at.y - 11, wide + 6, 15), Color(0.95, 0.94, 0.9, 0.85))
-	draw_string(font, Vector2(left, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#2b2333"))
+func _name_tag(at: Vector2, text: String, card := Color(0.95, 0.94, 0.9, 0.9)) -> void:
+	var wide := _wide(text, 13)
+	draw_rect(Rect2(at.x - wide / 2.0 - 2, at.y - 9, wide + 4, 11), card)
+	_text(at, text, 13, Color("#2b2333"))
+
+
+func _bar(at: Vector2, f: float, color: Color) -> void:
+	draw_rect(Rect2(at.x - 18, at.y, 36, 7), Color("#2b2333"))
+	draw_rect(Rect2(at.x - 16, at.y + 2, 32 * clampf(f, 0, 1), 3), color)
+
+
+func _draw_staff(m: Dictionary) -> void:
+	var p: Vector2 = svis[m.id]
+	var walking: bool = smoving.get(m.id, false)
+	var hop := absf(sin(t * 12.0 + p.x)) * 2.0 if m.doing != null and not walking else 0.0
+	_person(ssheet.get(m.id), p + Vector2(0, FEET - hop), sdir.get(m.id, 0), (1 + int(t * 8.0) % 2) if walking else 0)
+	_name_tag(p + Vector2(0, 21), m.name, Color(0.64, 0.82, 0.44, 0.95))
+	if m.doing != null and not walking:
+		_bar(p - Vector2(0, 46), 1.0 - m.doing.left / m.doing.total, Color("#a3d07a"))
 
 
 func _draw_player(s: Sim) -> void:
@@ -768,6 +930,4 @@ func _draw_player(s: Sim) -> void:
 		p.y -= absf(sin(t * 14.0)) * 2.0  # busy hands
 	_person(player_sheet, p + Vector2(0, FEET), player_dir, frame)
 	if s != null and s.task != null and s.task.duration > 0:
-		var f := clampf(s.task.elapsed / s.task.duration, 0, 1)
-		draw_rect(Rect2(player.x - 24, player.y - 52, 48, 8), Color("#2b2333"))
-		draw_rect(Rect2(player.x - 22, player.y - 50, 44 * f, 4), Color("#f2cf5b"))
+		_bar(player - Vector2(0, 46), s.task.elapsed / s.task.duration, Color("#f2cf5b"))
